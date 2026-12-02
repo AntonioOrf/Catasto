@@ -47,7 +47,7 @@
 | Dato della fonte | Circa 61.000 fuochi e 270.000 parenti della ricerca Herlihy–Klapisch-Zuber, digitalizzati da [ACRH](https://journals.openedition.org/acrh/7458) |
 | Dato contribuito | Segnatura della portata (forma `ASFi, Catasto, …`), proposta dagli utenti e pubblicata solo dopo la verifica della redazione |
 | Dato derivato | Statistiche, traduzioni dei valori, ordinamenti calcolati dal portale |
-| Immagini | Servizio IIIF dell'Archivio digitale ICAR / ASFi |
+| Immagini | Servizio IIIF dell'Portale Archivi Nazionali / ASFi |
 
 I dati assenti nella fonte restano assenti: il portale non li stima né li ricostruisce.
 
@@ -79,7 +79,7 @@ I dati assenti nella fonte restano assenti: il portale non li stima né li ricos
 flowchart LR
     B[Browser<br/>React SPA] -->|/ e /api| A[Express<br/>sito + API]
     A --> D[(MySQL)]
-    A -->|manifest IIIF| I[Archivio digitale ICAR]
+    A -->|manifest IIIF| I[Portale Archivi Nazionali]
     B -->|immagini| I
     A -.->|email segnalazioni| F[FormSubmit]
 ```
@@ -138,7 +138,7 @@ A ogni merge su `main` la CI pubblica automaticamente le immagini Docker.
 
 - Herlihy, David, e Christiane Klapisch-Zuber. *Les Toscans et leurs familles. Une étude du catasto florentin de 1427*. Paris: Presses de la Fondation nationale des sciences politiques – Éditions de l'EHESS, 1978.
 - Dati digitalizzati: ACRH, <https://journals.openedition.org/acrh/7458>.
-- Immagini: Archivio di Stato di Firenze, Archivio digitale ICAR, servizio IIIF.
+- Immagini: Archivio di Stato di Firenze, Portale Archivi Nazionali, servizio IIIF.
 
 ## 8. Autori e licenza
 

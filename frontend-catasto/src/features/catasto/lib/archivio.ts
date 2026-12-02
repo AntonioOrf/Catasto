@@ -1,4 +1,5 @@
 import type { IiifPage } from "@catasto/shared";
+import { API_URL } from "../../../api/client";
 
 /**
  * Volumi digitalizzati in due parti con id d'archivio distinti: la carta
@@ -67,13 +68,20 @@ export function findFoglioIndex(pages: IiifPage[], foglio: string | number): num
   return preferred.index;
 }
 
-/** Variante ridotta dell'immagine IIIF: la piena risoluzione si carica solo zoomando. */
+/**
+ * Variante ridotta dell'immagine IIIF: la piena risoluzione si carica solo
+ * zoomando. Le immagini del Portale Archivi Nazionali (Image API 3) usano
+ * `full/max`, quelle del vecchio Archivio ICAR (Image API 2) `full/full`.
+ */
 export function iiifImageUrl(url: string, width?: number): string {
-  if (width && url.includes("/full/full/0/default.jpg")) {
-    return url.replace("/full/full/0/default.jpg", `/full/${width},/0/default.jpg`);
-  }
-  return url;
+  if (!width) return url;
+  return url.replace(/\/full\/(?:full|max)\/0\/default\.jpg$/, `/full/${width},/0/default.jpg`);
 }
 
+/**
+ * Scheda del volume sul Portale Archivi Nazionali. Gli identificativi del
+ * portale stanno nel database (archivio_nazionale_volumi): il backend
+ * risolve l'id ICAR e rimanda alla scheda.
+ */
 export const archiveDetailUrl = (archiveId: string) =>
-  `https://archiviodigitale-icar.cultura.gov.it/it/185/ricerca/detail/${encodeURIComponent(archiveId)}#viewer`;
+  `${API_URL}/api/catasto/scheda/${encodeURIComponent(archiveId)}`;

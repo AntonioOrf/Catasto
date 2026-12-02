@@ -297,7 +297,7 @@ The workflow can also be started manually from Actions → Docker images → Run
 | User reports respond 500 | `SEGNALAZIONI_SALT` is missing | set it in `.env` and restart the backend |
 | Emails do not arrive | see the backend logs | FormSubmit diagnosis in [Backend and API](backend.md), section "Email flow (FormSubmit)" |
 | Filters show old values after a reimport | options cached in the backend (derived data, up to `FILTERS_CACHE_TTL`, one hour by default) | `POST /api/filters/cache/invalidate` with `ADMIN_TOKEN` (see `docs/backend.md`), or `docker compose restart app` |
-| The folio viewer does not load the folios (error) | the ICAR service does not respond (502 in the backend logs) | try again later; the link to the original site remains available |
+| The folio viewer does not load the folios (error) | the Portale Archivi Nazionali does not respond (502 in the backend logs) | try again later; the link to the original site remains available |
 | Too many requests (`429`) | per-IP rate limit | with a proxy in front, check `TRUST_PROXY` |
 | Type errors during build | `@catasto/shared` not rebuilt | `npm run build -w @catasto/shared` |
 
@@ -319,7 +319,7 @@ docker compose up -d         # reimports init/Catasto.sql, then the backend reap
 
 - Herlihy, David, and Christiane Klapisch-Zuber. *Les Toscans et leurs familles. Une étude du catasto florentin de 1427*. Paris: Presses de la Fondation nationale des sciences politiques – Éditions de l'EHESS, 1978.
 - Digitised data (origin of the `Catasto.sql` dump): ACRH, <https://journals.openedition.org/acrh/7458>.
-- Images of the folios shown by the viewer: Archivio di Stato di Firenze, ICAR digital archive, IIIF service.
+- Images of the folios shown by the viewer: Archivio di Stato di Firenze, Portale Archivi Nazionali, IIIF service.
 
 ---
 

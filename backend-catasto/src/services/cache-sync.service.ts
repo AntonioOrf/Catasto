@@ -3,9 +3,10 @@ import pool from "../config/db.js";
 import { isSharedStateMysql } from "../config/shared-state.js";
 import { CommonModel } from "../models/common.model.js";
 import { TraduzioniModel } from "../models/traduzioni.model.js";
+import { CatastoService } from "./catasto.service.js";
 
 /**
- * Invalidazione delle cache in memoria (opzioni dei filtri e traduzioni) anche
+ * Invalidazione delle cache in memoria (opzioni dei filtri, traduzioni e manifest) anche
  * quando girano più istanze del backend.
  *
  * POST /api/filters/cache/invalidate arriva a una sola istanza: con
@@ -26,6 +27,7 @@ let inFlight: Promise<void> | null = null;
 export function clearLocalCaches(): void {
   CommonModel.invalidateFilters();
   TraduzioniModel.clearCache();
+  CatastoService.clearManifestCache();
 }
 
 async function readGeneration(): Promise<number> {

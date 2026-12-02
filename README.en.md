@@ -47,7 +47,7 @@
 | Source datum | About 61,000 households and 270,000 family members from the Herlihy–Klapisch-Zuber research, digitised by [ACRH](https://journals.openedition.org/acrh/7458) |
 | Contributed datum | *Portata* shelfmark (form `ASFi, Catasto, …`), proposed by users and published only after editorial verification |
 | Derived datum | Statistics, value translations, orderings computed by the portal |
-| Images | IIIF service of the ICAR digital archive / ASFi |
+| Images | IIIF service of the Portale Archivi Nazionali / ASFi |
 
 Data missing from the source stay missing: the portal neither estimates nor reconstructs them.
 
@@ -79,7 +79,7 @@ Data missing from the source stay missing: the portal neither estimates nor reco
 flowchart LR
     B[Browser<br/>React SPA] -->|/ and /api| A[Express<br/>site + API]
     A --> D[(MySQL)]
-    A -->|IIIF manifest| I[ICAR digital archive]
+    A -->|IIIF manifest| I[Portale Archivi Nazionali]
     B -->|images| I
     A -.->|report emails| F[FormSubmit]
 ```
@@ -138,7 +138,7 @@ On every merge into `main` the CI publishes the Docker images automatically.
 
 - Herlihy, David, and Christiane Klapisch-Zuber. *Les Toscans et leurs familles. Une étude du catasto florentin de 1427*. Paris: Presses de la Fondation nationale des sciences politiques – Éditions de l'EHESS, 1978.
 - Digitised data: ACRH, <https://journals.openedition.org/acrh/7458>.
-- Images: Archivio di Stato di Firenze, ICAR digital archive, IIIF service.
+- Images: Archivio di Stato di Firenze, Portale Archivi Nazionali, IIIF service.
 
 ## 8. Authors and licence
 

@@ -6,6 +6,7 @@ import { buildSuggestFilters, parseSuggestQuery } from "../utils/suggest-query.j
 import { HttpError, type Pagination } from "../utils/validation.js";
 import { TraduzioniModel, type Lingua, type TabellaLookup } from "../models/traduzioni.model.js";
 import { SUGGEST_LIMIT } from "@catasto/shared";
+import { ArchivioModel, PORTALE_HOME } from "../models/archivio.model.js";
 import type {
   Fuoco,
   ApiResponse,
@@ -67,26 +68,44 @@ const isHttpsUrl = (value: unknown): value is string => {
   }
 };
 
+/** Testo di una label IIIF 3 ({ "it": ["..."] }) o di una label IIIF 2 (stringa). */
+function labelText(label: unknown): string {
+  if (typeof label === "string") return label;
+  if (label && typeof label === "object") {
+    for (const values of Object.values(label)) {
+      if (Array.isArray(values) && typeof values[0] === "string") return values[0];
+    }
+  }
+  return "";
+}
+
 /**
  * Del manifest IIIF il visore usa solo etichetta e immagine di ogni carta.
  * Proiettarlo qui riduce di un ordine di grandezza la risposta e la memoria
  * della cache, e scarta URL non https che il browser non dovrebbe caricare.
+ * Il Portale Archivi Nazionali pubblica manifest Presentation 3 (`items`);
+ * resta letto anche il formato 2 (`sequences`) del vecchio Archivio ICAR.
  */
 export function toPages(manifest: any): IiifPage[] {
-  const canvases = manifest?.sequences?.[0]?.canvases;
+  const canvases = Array.isArray(manifest?.items) ? manifest.items : manifest?.sequences?.[0]?.canvases;
   if (!Array.isArray(canvases)) return [];
   return canvases.flatMap((canvas: any) => {
-    const image = canvas?.images?.[0]?.resource?.["@id"];
+    const image = canvas?.items?.[0]?.items?.[0]?.body?.id ?? canvas?.images?.[0]?.resource?.["@id"];
     if (!isHttpsUrl(image)) return [];
-    const label = typeof canvas?.label === "string" ? canvas.label.slice(0, 200) : "";
+    const label = labelText(canvas?.label).slice(0, 200);
     return [{ label, image }];
   });
 }
 
 async function fetchManifestPages(id: string): Promise<IiifPage[]> {
-  const targetUrl = `https://archiviodigitale-icar.cultura.gov.it/metadata/${encodeURIComponent(id)}/manifest.json?type=archive`;
+  // Il DB conserva l'id ICAR: il manifest sul Portale Archivi Nazionali ha
+  // un indirizzo diverso, risolto da archivio_nazionale_volumi (migrazione 009).
+  const volume = await ArchivioModel.findVolume(id);
+  if (!volume) {
+    throw new HttpError(404, "Volume non trovato nell'Archivio digitale");
+  }
 
-  const response = await fetch(targetUrl, {
+  const response = await fetch(volume.manifestUrl, {
     headers: {
       Accept: "application/json",
       // Il servizio dell'Archivio risponde in modo affidabile solo a user agent da browser.
@@ -210,6 +229,16 @@ export class CatastoService {
     return traduttore
       .translateRows(rows, { Mestiere: "mestieri" })
       .sort((a, b) => collator.compare(String(a.Mestiere ?? ""), String(b.Mestiere ?? "")));
+  }
+
+  /** Scheda del volume sul Portale Archivi Nazionali; la home del portale se il volume non è mappato. */
+  static async getSchedaUrl(id: number): Promise<string> {
+    return (await ArchivioModel.findVolume(id))?.schedaUrl ?? PORTALE_HOME;
+  }
+
+  /** Svuota la cache dei manifest: dopo un aggiornamento di archivio_nazionale_volumi. */
+  static clearManifestCache(): void {
+    manifestCache.clear();
   }
 
   static async getManifest(id: number): Promise<IiifPage[]> {

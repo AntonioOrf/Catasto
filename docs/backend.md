@@ -51,7 +51,8 @@ backend-catasto/
 │   ├── 005_stato_condiviso.sql   # rate limit e generazione delle cache con più istanze (SHARED_STATE=mysql)
 │   ├── 006_luoghi_geo.sql        # coordinate dei luoghi per la mappa
 │   ├── 007_luoghi_geo_automatici.sql # abbinamenti automatici con il Repetti (da db:import-luoghi --sql)
-│   └── 008_segnalazioni_luoghi.sql # segnalazioni sui luoghi: tipo `localizzazione`, colonna `id_registrazione`
+│   ├── 008_segnalazioni_luoghi.sql # segnalazioni sui luoghi: tipo `localizzazione`, colonna `id_registrazione`
+│   └── 009_archivio_nazionale.sql # volumi sul Portale Archivi Nazionali: id ICAR → scheda e manifest IIIF
 └── src/
     ├── server.ts                  # bootstrap Express: helmet, CORS, rate limit, rotte, /health
     ├── config/db.ts               # pool mysql2 (connectionLimit 50, TLS opzionale)
@@ -137,7 +138,7 @@ flowchart LR
     V --> S[Service]
     S --> M[Model]
     M -->|SQL parametrico| DB[(MySQL)]
-    S -->|manifest IIIF| ICAR[Archivio digitale ICAR]
+    S -->|manifest IIIF| ICAR[Portale Archivi Nazionali]
     S -.->|segnalazione| FS[FormSubmit]
     V -->|errore| E[errorHandler<br/>JSON error]
 ```
@@ -181,6 +182,7 @@ I valori economici (fortune, credito, credito ai Monti, imponibile, deduzioni) s
 | GET | `/api/catasto/export` | pubblico, 20 req/15 min | Export CSV/XLSX della ricerca semplice, tutte le pagine |
 | POST | `/api/catasto/query/export` | pubblico, 20 req/15 min | Export CSV/XLSX della ricerca avanzata |
 | GET | `/api/catasto/manifest/:id` | pubblico, 30 req/15 min | Pagine del volume digitalizzato (IIIF) |
+| GET | `/api/catasto/scheda/:id` | pubblico, 30 req/15 min | Rinvio (302) alla scheda del volume sul Portale Archivi Nazionali |
 | GET | `/api/filters` | pubblico | Opzioni per i filtri |
 | POST | `/api/filters/cache/invalidate` | admin | Svuota la cache delle opzioni dei filtri e delle traduzioni |
 | GET | `/api/parenti/:id` | pubblico | Membri del fuoco |
@@ -371,18 +373,21 @@ curl -o fuochi.csv "https://catasto.example.org/api/catasto/export?quartiere=1,2
 
 ### 4.12 Manifest IIIF: `GET /api/catasto/manifest/:id`
 
-Proxy verso `https://archiviodigitale-icar.cultura.gov.it/metadata/{id}/manifest.json?type=archive` (Archivio di Stato di Firenze, Archivio digitale ICAR). Restituisce solo ciò che serve al visore delle carte:
+Proxy verso il manifest IIIF (Presentation 3) del volume sul Portale Archivi Nazionali (Archivio di Stato di Firenze, fondo "Catasto del 1427 - Archivio Digitale"). `:id` è l'id ICAR conservato in `codice_archivio`; la tabella `archivio_nazionale_volumi` (migrazione 009) lo traduce nell'indirizzo del manifest su `public-api.prod.os01.ocp.cineca.it` (il vecchio Archivio digitale ICAR, `archiviodigitale-icar.cultura.gov.it`, non è più in linea). Restituisce solo ciò che serve al visore delle carte:
 
 ```json
 [
-  { "label": "c. 1r", "image": "https://…/full/full/0/default.jpg" },
-  { "label": "c. 1v", "image": "https://…/full/full/0/default.jpg" }
+  { "label": "Cat_68_0130_registro_c_0103", "image": "https://…/full/max/0/default.jpg" },
+  { "label": "Cat_68_0131_registro_c_0104", "image": "https://…/full/max/0/default.jpg" }
 ]
 ```
 
 - Solo immagini `https`; `label` (la carta, recto/verso, come la indica il manifest) troncato a 200 caratteri.
 - Cache in memoria di 24 h (max 500 volumi) e `Cache-Control: public, max-age=86400`; le richieste contemporanee per lo stesso volume sono unite in una sola chiamata.
-- Errori: `400` id non numerico · `404` volume non trovato · `502` servizio esterno non disponibile o manifest oltre 10 MB (in produzione il 502 arriva come messaggio generico).
+- Errori: `400` id non numerico · `404` volume non trovato o non digitalizzato · `502` servizio esterno non disponibile o manifest oltre 10 MB (in produzione il 502 arriva come messaggio generico).
+- Se il portale cambia gli identificativi basta aggiornare le righe di `archivio_nazionale_volumi` e chiamare `POST /api/filters/cache/invalidate` (§4.15), che svuota anche la cache dei manifest.
+
+`GET /api/catasto/scheda/:id` usa la stessa tabella e risponde `302` verso la scheda del volume (`https://archivinazionali.cultura.gov.it/it/unita-archivistica/-/ua/view/{id}`), o verso la home del portale se il volume non è mappato: è il link "sito originale" del visore.
 
 ### 4.13 Opzioni dei filtri: `GET /api/filters`
 
@@ -414,7 +419,7 @@ Un fuoco inesistente restituisce `[]`.
 
 ### 4.15 Invalidazione della cache: `POST /api/filters/cache/invalidate`
 
-Rotta admin (header `Authorization: Bearer <ADMIN_TOKEN>`, stesso `adminLimiter` delle altre). Svuota la cache delle opzioni dei filtri e quella delle traduzioni: la richiesta successiva le rilegge dal DB. Serve dopo un reimport del dump o un import di traduzioni, per non aspettare la scadenza (`FILTERS_CACHE_TTL`, di default un'ora) né riavviare il backend.
+Rotta admin (header `Authorization: Bearer <ADMIN_TOKEN>`, stesso `adminLimiter` delle altre). Svuota la cache delle opzioni dei filtri, quella delle traduzioni e quella dei manifest IIIF: la richiesta successiva le rilegge dal DB. Serve dopo un reimport del dump o un import di traduzioni, per non aspettare la scadenza (`FILTERS_CACHE_TTL`, di default un'ora) né riavviare il backend.
 
 Con `SHARED_STATE=mysql` la richiesta arriva a una sola istanza, che incrementa la generazione in `cache_generazioni`; le altre la rileggono al più ogni 30 secondi, alla prima richiesta `/api`, e svuotano le proprie cache se è cambiata (`src/services/cache-sync.service.ts`). Il controllo è legato alle richieste e non a un timer, quindi funziona anche su Vercel.
 
@@ -899,7 +904,7 @@ L'import è transazionale e rifiuta il file intero se una riga è incoerente (ce
 
 - Herlihy, David, e Christiane Klapisch-Zuber. *Les Toscans et leurs familles. Une étude du catasto florentin de 1427*. Paris: Presses de la Fondation nationale des sciences politiques – Éditions de l'EHESS, 1978.
 - Dati digitalizzati: ACRH, <https://journals.openedition.org/acrh/7458> (dump `init/Catasto.sql`; fonte citata nei metadati degli export).
-- Immagini: Archivio di Stato di Firenze, Archivio digitale ICAR, servizio IIIF (manifest restituiti da `GET /api/catasto/manifest/:id`).
+- Immagini: Archivio di Stato di Firenze, Portale Archivi Nazionali, servizio IIIF (manifest restituiti da `GET /api/catasto/manifest/:id`).
 
 ---
 
