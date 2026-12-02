@@ -137,7 +137,7 @@ flowchart LR
     V --> S[Service]
     S --> M[Model]
     M -->|SQL parametrico| DB[(MySQL)]
-    S -->|manifest IIIF| ICAR[Archivio digitale ICAR]
+    S -->|manifest IIIF| ICAR[Portale Archivi Nazionali]
     S -.->|segnalazione| FS[FormSubmit]
     V -->|errore| E[errorHandler<br/>JSON error]
 ```
@@ -371,18 +371,18 @@ curl -o fuochi.csv "https://catasto.example.org/api/catasto/export?quartiere=1,2
 
 ### 4.12 Manifest IIIF: `GET /api/catasto/manifest/:id`
 
-Proxy verso `https://archiviodigitale-icar.cultura.gov.it/metadata/{id}/manifest.json?type=archive` (Archivio di Stato di Firenze, Archivio digitale ICAR). Restituisce solo ciò che serve al visore delle carte:
+Proxy verso il manifest IIIF (Presentation 3) del volume sul Portale Archivi Nazionali (Archivio di Stato di Firenze, fondo "Catasto del 1427 - Archivio Digitale"). `:id` è l'id ICAR conservato in `codice_archivio`; la tabella `packages/shared/src/archivio-nazionale.ts` lo traduce nell'indirizzo del manifest su `public-api.prod.os01.ocp.cineca.it` (il vecchio Archivio digitale ICAR, `archiviodigitale-icar.cultura.gov.it`, non è più in linea). Restituisce solo ciò che serve al visore delle carte:
 
 ```json
 [
-  { "label": "c. 1r", "image": "https://…/full/full/0/default.jpg" },
-  { "label": "c. 1v", "image": "https://…/full/full/0/default.jpg" }
+  { "label": "Cat_68_0130_registro_c_0103", "image": "https://…/full/max/0/default.jpg" },
+  { "label": "Cat_68_0131_registro_c_0104", "image": "https://…/full/max/0/default.jpg" }
 ]
 ```
 
 - Solo immagini `https`; `label` (la carta, recto/verso, come la indica il manifest) troncato a 200 caratteri.
 - Cache in memoria di 24 h (max 500 volumi) e `Cache-Control: public, max-age=86400`; le richieste contemporanee per lo stesso volume sono unite in una sola chiamata.
-- Errori: `400` id non numerico · `404` volume non trovato · `502` servizio esterno non disponibile o manifest oltre 10 MB (in produzione il 502 arriva come messaggio generico).
+- Errori: `400` id non numerico · `404` volume non trovato o non digitalizzato · `502` servizio esterno non disponibile o manifest oltre 10 MB (in produzione il 502 arriva come messaggio generico).
 
 ### 4.13 Opzioni dei filtri: `GET /api/filters`
 
@@ -899,7 +899,7 @@ L'import è transazionale e rifiuta il file intero se una riga è incoerente (ce
 
 - Herlihy, David, e Christiane Klapisch-Zuber. *Les Toscans et leurs familles. Une étude du catasto florentin de 1427*. Paris: Presses de la Fondation nationale des sciences politiques – Éditions de l'EHESS, 1978.
 - Dati digitalizzati: ACRH, <https://journals.openedition.org/acrh/7458> (dump `init/Catasto.sql`; fonte citata nei metadati degli export).
-- Immagini: Archivio di Stato di Firenze, Archivio digitale ICAR, servizio IIIF (manifest restituiti da `GET /api/catasto/manifest/:id`).
+- Immagini: Archivio di Stato di Firenze, Portale Archivi Nazionali, servizio IIIF (manifest restituiti da `GET /api/catasto/manifest/:id`).
 
 ---
 

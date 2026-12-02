@@ -267,7 +267,7 @@ flowchart LR
 
 - IIIF images at 1600 px, at full resolution above 120% zoom; neighbouring folios are preloaded.
 - Zoom 20–500% (wheel, buttons, `+`/`-` keys), dragging, pinch and swipe on touch, arrows to change folio, **Fit** to reset.
-- Link to the **Original Site** of the digital archive and **Report shelfmark** button.
+- Link to the **volume page** on the Portale Archivi Nazionali and **Report shelfmark** button.
 - `useModal` handles Esc, focus trap, focus restoration, scroll lock and stacked modals.
 
 ### 6.11 User reports (`SegnalazioneModal`)
@@ -388,7 +388,7 @@ The issues raised by the September 2026 review have been fixed (history in [Code
 
 - Herlihy, David, and Christiane Klapisch-Zuber. *Les Toscans et leurs familles. Une étude du catasto florentin de 1427*. Paris: Presses de la Fondation nationale des sciences politiques – Éditions de l'EHESS, 1978.
 - Digitised data: ACRH, <https://journals.openedition.org/acrh/7458>.
-- Images: Archivio di Stato di Firenze, ICAR digital archive, IIIF service (folio viewer, §6.10).
+- Images: Archivio di Stato di Firenze, Portale Archivi Nazionali, IIIF service (folio viewer, §6.10).
 - W3C, *Web Content Accessibility Guidelines (WCAG) 2.1*, level AA (§2.1).
 
 ---

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findFoglioIndex, iiifImageUrl, resolveArchiveId } from "./archivio";
+import { archiveDetailUrl, findFoglioIndex, iiifImageUrl, resolveArchiveId } from "./archivio";
 
 const page = (label: string) => ({ label, image: `https://iiif.example/${label}.jpg` });
 
@@ -35,6 +35,18 @@ describe("findFoglioIndex", () => {
 describe("iiifImageUrl", () => {
   it("chiede la larghezza ridotta solo agli URL IIIF a piena risoluzione", () => {
     expect(iiifImageUrl("https://x/full/full/0/default.jpg", 1600)).toBe("https://x/full/1600,/0/default.jpg");
+    expect(iiifImageUrl("https://x/full/max/0/default.jpg", 1600)).toBe("https://x/full/1600,/0/default.jpg");
     expect(iiifImageUrl("https://x/img.jpg", 1600)).toBe("https://x/img.jpg");
+    expect(iiifImageUrl("https://x/full/max/0/default.jpg")).toBe("https://x/full/max/0/default.jpg");
+  });
+});
+
+describe("archiveDetailUrl", () => {
+  it("apre la scheda del volume sul Portale Archivi Nazionali", () => {
+    expect(archiveDetailUrl("2722325")).toBe("https://archivinazionali.cultura.gov.it/it/unita-archivistica/-/ua/view/21333984");
+  });
+
+  it("ripiega sulla home del portale per un id sconosciuto", () => {
+    expect(archiveDetailUrl("1")).toBe("https://archivinazionali.cultura.gov.it/it/");
   });
 });

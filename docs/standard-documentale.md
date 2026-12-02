@@ -183,13 +183,13 @@ A datum missing from the source stays missing: it is neither estimated nor recon
 
 - Herlihy, David, e Christiane Klapisch-Zuber. *Les Toscans et leurs familles. Une étude du catasto florentin de 1427*. Paris: Presses de la Fondation nationale des sciences politiques – Éditions de l'EHESS, 1978.
 - Dati digitalizzati: ACRH, <https://journals.openedition.org/acrh/7458>.
-- Immagini: Archivio di Stato di Firenze, Archivio digitale ICAR, servizio IIIF.
+- Immagini: Archivio di Stato di Firenze, Portale Archivi Nazionali, servizio IIIF.
 
 **EN.** Works are cited in full in the *References and sources* section in the form `Surname, Name. *Title*. Place: Publisher, year.`; the short form `Surname, *Short title*` is enough in the text. Core references of the project:
 
 - Herlihy, David, and Christiane Klapisch-Zuber. *Les Toscans et leurs familles. Une étude du catasto florentin de 1427*. Paris: Presses de la Fondation nationale des sciences politiques – Éditions de l'EHESS, 1978.
 - Digitised data: ACRH, <https://journals.openedition.org/acrh/7458>.
-- Images: Archivio di Stato di Firenze, ICAR digital archive, IIIF service.
+- Images: Archivio di Stato di Firenze, Portale Archivi Nazionali, IIIF service.
 
 ---
 

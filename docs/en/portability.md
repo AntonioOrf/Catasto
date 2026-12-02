@@ -33,7 +33,7 @@ The portal is **a single Node.js process** serving both the site and the API, pl
 | Port | One internal HTTP port (`PORT`, default `3005`); HTTPS is provided by the proxy in front |
 | Database | MySQL 8 (tested) or TiDB (in use on Vercel); MariaDB to be verified (§3.5). About 61,000 *fuochi* (households) and 270,000 family members |
 | Filesystem | Read-only: nothing is written while running |
-| Outbound network | `archiviodigitale-icar.cultura.gov.it` (IIIF manifests, queried by the backend); `formsubmit.co` (user report emails, optional). Folio images are downloaded directly by the user's browser |
+| Outbound network | `public-api.prod.os01.ocp.cineca.it` (IIIF manifests of the Portale Archivi Nazionali, queried by the backend); `formsubmit.co` (user report emails, optional). Folio images are downloaded directly by the user's browser |
 | Indicative resources | 0.1–0.5 CPU, 256 MB of RAM at rest, up to 1 GB during the largest Excel exports |
 | Secrets | Database credentials, `SEGNALAZIONI_SALT`, `ADMIN_TOKEN`, `MODERAZIONE_SECRET` |
 | Health checks | `/health/live` (the process responds) and `/health/ready` (the database responds): [Backend and API](backend.md), §4.17 |
@@ -125,7 +125,7 @@ No additional services are needed (Redis or similar): shared state uses the port
 | Database | Is the database managed by the university? MySQL 8, MariaDB or other? Who takes backups, and how often? | §3.5; contributed data (user reports, shelfmarks) exists only there |
 | Domain and HTTPS | Who manages the domain and certificate? Is there a reverse proxy or load balancer in front? How many layers? | Value of `TRUST_PROXY` |
 | Images | Can the server pull from Docker Hub, or is an internal registry required? | Image name in the deploy files |
-| Outbound network | Are `archiviodigitale-icar.cultura.gov.it` and `formsubmit.co` reachable? Is an outbound proxy needed? | Folio viewer and user report emails |
+| Outbound network | Are `public-api.prod.os01.ocp.cineca.it` and `formsubmit.co` reachable? Is an outbound proxy needed? | Folio viewer and user report emails |
 | Email | Would a university SMTP server be preferred over FormSubmit? | Forwarding currently uses FormSubmit only: SMTP would need development |
 | Updates | Do we apply updates ourselves (access to the machine or namespace) or does the IT service? | Release procedure |
 | Monitoring | Is there a monitoring system to hook `/health/ready` into? Where do logs go? | The portal writes its logs to standard output |

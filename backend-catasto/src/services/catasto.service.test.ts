@@ -20,6 +20,23 @@ describe("toPages", () => {
     expect(toPages(manifest)).toEqual([{ label: "c. 1r", image: "https://iiif.example/1.jpg" }]);
   });
 
+  it("legge i manifest IIIF 3 del Portale Archivi Nazionali", () => {
+    const canvas = (label: string, id: string) => ({
+      label: { none: [label] },
+      items: [{ items: [{ body: { id } }] }],
+    });
+    const manifest = {
+      items: [
+        canvas("Cat_68_0130_registro_c_0103", "https://iiif.example/3/a/full/max/0/default.jpg"),
+        canvas("Cat_68_0131_registro_c_0104", "http://iiif.example/3/b/full/max/0/default.jpg"),
+        { label: { it: ["senza immagine"] } },
+      ],
+    };
+    expect(toPages(manifest)).toEqual([
+      { label: "Cat_68_0130_registro_c_0103", image: "https://iiif.example/3/a/full/max/0/default.jpg" },
+    ]);
+  });
+
   it("degrada a lista vuota su un manifest malformato", () => {
     expect(toPages(null)).toEqual([]);
     expect(toPages({ sequences: "boh" })).toEqual([]);

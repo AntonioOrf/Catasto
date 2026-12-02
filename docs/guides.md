@@ -297,7 +297,7 @@ Il workflow si può lanciare anche a mano da Actions → Docker images → Run w
 | Le segnalazioni rispondono 500 | manca `SEGNALAZIONI_SALT` | impostarla in `.env` e riavviare il backend |
 | Le email non arrivano | vedi i log del backend | diagnosi FormSubmit in [Backend e API](backend.md), sezione «Flusso email (FormSubmit)» |
 | I filtri mostrano valori vecchi dopo un reimport | opzioni in cache nel backend (dato derivato, fino a `FILTERS_CACHE_TTL`, di default un'ora) | `POST /api/filters/cache/invalidate` con `ADMIN_TOKEN` (vedi `docs/backend.md`), oppure `docker compose restart app` |
-| Il visore delle carte non carica le carte (errore) | il servizio ICAR non risponde (502 nei log del backend) | riprovare più tardi; resta il link al sito originale |
+| Il visore delle carte non carica le carte (errore) | il Portale Archivi Nazionali non risponde (502 nei log del backend) | riprovare più tardi; resta il link al sito originale |
 | Troppe richieste (`429`) | rate limit per IP | con un proxy davanti, verificare `TRUST_PROXY` |
 | Errori di tipo in build | `@catasto/shared` non ricompilato | `npm run build -w @catasto/shared` |
 
@@ -319,7 +319,7 @@ docker compose up -d         # reimporta init/Catasto.sql, poi il backend riappl
 
 - Herlihy, David, e Christiane Klapisch-Zuber. *Les Toscans et leurs familles. Une étude du catasto florentin de 1427*. Paris: Presses de la Fondation nationale des sciences politiques – Éditions de l'EHESS, 1978.
 - Dati digitalizzati (origine del dump `Catasto.sql`): ACRH, <https://journals.openedition.org/acrh/7458>.
-- Immagini delle carte mostrate dal visore: Archivio di Stato di Firenze, Archivio digitale ICAR, servizio IIIF.
+- Immagini delle carte mostrate dal visore: Archivio di Stato di Firenze, Portale Archivi Nazionali, servizio IIIF.
 
 ---
 

@@ -267,7 +267,7 @@ flowchart LR
 
 - Immagini IIIF a 1600 px, a piena risoluzione sopra il 120% di zoom; le carte vicine sono precaricate.
 - Zoom 20–500% (rotella, pulsanti, tasti `+`/`-`), trascinamento, pinch e swipe su touch, frecce per cambiare carta, **Adatta** per ripristinare.
-- Link al **sito originale** dell'Archivio digitale e pulsante **Segnala segnatura**.
+- Link alla **scheda del volume** sul Portale Archivi Nazionali e pulsante **Segnala segnatura**.
 - `useModal` gestisce Esc, focus trap, ripristino del focus, blocco dello scroll e modali sovrapposte.
 
 ### 6.11 Segnalazioni (`SegnalazioneModal`)
@@ -388,7 +388,7 @@ I problemi emersi dalla revisione di settembre 2026 sono stati corretti (storico
 
 - Herlihy, David, e Christiane Klapisch-Zuber. *Les Toscans et leurs familles. Une étude du catasto florentin de 1427*. Paris: Presses de la Fondation nationale des sciences politiques – Éditions de l'EHESS, 1978.
 - Dati digitalizzati: ACRH, <https://journals.openedition.org/acrh/7458>.
-- Immagini: Archivio di Stato di Firenze, Archivio digitale ICAR, servizio IIIF (visore delle carte, §6.10).
+- Immagini: Archivio di Stato di Firenze, Portale Archivi Nazionali, servizio IIIF (visore delle carte, §6.10).
 - W3C, *Web Content Accessibility Guidelines (WCAG) 2.1*, livello AA (§2.1).
 
 ---

@@ -33,7 +33,7 @@ Il portale è **un solo processo Node.js** che serve sia il sito sia l'API, più
 | Porta | Una porta HTTP interna (`PORT`, default `3005`); HTTPS lo fornisce il proxy davanti |
 | Database | MySQL 8 (testato) o TiDB (in uso su Vercel); MariaDB da verificare (§3.5). Circa 61.000 fuochi e 270.000 parenti |
 | Filesystem | Sola lettura: nessuna scrittura durante il funzionamento |
-| Rete in uscita | `archiviodigitale-icar.cultura.gov.it` (manifest IIIF, interrogato dal backend); `formsubmit.co` (email delle segnalazioni, facoltativo). Le immagini delle carte le scarica direttamente il browser dell'utente |
+| Rete in uscita | `public-api.prod.os01.ocp.cineca.it` (manifest IIIF del Portale Archivi Nazionali, interrogato dal backend); `formsubmit.co` (email delle segnalazioni, facoltativo). Le immagini delle carte le scarica direttamente il browser dell'utente |
 | Risorse indicative | 0,1–0,5 CPU, 256 MB di RAM a riposo, fino a 1 GB durante gli export Excel più grandi |
 | Segreti | Credenziali del database, `SEGNALAZIONI_SALT`, `ADMIN_TOKEN`, `MODERAZIONE_SECRET` |
 | Controlli di salute | `/health/live` (il processo risponde) e `/health/ready` (il database risponde): [Backend e API](backend.md), §4.17 |
@@ -125,7 +125,7 @@ Non servono servizi aggiuntivi (Redis o simili): lo stato condiviso usa il datab
 | Database | Il database è gestito dall'ateneo? MySQL 8, MariaDB o altro? Chi fa i backup e con quale frequenza? | §3.5; i dati contribuiti (segnalazioni, segnature) esistono solo lì |
 | Dominio e HTTPS | Chi gestisce dominio e certificato? C'è un reverse proxy o un bilanciatore davanti? Quanti livelli? | Valore di `TRUST_PROXY` |
 | Immagini | Il server può scaricare da Docker Hub o serve un registro interno? | Nome dell'immagine nei file di deploy |
-| Rete in uscita | Sono raggiungibili `archiviodigitale-icar.cultura.gov.it` e `formsubmit.co`? Serve un proxy in uscita? | Visore delle carte e email delle segnalazioni |
+| Rete in uscita | Sono raggiungibili `public-api.prod.os01.ocp.cineca.it` e `formsubmit.co`? Serve un proxy in uscita? | Visore delle carte e email delle segnalazioni |
 | Email | È preferibile un server SMTP dell'ateneo invece di FormSubmit? | Oggi l'inoltro usa solo FormSubmit: un SMTP richiederebbe uno sviluppo |
 | Aggiornamenti | Gli aggiornamenti li applichiamo noi (accesso alla macchina o al namespace) o il servizio informatico? | Procedura di rilascio |
 | Monitoraggio | Esiste un sistema di monitoraggio a cui collegare `/health/ready`? Dove finiscono i log? | Il portale scrive i log su standard output |

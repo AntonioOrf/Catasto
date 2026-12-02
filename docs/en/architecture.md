@@ -39,7 +39,7 @@ flowchart LR
     end
 
     subgraph External["External services"]
-      I["ICAR / ASFi digital archive<br/>IIIF manifests and images"]
+      I["Portale Archivi Nazionali / ASFi<br/>IIIF manifests and images"]
       F["FormSubmit<br/>email to the editors"]
     end
 
@@ -225,7 +225,7 @@ flowchart LR
 
 - Herlihy, David, and Christiane Klapisch-Zuber. *Les Toscans et leurs familles. Une étude du catasto florentin de 1427*. Paris: Presses de la Fondation nationale des sciences politiques – Éditions de l'EHESS, 1978.
 - Digitised data: ACRH, <https://journals.openedition.org/acrh/7458> (dump `init/Catasto.sql`).
-- Images: Archivio di Stato di Firenze, ICAR digital archive, IIIF service (manifests and folio images).
+- Images: Archivio di Stato di Firenze, Portale Archivi Nazionali, IIIF service (manifests and folio images).
 
 ---
 

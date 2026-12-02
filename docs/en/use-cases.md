@@ -71,7 +71,7 @@ flowchart LR
 
     subgraph Esterni["External services"]
       direction TB
-      ICAR[[ICAR digital archive]]
+      ICAR[[Portale Archivi Nazionali]]
       FS[[FormSubmit]]
     end
 
@@ -122,7 +122,7 @@ sequenceDiagram
     participant FE as Frontend
     participant API as Backend
     participant DB as MySQL
-    participant IC as ICAR archive
+    participant IC as Archivi Nazionali
 
     S->>FE: types "nuto di nardo"
     Note over FE: debounce 350 ms
@@ -467,7 +467,7 @@ flowchart LR
 - Source: Archivio di Stato di Firenze (ASFi), Catasto fonds, archival series of the *campioni* (official registers) and the *portate* (declarations) (Florentine Catasto of 1427/30).
 - Herlihy, David, and Christiane Klapisch-Zuber. *Les Toscans et leurs familles. Une étude du catasto florentin de 1427*. Paris: Presses de la Fondation nationale des sciences politiques – Éditions de l'EHESS, 1978.
 - Digitised data: ACRH, <https://journals.openedition.org/acrh/7458>.
-- Images: Archivio di Stato di Firenze, ICAR digital archive, IIIF service.
+- Images: Archivio di Stato di Firenze, Portale Archivi Nazionali, IIIF service.
 
 ---
 
