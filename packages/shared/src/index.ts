@@ -4,7 +4,6 @@ export * from "./segnalazioni.js";
 export * from "./segnatura.js";
 export * from "./labels.js";
 export * from "./mappa.js";
-export * from "./archivio-nazionale.js";
 
 export interface Fuoco {
   id: number;

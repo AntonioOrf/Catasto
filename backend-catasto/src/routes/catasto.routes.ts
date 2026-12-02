@@ -42,5 +42,6 @@ router.get("/sidebar", asyncHandler(CatastoController.getSidebar));
 router.get("/fuochi", asyncHandler(CatastoController.getByIds));
 router.get("/suggest", suggestLimiter, asyncHandler(CatastoController.suggest));
 router.get("/manifest/:id", manifestLimiter, asyncHandler(CatastoController.getManifest));
+router.get("/scheda/:id", manifestLimiter, asyncHandler(CatastoController.getScheda));
 
 export default router;

@@ -1,4 +1,5 @@
-import { volumeArchivioNazionale, type IiifPage } from "@catasto/shared";
+import type { IiifPage } from "@catasto/shared";
+import { API_URL } from "../../../api/client";
 
 /**
  * Volumi digitalizzati in due parti con id d'archivio distinti: la carta
@@ -77,6 +78,10 @@ export function iiifImageUrl(url: string, width?: number): string {
   return url.replace(/\/full\/(?:full|max)\/0\/default\.jpg$/, `/full/${width},/0/default.jpg`);
 }
 
-/** Scheda del volume sul Portale Archivi Nazionali; la home del portale se il volume non è mappato. */
+/**
+ * Scheda del volume sul Portale Archivi Nazionali. Gli identificativi del
+ * portale stanno nel database (archivio_nazionale_volumi): il backend
+ * risolve l'id ICAR e rimanda alla scheda.
+ */
 export const archiveDetailUrl = (archiveId: string) =>
-  volumeArchivioNazionale(archiveId)?.schedaUrl ?? "https://archivinazionali.cultura.gov.it/it/";
+  `${API_URL}/api/catasto/scheda/${encodeURIComponent(archiveId)}`;

@@ -173,4 +173,11 @@ export const CatastoController = {
     res.set("Cache-Control", "public, max-age=86400");
     res.json(await CatastoService.getManifest(id));
   },
+
+  /** Rimanda alla scheda del volume sul Portale Archivi Nazionali. */
+  async getScheda(req: Request, res: Response) {
+    const id = parseNumericId(req.params.id, "archive id");
+    res.set("Cache-Control", "public, max-age=3600");
+    res.redirect(302, await CatastoService.getSchedaUrl(id));
+  },
 };

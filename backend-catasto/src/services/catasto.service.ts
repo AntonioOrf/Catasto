@@ -5,7 +5,8 @@ import { buildQueryFromAst } from "../utils/query-ast-builder.js";
 import { buildSuggestFilters, parseSuggestQuery } from "../utils/suggest-query.js";
 import { HttpError, type Pagination } from "../utils/validation.js";
 import { TraduzioniModel, type Lingua, type TabellaLookup } from "../models/traduzioni.model.js";
-import { SUGGEST_LIMIT, volumeArchivioNazionale } from "@catasto/shared";
+import { SUGGEST_LIMIT } from "@catasto/shared";
+import { ArchivioModel, PORTALE_HOME } from "../models/archivio.model.js";
 import type {
   Fuoco,
   ApiResponse,
@@ -98,8 +99,8 @@ export function toPages(manifest: any): IiifPage[] {
 
 async function fetchManifestPages(id: string): Promise<IiifPage[]> {
   // Il DB conserva l'id ICAR: il manifest sul Portale Archivi Nazionali ha
-  // un indirizzo diverso, risolto dalla tabella condivisa.
-  const volume = volumeArchivioNazionale(id);
+  // un indirizzo diverso, risolto da archivio_nazionale_volumi (migrazione 009).
+  const volume = await ArchivioModel.findVolume(id);
   if (!volume) {
     throw new HttpError(404, "Volume non trovato nell'Archivio digitale");
   }
@@ -228,6 +229,16 @@ export class CatastoService {
     return traduttore
       .translateRows(rows, { Mestiere: "mestieri" })
       .sort((a, b) => collator.compare(String(a.Mestiere ?? ""), String(b.Mestiere ?? "")));
+  }
+
+  /** Scheda del volume sul Portale Archivi Nazionali; la home del portale se il volume non è mappato. */
+  static async getSchedaUrl(id: number): Promise<string> {
+    return (await ArchivioModel.findVolume(id))?.schedaUrl ?? PORTALE_HOME;
+  }
+
+  /** Svuota la cache dei manifest: dopo un aggiornamento di archivio_nazionale_volumi. */
+  static clearManifestCache(): void {
+    manifestCache.clear();
   }
 
   static async getManifest(id: number): Promise<IiifPage[]> {

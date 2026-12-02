@@ -51,7 +51,8 @@ backend-catasto/
 │   ├── 005_stato_condiviso.sql   # rate limiting and cache generation with several instances (SHARED_STATE=mysql)
 │   ├── 006_luoghi_geo.sql        # place coordinates for the map
 │   ├── 007_luoghi_geo_automatici.sql # automatic matches with Repetti (from db:import-luoghi --sql)
-│   └── 008_segnalazioni_luoghi.sql # reports on places: `localizzazione` type, `id_registrazione` column
+│   ├── 008_segnalazioni_luoghi.sql # reports on places: `localizzazione` type, `id_registrazione` column
+│   └── 009_archivio_nazionale.sql # volumes on the Portale Archivi Nazionali: ICAR id → volume page and IIIF manifest
 └── src/
     ├── server.ts                  # Express bootstrap: helmet, CORS, rate limit, routes, /health
     ├── config/db.ts               # mysql2 pool (connectionLimit 50, optional TLS)
@@ -181,6 +182,7 @@ Economic values (*fortune* (property), credit, credit in the Monte, taxable asse
 | GET | `/api/catasto/export` | public, 20 req/15 min | CSV/XLSX export of the simple search, all pages |
 | POST | `/api/catasto/query/export` | public, 20 req/15 min | CSV/XLSX export of the advanced search |
 | GET | `/api/catasto/manifest/:id` | public, 30 req/15 min | Pages of the digitised volume (IIIF) |
+| GET | `/api/catasto/scheda/:id` | public, 30 req/15 min | Redirect (302) to the volume page on the Portale Archivi Nazionali |
 | GET | `/api/filters` | public | Filter options |
 | POST | `/api/filters/cache/invalidate` | admin | Clears the filter options cache and the translations cache |
 | GET | `/api/parenti/:id` | public | Members of the household |
@@ -371,7 +373,7 @@ curl -o fuochi.csv "https://catasto.example.org/api/catasto/export?quartiere=1,2
 
 ### 4.12 IIIF manifest: `GET /api/catasto/manifest/:id`
 
-Proxy to the volume's IIIF manifest (Presentation 3) on the Portale Archivi Nazionali (Archivio di Stato di Firenze, fonds "Catasto del 1427 - Archivio Digitale"). `:id` is the ICAR id stored in `codice_archivio`; the table in `packages/shared/src/archivio-nazionale.ts` maps it to the manifest address on `public-api.prod.os01.ocp.cineca.it` (the old ICAR digital archive, `archiviodigitale-icar.cultura.gov.it`, is no longer online). Returns only what the folio viewer needs:
+Proxy to the volume's IIIF manifest (Presentation 3) on the Portale Archivi Nazionali (Archivio di Stato di Firenze, fonds "Catasto del 1427 - Archivio Digitale"). `:id` is the ICAR id stored in `codice_archivio`; the `archivio_nazionale_volumi` table (migration 009) maps it to the manifest address on `public-api.prod.os01.ocp.cineca.it` (the old ICAR digital archive, `archiviodigitale-icar.cultura.gov.it`, is no longer online). Returns only what the folio viewer needs:
 
 ```json
 [
@@ -383,6 +385,9 @@ Proxy to the volume's IIIF manifest (Presentation 3) on the Portale Archivi Nazi
 - `https` images only; `label` (the folio, recto/verso, as given by the manifest) truncated to 200 characters.
 - 24 h in-memory cache (max 500 volumes) and `Cache-Control: public, max-age=86400`; concurrent requests for the same volume are merged into a single call.
 - Errors: `400` non-numeric id · `404` volume not found or not digitized · `502` external service unavailable or manifest over 10 MB (in production the 502 comes as a generic message).
+- If the portal changes its identifiers, update the rows of `archivio_nazionale_volumi` and call `POST /api/filters/cache/invalidate` (§4.15), which also clears the manifest cache.
+
+`GET /api/catasto/scheda/:id` uses the same table and answers `302` to the volume page (`https://archivinazionali.cultura.gov.it/it/unita-archivistica/-/ua/view/{id}`), or to the portal home if the volume is not mapped: it is the viewer's "original site" link.
 
 ### 4.13 Filter options: `GET /api/filters`
 
@@ -414,7 +419,7 @@ A non-existent household returns `[]`.
 
 ### 4.15 Cache invalidation: `POST /api/filters/cache/invalidate`
 
-Admin route (header `Authorization: Bearer <ADMIN_TOKEN>`, same `adminLimiter` as the others). Clears the filter options cache and the translations cache: the next request reloads them from the DB. Use it after re-importing the dump or importing translations, so as not to wait for expiry (`FILTERS_CACHE_TTL`, one hour by default) or restart the backend.
+Admin route (header `Authorization: Bearer <ADMIN_TOKEN>`, same `adminLimiter` as the others). Clears the filter options cache, the translations cache and the IIIF manifest cache: the next request reloads them from the DB. Use it after re-importing the dump or importing translations, so as not to wait for expiry (`FILTERS_CACHE_TTL`, one hour by default) or restart the backend.
 
 With `SHARED_STATE=mysql` the request reaches a single instance, which increments the generation in `cache_generazioni`; the others re-read it at most every 30 seconds, on the first `/api` request, and clear their own caches if it has changed (`src/services/cache-sync.service.ts`). The check is driven by requests rather than a timer, so it also works on Vercel.
 

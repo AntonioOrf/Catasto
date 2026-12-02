@@ -42,11 +42,7 @@ describe("iiifImageUrl", () => {
 });
 
 describe("archiveDetailUrl", () => {
-  it("apre la scheda del volume sul Portale Archivi Nazionali", () => {
-    expect(archiveDetailUrl("2722325")).toBe("https://archivinazionali.cultura.gov.it/it/unita-archivistica/-/ua/view/21333984");
-  });
-
-  it("ripiega sulla home del portale per un id sconosciuto", () => {
-    expect(archiveDetailUrl("1")).toBe("https://archivinazionali.cultura.gov.it/it/");
+  it("passa dal backend, che risolve l'id ICAR nella scheda del portale", () => {
+    expect(archiveDetailUrl("2722325")).toMatch(/\/api\/catasto\/scheda\/2722325$/);
   });
 });
