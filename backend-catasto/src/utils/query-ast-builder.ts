@@ -286,7 +286,9 @@ function compileNode(node: QueryNode, usedTables: Set<string>): Compiled {
   const params = compiled.flatMap((c) => c.params);
   const sql = compiled.length === 1 ? joined : `(${joined})`;
 
-  return { sql: node.not ? `NOT (${sql})` : sql, params };
+  // Non `NOT (...)`: su un campo NULL vale NULL e la riga sparirebbe sia dal
+  // gruppo sia dalla sua negazione.
+  return { sql: node.not ? `(${sql}) IS NOT TRUE` : sql, params };
 }
 
 /** Limiti strutturali: rifiutiamo, non tronchiamo, per non eseguire una query diversa da quella chiesta. */

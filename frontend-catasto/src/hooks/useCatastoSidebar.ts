@@ -17,6 +17,7 @@ const isAbort = (err: unknown) => err instanceof DOMException && err.name === "A
 export function useCatastoSidebar(search: SearchParams) {
   const [sidebarData, setSidebarData] = useState<SidebarItem[]>([]);
   const [sidebarLoading, setSidebarLoading] = useState(false);
+  const [sidebarError, setSidebarError] = useState(false);
   const [hasMore, setHasMore] = useState(true);
 
   // Stato letto dai callback senza doverli ricreare a ogni pagina caricata.
@@ -33,6 +34,7 @@ export function useCatastoSidebar(search: SearchParams) {
       const controller = new AbortController();
       controllerRef.current = controller;
       setSidebarLoading(true);
+      setSidebarError(false);
 
       try {
         const pageNumbers = Array.from({ length: to - from + 1 }, (_, i) => from + i);
@@ -47,7 +49,9 @@ export function useCatastoSidebar(search: SearchParams) {
         setSidebarData((prev) => (replace ? items : [...prev, ...items]));
         setHasMore(results[results.length - 1].length === SIDEBAR_PAGE_SIZE);
       } catch (err) {
-        if (!isAbort(err)) console.error(err);
+        if (isAbort(err)) return;
+        console.error(err);
+        setSidebarError(true);
       } finally {
         if (controllerRef.current === controller) setSidebarLoading(false);
       }
@@ -93,6 +97,7 @@ export function useCatastoSidebar(search: SearchParams) {
   return {
     sidebarData,
     sidebarLoading,
+    sidebarError,
     loadMoreSidebar,
     hasMore,
     syncSidebarToPage,

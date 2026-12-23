@@ -53,7 +53,9 @@ export default function DistChart({ title, subtitle, items, kind, onKind, catast
       type="button"
       aria-pressed={kind === k}
       onClick={() => onKind(k)}
-      className={`min-h-7 px-2 ${kind === k ? "bg-primary text-on-primary" : "text-text-accent hover:text-primary"}`}
+      className={`min-h-7 px-2.5 rounded-sm text-xs font-medium transition-colors cursor-pointer ${
+        kind === k ? "bg-bg-card text-primary font-semibold shadow-xs" : "text-text-accent hover:text-text-main"
+      }`}
     >
       {text}
     </button>
@@ -62,15 +64,15 @@ export default function DistChart({ title, subtitle, items, kind, onKind, catast
   // --- barre ---
   const max = Math.max(1, ...items.map((i) => Math.max(i.n, (catasto?.get(i.key) ?? 0) * total)));
   const bars = (
-    <ul className="space-y-0.5">
+    <ul className="space-y-1">
       {items.map((item) => {
         const cat = catasto?.get(item.key);
         const body = (
           <>
-            <span className={`truncate text-right ${item.missing || item.other ? "italic text-text-accent" : ""}`}>{item.label}</span>
-            <span className="relative h-3.5" aria-hidden="true">
+            <span className={`truncate text-right ${item.missing || item.other ? "italic text-text-accent" : "text-text-main"}`}>{item.label}</span>
+            <span className="relative h-3.5 bg-bg-subtle/80 rounded-sm overflow-hidden" aria-hidden="true">
               <span
-                className={`absolute inset-y-0 left-0 rounded-r-ui ${item.missing || item.other ? "border border-chart-1/60" : "bg-chart-1"}`}
+                className={`absolute inset-y-0 left-0 rounded-r-sm ${item.missing || item.other ? "border border-chart-1/60" : "bg-chart-1"}`}
                 style={{ width: `${(item.n / max) * 100}%`, ...(item.missing || item.other ? { backgroundImage: HATCH_CSS } : {}) }}
               />
               {cat !== undefined && <span className="absolute -inset-y-1 w-0.5 bg-text-main" style={{ left: `calc(${((cat * total) / max) * 100}% - 1px)` }} />}
@@ -80,7 +82,7 @@ export default function DistChart({ title, subtitle, items, kind, onKind, catast
             </span>
           </>
         );
-        const grid = "grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_7rem] gap-2 items-center text-xs py-0.5 px-1";
+        const grid = "grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_7rem] gap-2.5 items-center text-xs py-0.5 px-1";
         return (
           <li key={item.key} className={grid} title={label(item)}>
             {body}
@@ -146,13 +148,13 @@ export default function DistChart({ title, subtitle, items, kind, onKind, catast
   const merged = items.filter((i) => !i.missing).length > PIE_MAX;
 
   return (
-    <figure aria-labelledby={`${id}-t`} className="bg-bg-card border border-border-base rounded-ui p-3 space-y-2 min-w-0">
-      <figcaption className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span id={`${id}-t`} className="font-bold text-accent-strong">
+    <figure aria-labelledby={`${id}-t`} className="bg-bg-card border border-border-base rounded-lg p-4 md:p-5 shadow-xs space-y-3 min-w-0">
+      <figcaption className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <span id={`${id}-t`} className="font-serif text-base font-semibold text-accent-strong">
           {title}
         </span>
         <span className="text-xs text-text-accent">{subtitle}</span>
-        <span role="group" aria-label={t("shapeGroup")} className="ml-auto inline-flex border border-border-base/60 rounded-ui text-xs">
+        <span role="group" aria-label={t("shapeGroup")} className="ml-auto inline-flex bg-bg-subtle p-0.5 border border-border-base/60 rounded-ui text-xs">
           {kindButton("bar", t("bars"))}
           {kindButton("pie", t("pie"))}
         </span>

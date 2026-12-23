@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
+import { Map as MapIcon } from "lucide-react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { fetchFilterOptions } from "../api/catastoService";
 import { EMPTY_FILTER_OPTIONS } from "../features/catasto/lib/filter-options";
@@ -85,7 +86,7 @@ export default function HomePage() {
     retry,
   } = useCatastoData(search);
 
-  const { sidebarData, sidebarLoading, loadMoreSidebar, hasMore, syncSidebarToPage } =
+  const { sidebarData, sidebarLoading, sidebarError, loadMoreSidebar, hasMore, syncSidebarToPage } =
     useCatastoSidebar(search);
 
   const scrollToRow = useCallback((id: number) => {
@@ -140,7 +141,7 @@ export default function HomePage() {
   );
 
   return (
-    <div className="h-screen flex flex-col bg-bg-main text-text-main font-serif overflow-hidden">
+    <div className="h-screen flex flex-col bg-bg-main text-text-main overflow-hidden">
       <Header isSidebarOpen={isSidebarOpen} setIsSidebarOpen={setIsSidebarOpen} />
 
       <div className="flex flex-1 overflow-hidden relative">
@@ -148,6 +149,7 @@ export default function HomePage() {
           isSidebarOpen={isSidebarOpen}
           setIsSidebarOpen={setIsSidebarOpen}
           sidebarLoading={sidebarLoading}
+          sidebarError={sidebarError}
           sidebarData={sidebarData}
           expandedId={expandedId}
           targetScrolledId={targetScrolledId}
@@ -158,12 +160,12 @@ export default function HomePage() {
         />
 
         <main ref={mainContentRef} className="flex-1 overflow-y-auto relative w-full flex flex-col">
-          <div className="p-3 sm:p-4 md:p-8 flex-1">
+          <div className="w-full px-3 sm:px-4 py-3 md:py-4 flex-1">
             <FilterPanel loading={fetching} onRefresh={retry} filterOptions={filterOptions} />
 
             {/* Schede e link alla mappa sulla stessa riga; a capo se non ci stanno. */}
-            <div className="flex items-start gap-x-4">
-              <div className="flex-1 min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-strong mb-3">
+              <div className="min-w-0">
                 <Tabs
                   idPrefix="results"
                   label={t("views")}
@@ -175,11 +177,12 @@ export default function HomePage() {
                   onSelect={setView}
                 />
               </div>
-              <div className="flex-shrink-0 border-b border-border-base mb-4">
+              <div className="pb-2">
                 <Link
                   to={urlMappa(search)}
-                  className="min-h-11 inline-flex items-center px-1 text-sm font-bold text-primary underline underline-offset-[3px] hover:decoration-2"
+                  className="min-h-10 inline-flex items-center gap-1.5 px-3 rounded-ui border border-border-base bg-bg-card hover:bg-item-hover text-sm font-medium text-primary shadow-xs transition-colors"
                 >
+                  <MapIcon className="h-4 w-4" aria-hidden="true" />
                   {t("seeOnMap")}
                 </Link>
               </div>

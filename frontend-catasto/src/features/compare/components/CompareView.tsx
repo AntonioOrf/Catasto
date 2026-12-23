@@ -150,17 +150,17 @@ export default function CompareView() {
   const viewerTarget = viewer ? viewerVolume(viewer, "campione") : null;
 
   return (
-    <div className="fixed inset-0 z-[55] flex items-stretch md:items-center justify-center bg-bg-main/95 backdrop-blur-sm md:p-4">
+    <div className="fixed inset-0 z-[55] flex items-stretch md:items-center justify-center bg-black/45 backdrop-blur-[2px] md:p-4">
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="compare-title"
         tabIndex={-1}
-        className="bg-bg-sidebar md:border border-border-base md:rounded-ui w-full max-w-6xl max-h-full md:max-h-[92vh] flex flex-col overflow-hidden focus:outline-none"
+        className="bg-bg-card md:border border-border-base md:rounded-lg shadow-lg w-full max-w-6xl max-h-full md:max-h-[92vh] flex flex-col overflow-hidden focus:outline-none"
       >
-        <div className="flex items-center justify-between gap-2 p-3 md:p-4 border-b border-border-base">
-          <h2 id="compare-title" className="text-base md:text-lg font-serif font-bold text-accent-strong">
+        <div className="flex items-center justify-between gap-2 px-4 py-3 md:px-5 md:py-4 border-b border-border-base bg-bg-sidebar">
+          <h2 id="compare-title" className="text-lg md:text-xl font-serif font-semibold text-accent-strong">
             {t("title")}
           </h2>
           <div className="flex items-center gap-1">

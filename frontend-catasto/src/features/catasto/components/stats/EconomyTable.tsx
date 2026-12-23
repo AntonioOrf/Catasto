@@ -24,25 +24,25 @@ export default function EconomyTable({ economia }: { economia: CatastoStats["eco
     value === null ? null : value.toLocaleString(locale, { maximumFractionDigits: counts ? 0 : 2 });
 
   return (
-    <div className="bg-bg-main border border-border-base rounded-ui p-3 md:p-4">
+    <div className="bg-bg-card border border-border-base rounded-lg p-4 md:p-5 shadow-xs">
       <div className="overflow-x-auto">
         <table className="min-w-full text-xs md:text-sm text-left">
-          <caption className="text-left mb-2">
-            <span className="block text-sm font-bold text-primary">{t("economyTitle")}</span>
-            <span className="block text-xs text-text-accent">{t("economyCaption")}</span>
+          <caption className="text-left mb-3">
+            <span className="block font-serif text-base font-semibold text-accent-strong">{t("economyTitle")}</span>
+            <span className="block text-xs text-text-accent mt-0.5">{t("economyCaption")}</span>
           </caption>
           <thead>
-            <tr className="border-b border-border-base text-text-accent">
-              <th scope="col" className="py-1.5 pr-3">{t("measure")}</th>
+            <tr className="bg-bg-subtle/70 border-b border-border-base text-accent-strong">
+              <th scope="col" className="py-2 pl-2 pr-3 text-xs small-caps font-semibold">{t("measure")}</th>
               {COLUMNS.map((c) => (
-                <th key={c} scope="col" className="py-1.5 px-2 text-right whitespace-nowrap">{t(c)}</th>
+                <th key={c} scope="col" className="py-2 px-2 text-right text-xs small-caps font-semibold whitespace-nowrap">{t(c)}</th>
               ))}
             </tr>
           </thead>
           <tbody>
             {STATS_METRICS.map((metric) => (
-              <tr key={metric} className="border-b border-border-base/40">
-                <th scope="row" className="py-1.5 pr-3 font-semibold text-text-main whitespace-nowrap">
+              <tr key={metric} className="border-b border-border-base/40 last:border-b-0 hover:bg-item-hover/40 transition-colors">
+                <th scope="row" className="py-2 pl-2 pr-3 font-semibold text-text-main whitespace-nowrap">
                   {t(metric)} <GlossaryTerm id={metric} />
                 </th>
                 {COLUMNS.map((c) => {

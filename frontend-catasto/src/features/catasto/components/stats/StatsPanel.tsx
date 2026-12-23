@@ -45,18 +45,18 @@ export default function StatsPanel({ search }: { search: SearchParams }) {
 
   if (unavailable) {
     return (
-      <div role="status" className="px-6 py-10 text-center bg-bg-sidebar border border-border-base rounded-ui">
-        <p className="font-bold mb-1">{t("unavailableTitle")}</p>
+      <div role="status" className="px-6 py-10 text-center bg-bg-card border border-border-base rounded-lg shadow-xs">
+        <p className="font-serif font-semibold text-lg mb-1">{t("unavailableTitle")}</p>
         <p className="text-sm text-text-accent">{t("unavailableBody")}</p>
       </div>
     );
   }
   if (error) {
     return (
-      <div role="alert" className="px-6 py-10 text-center bg-red-500/10 border border-red-500/40 rounded-ui">
-        <p className="font-bold mb-1">{t("error")}</p>
+      <div role="alert" className="px-6 py-10 text-center bg-red-500/8 border border-red-500/35 rounded-lg">
+        <p className="font-serif font-semibold text-lg mb-1">{t("error")}</p>
         <p className="text-sm text-text-accent mb-4">{error}</p>
-        <button type="button" onClick={retry} className="inline-flex items-center min-h-11 px-4 rounded-ui bg-primary text-on-primary text-sm font-bold">
+        <button type="button" onClick={retry} className="inline-flex items-center min-h-11 px-4 rounded-ui bg-primary text-on-primary text-sm font-semibold shadow-xs cursor-pointer">
           {t("retry")}
         </button>
       </div>
@@ -91,15 +91,15 @@ export default function StatsPanel({ search }: { search: SearchParams }) {
       className={`space-y-4 pb-12 transition-opacity motion-reduce:transition-none ${stale ? "opacity-50" : ""}`}
     >
       <div>
-        <h2 id="stats-heading" className="text-lg md:text-xl font-bold text-primary font-serif">{t("heading")}</h2>
-        <p className="text-sm text-text-accent">{t("intro")}</p>
+        <h2 id="stats-heading" className="text-xl md:text-2xl font-semibold text-accent-strong font-serif">{t("heading")}</h2>
+        <p className="text-sm text-text-accent mt-0.5">{t("intro")}</p>
       </div>
 
-      <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <dl className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {tiles.map(([label, value]) => (
-          <div key={label} className="bg-bg-main border border-border-base rounded-ui p-3">
-            <dt className="text-xs small-caps text-text-accent">{label}</dt>
-            <dd className="text-2xl font-bold text-text-main tabular-nums">{value}</dd>
+          <div key={label} className="bg-bg-card border border-border-base border-t-2 border-t-primary rounded-lg p-4 shadow-xs">
+            <dt className="text-xs small-caps text-text-accent font-semibold">{label}</dt>
+            <dd className="text-3xl font-serif font-bold text-text-main tabular-nums mt-1">{value}</dd>
           </div>
         ))}
       </dl>

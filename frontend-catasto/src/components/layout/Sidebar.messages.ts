@@ -9,6 +9,8 @@ export const sidebarMessages = defineMessages({
     loadingMore: "Caricamento di altre voci",
     loading: "Caricamento indice...",
     noResults: "Nessun risultato.",
+    loadError: "Indice non caricato.",
+    retry: "Riprova",
   },
   en: {
     noOccupation: "No occupation recorded",
@@ -18,5 +20,7 @@ export const sidebarMessages = defineMessages({
     loadingMore: "Loading more entries",
     loading: "Loading index...",
     noResults: "No results.",
+    loadError: "The index could not be loaded.",
+    retry: "Retry",
   },
 });

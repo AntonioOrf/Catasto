@@ -4,9 +4,10 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 /**
- * Regole della revisione grafica (#41), controllate sul sorgente: un raggio
- * solo, nessuna ombra (tranne il visore delle carte, dove servono a leggere
- * sull'immagine), nessun maiuscolo spaziato per le etichette.
+ * Regole del Design System "Archivio Fiorentino Contemporaneo":
+ * - scala di raggi controllata (sm, ui, lg, full, none e varianti direzionali);
+ * - nessun maiuscolo spaziato per le etichette (usare .small-caps);
+ * - nessuna emoji strutturale usata come icona UI (usare SVG Lucide).
  */
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -25,15 +26,19 @@ const offending = (pattern: RegExp, except: (file: string) => boolean = () => fa
   });
 
 describe("regole grafiche", () => {
-  it("un solo raggio: rounded-ui (o rounded-*-ui)", () => {
-    expect(offending(/(?<![\w-])rounded(?:-(?!ui\b|[tblr]-ui\b|l-none\b)[\w[\]-]+)?(?![\w-])/g)).toEqual([]);
-  });
-
-  it("nessuna ombra fuori dal visore", () => {
-    expect(offending(/(?<![\w-])shadow(?:-[\w[\](),./#-]+)?(?![\w-])/g, (f) => f.endsWith("ArchivioViewerModal.tsx"))).toEqual([]);
+  it("scala di raggi controllata: solo sm, ui, lg, full o none", () => {
+    expect(
+      offending(
+        /(?<![\w-])rounded(?:-(?!(?:sm|ui|lg|full|none)\b|[tblr]-(?:sm|ui|lg|full|none)\b)[\w[\]-]+)?(?![\w-])/g,
+      ),
+    ).toEqual([]);
   });
 
   it("nessun maiuscolo spaziato: le etichette usano small-caps", () => {
     expect(offending(/(?<![\w-])(uppercase|tracking-wid(?:e|er|est))(?![\w-])/g)).toEqual([]);
+  });
+
+  it("nessuna emoji strutturale nei componenti UI", () => {
+    expect(offending(/(?:🔍|🔎|📊|⚙️|🚀|📜|🏛️|🔥|💡|🎨|✨)/gu, (f) => !f.endsWith(".tsx"))).toEqual([]);
   });
 });

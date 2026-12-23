@@ -35,10 +35,10 @@ export default function CustomNumberInput({
   };
 
   const stepButtonClasses =
-    "flex-1 px-1 hover:bg-primary hover:text-on-primary text-text-accent transition-colors flex items-center justify-center";
+    "flex-1 px-1.5 hover:bg-item-hover hover:text-primary text-text-accent transition-colors flex items-center justify-center cursor-pointer";
 
   return (
-    <div className={`relative flex items-center border border-border-base bg-bg-card text-text-main rounded-ui focus-within:ring-1 focus-within:ring-primary ${className}`}>
+    <div className={`relative flex items-center border border-border-strong bg-bg-card text-text-main rounded-ui overflow-hidden hover:border-primary/70 focus-within:ring-2 focus-within:ring-primary/35 focus-within:border-primary transition-colors ${className}`}>
       <input
         id={id}
         aria-label={ariaLabel}
@@ -49,7 +49,7 @@ export default function CustomNumberInput({
         min={min}
         max={max}
         placeholder={placeholder}
-        className="w-full min-h-11 pl-3 pr-8 py-2 bg-transparent border-none text-sm focus:outline-none focus:ring-0 text-text-main placeholder:text-text-accent appearance-none"
+        className="w-full min-h-11 pl-3 pr-8 py-2 bg-transparent border-none text-sm tabular-nums focus:outline-none focus:ring-0 text-text-main placeholder:text-text-accent appearance-none"
       />
       {/* Fuori dal Tab: da tastiera le frecce su/giù del campo fanno già lo stesso. */}
       <div className="absolute right-0 inset-y-0 flex flex-col border-l border-border-base">

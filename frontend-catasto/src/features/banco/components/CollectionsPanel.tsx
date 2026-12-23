@@ -36,8 +36,8 @@ export default function CollectionsPanel({ activeId, onOpen, targetId, onTarget 
   };
 
   return (
-    <section aria-labelledby="raccolte-h" className="text-sm">
-      <h2 id="raccolte-h" className="font-semibold text-accent-strong">
+    <section aria-labelledby="raccolte-h" className="bg-bg-card border border-border-base rounded-lg p-4 md:p-5 shadow-xs text-sm">
+      <h2 id="raccolte-h" className="font-serif text-lg font-semibold text-accent-strong">
         {t("collections")}
       </h2>
       <p className="text-text-accent text-xs mb-1">{t("collectionsHint")}</p>

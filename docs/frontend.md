@@ -302,7 +302,7 @@ Il pulsante **EN/IT** nell'header cambia la lingua del sito; la scelta resta in 
 
 - Token di colore definiti in `src/index.css` (`:root` e `.dark`) ed esposti a Tailwind v4 con `@theme`; variante `dark` basata sulla classe `.dark` su `<html>`.
 - `useDarkMode` legge `localStorage.theme`, altrimenti `prefers-color-scheme`; `public/theme-init.js` applica la classe prima del primo paint per evitare lampeggi.
-- Carattere: **Source Serif 4** per tutta l'interfaccia.
+- Carattere: **Ysabeau Office** (pacchetto `@fontsource-variable/ysabeau-office`) per tutta l'interfaccia.
 - `prefers-reduced-motion` è rispettato globalmente.
 
 ---
@@ -335,7 +335,7 @@ Immagine unica (`Dockerfile` nella radice): il backend serve anche la build del 
 
 `vercel.json`: stesse intestazioni con `connect-src 'self' https:`. Il backend gira nello stesso progetto come Vercel Function (`api/index.js`, che esporta l'app Express di `backend-catasto/src/app.ts`, compilata in `server/app.mjs` da `npm run build:api`): i rewrite mandano `/api/*` e `/health` alla funzione, tutto il resto a `index.html`. Frontend e API stanno sullo stesso dominio, quindi `VITE_API_URL` va lasciata vuota (o rimossa) e `CORS_ORIGIN` non serve.
 
-Impostazioni del progetto Vercel: Root Directory `frontend-catasto`, framework Vite, opzione "Include files outside the Root Directory" attiva (è il default). Variabili d'ambiente (Production): `DB_HOST`, `DB_PORT` (4000 per TiDB Cloud), `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_SSL=true`, `TRUST_PROXY=1`, `SEGNALAZIONI_SALT`, `ADMIN_TOKEN` e, se usate, `FORMSUBMIT_EMAIL`, `FORMSUBMIT_ORIGIN`, `MODERAZIONE_SECRET`, `PUBLIC_API_URL` (l'URL del sito). Ogni istanza della funzione apre al massimo 5 connessioni al DB (`DB_CONNECTION_LIMIT` per cambiarlo). Il rate limit è in memoria, quindi su Vercel vale per singola istanza.
+Impostazioni del progetto Vercel: Root Directory `frontend-catasto`, framework Vite, opzione "Include files outside the Root Directory" attiva (è il default). Variabili d'ambiente (Production): `DB_HOST`, `DB_PORT` (4000 per TiDB Cloud), `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_SSL=true`, `TRUST_PROXY=1`, `SHARED_STATE=mysql`, `SEGNALAZIONI_SALT`, `ADMIN_TOKEN` e, se usate, `FORMSUBMIT_EMAIL`, `FORMSUBMIT_ORIGIN`, `MODERAZIONE_SECRET`, `PUBLIC_API_URL` (l'URL del sito). Ogni istanza della funzione apre al massimo 5 connessioni al DB (`DB_CONNECTION_LIMIT` per cambiarlo). Senza `SHARED_STATE=mysql` il rate limit è in memoria e vale per singola istanza.
 
 ---
 

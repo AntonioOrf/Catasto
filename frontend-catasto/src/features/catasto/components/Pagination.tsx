@@ -12,10 +12,10 @@ interface PaginationProps {
 }
 
 const navButtonClasses = (disabled: boolean) =>
-  `flex items-center gap-1 md:gap-2 px-3 min-h-11 rounded-ui text-sm transition-colors border ${
+  `flex items-center gap-1.5 px-3.5 min-h-10 rounded-ui text-sm font-medium transition-colors border ${
     disabled
       ? "text-text-accent opacity-40 cursor-not-allowed border-transparent"
-      : "text-accent-strong hover:bg-item-hover bg-bg-main border-border-base"
+      : "text-text-main hover:bg-item-hover bg-bg-card border-border-base shadow-xs cursor-pointer"
   }`;
 
 
@@ -49,7 +49,7 @@ export default function Pagination({
   return (
     <nav
       aria-label={t("nav")}
-      className="bg-bg-sidebar px-4 py-3 md:px-6 border-t border-border-base flex flex-wrap items-center justify-between gap-3 rounded-b-ui"
+      className="bg-bg-subtle/50 px-4 py-3 md:px-5 border-t border-border-base flex flex-wrap items-center justify-between gap-3 rounded-b-lg"
     >
       <button
         type="button"
@@ -66,7 +66,7 @@ export default function Pagination({
       <ol className="hidden md:flex items-center gap-1.5">
         {pageWindow(page, totalPages).map((p, i) =>
           p === "gap" ? (
-            <li key={`gap-${i}`} aria-hidden="true" className="px-1 text-text-accent">
+            <li key={`gap-${i}`} aria-hidden="true" className="px-1.5 text-text-accent">
               …
             </li>
           ) : (
@@ -77,10 +77,10 @@ export default function Pagination({
                 disabled={loading}
                 aria-current={p === page ? "page" : undefined}
                 aria-label={t("goTo", { n: p.toLocaleString(locale) })}
-                className={`min-h-11 min-w-11 px-2 rounded-ui border text-sm tabular-nums transition-colors disabled:cursor-not-allowed ${
+                className={`min-h-10 min-w-10 px-2.5 rounded-ui border text-sm tabular-nums transition-colors disabled:cursor-not-allowed cursor-pointer ${
                   p === page
-                    ? "bg-primary text-on-primary border-primary font-semibold"
-                    : "bg-bg-main text-accent-strong border-border-base hover:bg-item-hover"
+                    ? "bg-primary text-on-primary border-primary font-semibold shadow-xs"
+                    : "bg-bg-card text-text-main border-border-base hover:bg-item-hover"
                 }`}
               >
                 {p.toLocaleString(locale)}
@@ -90,8 +90,6 @@ export default function Pagination({
         )}
       </ol>
 
-      {/* Un campo e non una select: con 60.000 fuochi le pagine sono oltre
-          mille, e una select con mille opzioni non si usa né si naviga. */}
       <div className="flex items-center gap-2 text-sm text-text-accent">
         <label htmlFor="pagination-page">{t("page")}</label>
         <input
@@ -108,7 +106,7 @@ export default function Pagination({
             if (e.key === "Enter") commit();
             if (e.key === "Escape") setDraft(String(page));
           }}
-          className="w-16 md:w-20 min-h-11 border border-border-base rounded-ui px-2 bg-bg-main text-text-main text-center tabular-nums focus:outline-none focus:ring-1 focus:ring-primary"
+          className="w-16 md:w-20 min-h-10 border border-border-strong rounded-ui px-2 bg-bg-card text-text-main text-center tabular-nums focus:outline-none focus:ring-2 focus:ring-primary/35 focus:border-primary"
         />
         <span>
           {t("of")} <b className="text-text-main tabular-nums">{totalPages.toLocaleString(locale)}</b>

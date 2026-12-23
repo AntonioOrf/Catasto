@@ -32,8 +32,8 @@ export default function AgePyramid({ eta }: { eta: CatastoStats["eta"] }) {
   const colors = ["bg-chart-1", "bg-chart-2"];
 
   return (
-    <figure aria-labelledby={`${id}-title`} className="bg-bg-main border border-border-base rounded-ui p-3 md:p-4 space-y-3">
-      <figcaption id={`${id}-title`} className="text-sm font-bold text-primary">
+    <figure aria-labelledby={`${id}-title`} className="bg-bg-card border border-border-base rounded-lg p-4 md:p-5 shadow-xs space-y-3">
+      <figcaption id={`${id}-title`} className="font-serif text-base font-semibold text-accent-strong">
         {t("pyramid")}
       </figcaption>
       <ul className="flex flex-wrap gap-4 text-xs text-text-main" aria-label={t("pyramid")}>

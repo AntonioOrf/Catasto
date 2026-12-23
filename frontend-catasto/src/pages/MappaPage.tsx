@@ -139,15 +139,15 @@ export default function MappaPage() {
     });
 
   return (
-    <div className="min-h-screen flex flex-col bg-bg-main text-text-main font-serif">
+    <div className="min-h-screen flex flex-col bg-bg-main text-text-main">
       <Header showHomeLink={true} />
 
       <main className="flex-1 grid grid-cols-1 lg:grid-cols-[22rem_1fr] min-h-0">
-        <aside className="order-2 lg:order-1 bg-bg-sidebar border-t lg:border-t-0 lg:border-r border-border-base p-5 flex flex-col gap-5 lg:overflow-y-auto lg:max-h-[calc(100vh-4rem)]">
+        <aside className="order-2 lg:order-1 bg-bg-sidebar border-t lg:border-t-0 lg:border-r border-border-base p-5 flex flex-col gap-5 lg:overflow-y-auto lg:max-h-[calc(100vh-4.5rem)]">
           <div className="flex flex-col gap-2">
-            <h2 className="text-2xl font-bold text-primary">{t("title")}</h2>
-            <p className="text-text-accent">{t("lead")}</p>
-            <p className="text-sm border border-border-base rounded-ui px-3 py-2">{t("prototype")}</p>
+            <h2 className="text-2xl font-serif font-semibold text-accent-strong">{t("title")}</h2>
+            <p className="text-sm text-text-accent leading-relaxed">{t("lead")}</p>
+            <p className="text-xs bg-bg-subtle/70 border border-border-base rounded-ui px-3 py-2 text-text-accent">{t("prototype")}</p>
           </div>
 
           {(nFiltri > 0 || ricerca.ast) && (
@@ -167,7 +167,7 @@ export default function MappaPage() {
               id="mappa-indicatore"
               value={indicatore}
               onChange={(e) => setIndicatore(e.target.value as Indicatore)}
-              className="bg-bg-card border border-border-base rounded-ui px-2 py-1"
+              className="min-h-10 bg-bg-card border border-border-strong rounded-ui px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/35 focus:border-primary"
             >
               {INDICATORI.map((i) => (
                 <option key={i} value={i}>
@@ -269,11 +269,11 @@ export default function MappaPage() {
             </p>
           )}
 
-          <section className="flex flex-col gap-2 border-t border-border-base pt-3" aria-live="polite">
-            <h3 className="font-semibold">{t("selected")}</h3>
+          <section className="flex flex-col gap-2.5 bg-bg-card border border-border-base rounded-lg p-3.5 shadow-xs" aria-live="polite">
+            <h3 className="text-xs small-caps font-semibold text-accent-strong">{t("selected")}</h3>
             {scelto ? (
-              <div className="flex flex-col gap-1 text-sm">
-                <p className="text-lg font-semibold leading-tight">{scelto.nome}</p>
+              <div className="flex flex-col gap-1.5 text-sm">
+                <p className="text-lg font-serif font-semibold leading-tight text-text-main">{scelto.nome}</p>
                 <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
                   {scelto.nome_moderno && (
                     <>
@@ -347,7 +347,7 @@ export default function MappaPage() {
 
         <div className="order-1 lg:order-2 relative h-[60vh] lg:h-auto min-h-[24rem] min-w-0">
           {(loading || error || unavailable || (dati && !dati.disponibile)) && (
-            <div className="absolute inset-x-0 top-0 z-[500] m-3 p-3 bg-bg-card border border-border-base rounded-ui text-sm flex gap-3 items-center" role="status">
+            <div className="absolute left-14 right-3 top-3 z-[500] p-3 bg-bg-card/95 backdrop-blur-sm border border-border-base rounded-lg shadow-md text-sm flex gap-3 items-center" role="status">
               <span>{unavailable ? t("unavailable") : error ? error : dati && !dati.disponibile ? t("noTable") : t("loading")}</span>
               {error && !unavailable && (
                 <button type="button" onClick={retry} className="text-primary underline">

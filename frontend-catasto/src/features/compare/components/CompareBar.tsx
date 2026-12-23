@@ -58,7 +58,7 @@ export default function CompareBar() {
         <>
           {/* Alta quanto la barra: sul telefono va su più righe. */}
           <div aria-hidden="true" className={expanded ? "h-40 md:h-16" : "h-20 sm:h-10"} />
-          <section aria-label={t("region")} className="fixed inset-x-0 bottom-0 z-40 bg-bg-sidebar border-t border-border-base px-3 md:px-6 py-0.5 text-sm">
+          <section aria-label={t("region")} className="fixed inset-x-0 bottom-0 z-40 bg-bg-card/95 backdrop-blur-sm border-t border-border-base shadow-lg px-4 md:px-6 py-2 text-sm">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5">
               <button
                 type="button"
@@ -117,7 +117,7 @@ export default function CompareBar() {
                 disabled={!canCompare}
                 title={canCompare ? undefined : t("compareRange", { min: COMPARE_MIN_FUOCHI, max: COMPARE_MAX_FUOCHI })}
                 aria-describedby={canCompare ? undefined : "compare-range-hint"}
-                className="min-h-8 px-3 rounded-ui bg-primary text-on-primary font-semibold hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="min-h-9 px-3.5 rounded-ui bg-primary text-on-primary font-semibold hover:bg-primary/90 shadow-xs disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
                 {t("compare")}
               </button>

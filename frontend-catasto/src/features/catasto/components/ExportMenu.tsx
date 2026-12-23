@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { Download, X } from "lucide-react";
 import { downloadExport, type ExportFormat } from "../../../api/catastoService";
 import { userMessage } from "../../../api/client";
 import type { SearchParams } from "../lib/simple-filters";
@@ -85,8 +85,9 @@ export default function ExportMenu({ search, totalRecords }: ExportMenuProps) {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-controls={panelId}
-        className="inline-flex items-center min-h-11 text-accent-strong underline underline-offset-4 decoration-accent-strong/40 hover:decoration-accent-strong"
+        className="inline-flex items-center gap-1.5 min-h-10 px-3.5 rounded-ui border border-border-base bg-bg-card hover:bg-item-hover text-sm font-medium text-accent-strong shadow-xs transition-colors cursor-pointer"
       >
+        <Download className="h-4 w-4 text-text-accent" aria-hidden="true" />
         {t("button")}
       </button>
 
@@ -96,17 +97,17 @@ export default function ExportMenu({ search, totalRecords }: ExportMenuProps) {
         hidden={!open}
         role="group"
         aria-labelledby={`${panelId}-title`}
-        className="fixed inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-ui md:rounded-ui md:absolute md:inset-x-auto md:bottom-auto md:right-0 md:w-80 md:max-h-none md:overflow-visible z-40 md:mt-2 bg-bg-sidebar border border-border-base p-4 space-y-3 text-sm text-text-main font-serif"
+        className="fixed inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-lg md:rounded-lg md:absolute md:inset-x-auto md:bottom-auto md:right-0 md:w-80 md:max-h-none md:overflow-visible z-40 md:mt-2 bg-bg-card border border-border-base shadow-lg p-5 space-y-3.5 text-sm text-text-main"
       >
         <div className="flex items-start justify-between gap-2">
-          <h3 id={`${panelId}-title`} className="font-bold text-primary">
+          <h3 id={`${panelId}-title`} className="font-serif text-base font-semibold text-accent-strong">
             {t("title")}
           </h3>
           <button
             type="button"
             onClick={close}
             aria-label={t("close")}
-            className="-mt-2 -mr-2 inline-flex items-center justify-center min-h-11 min-w-11 rounded-ui hover:bg-item-hover"
+            className="-mt-2 -mr-2 inline-flex items-center justify-center min-h-10 min-w-10 rounded-ui text-text-accent hover:text-text-main hover:bg-item-hover transition-colors cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -116,7 +117,7 @@ export default function ExportMenu({ search, totalRecords }: ExportMenuProps) {
         <fieldset className="space-y-2">
           <legend className="text-xs font-semibold small-caps text-accent-strong mb-1">{t("format")}</legend>
           {(["csv", "xlsx"] as const).map((value) => (
-            <label key={value} className="flex items-start gap-2 cursor-pointer">
+            <label key={value} className="flex items-start gap-2.5 p-2 rounded-ui border border-border-base/70 bg-bg-main/50 hover:bg-item-hover/50 cursor-pointer transition-colors">
               <input
                 type="radio"
                 name={`${panelId}-format`}
@@ -126,7 +127,7 @@ export default function ExportMenu({ search, totalRecords }: ExportMenuProps) {
                 className={radioClasses}
               />
               <span>
-                <span className="font-bold">{t(value)}</span>
+                <span className="font-semibold">{t(value)}</span>
                 <span className="block text-xs text-text-accent">{t(value === "csv" ? "csvHint" : "xlsxHint")}</span>
               </span>
             </label>
@@ -142,7 +143,7 @@ export default function ExportMenu({ search, totalRecords }: ExportMenuProps) {
               id={`${panelId}-sep`}
               value={sep}
               onChange={(e) => setSep(e.target.value as "comma" | "semicolon")}
-              className="w-full min-h-11 border border-border-base rounded-ui px-2 bg-bg-main text-text-main"
+              className="w-full min-h-10 border border-border-strong rounded-ui px-2.5 bg-bg-card text-text-main"
             >
               <option value="semicolon">{t("semicolon")}</option>
               <option value="comma">{t("comma")}</option>
@@ -153,7 +154,7 @@ export default function ExportMenu({ search, totalRecords }: ExportMenuProps) {
         <label className="flex items-start gap-2 cursor-pointer">
           <input type="checkbox" checked={parenti} onChange={(e) => setParenti(e.target.checked)} className={radioClasses} />
           <span>
-            <span className="font-bold">{t("parenti")}</span>
+            <span className="font-semibold">{t("parenti")}</span>
             <span className="block text-xs text-text-accent">{t(format === "csv" ? "parentiCsv" : "parentiXlsx")}</span>
           </span>
         </label>
@@ -162,7 +163,7 @@ export default function ExportMenu({ search, totalRecords }: ExportMenuProps) {
           type="button"
           onClick={handleDownload}
           disabled={busy || totalRecords === 0}
-          className="w-full inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-ui bg-primary text-on-primary font-bold hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          className="w-full inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-ui bg-primary text-on-primary font-semibold hover:bg-primary/90 shadow-xs disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
         >
           {t("download")}
         </button>

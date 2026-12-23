@@ -70,7 +70,7 @@ export default function QueryPanel({ ast, onChange, options }: QueryPanelProps) 
   };
 
   return (
-    <section aria-labelledby={`${editorId}-h`} className="space-y-2">
+    <section aria-labelledby={`${editorId}-h`} className="bg-bg-card border border-border-base rounded-lg p-4 md:p-5 shadow-xs space-y-2.5">
       <h2 id={`${editorId}-h`} className="sr-only">
         {t("querySection")}
       </h2>

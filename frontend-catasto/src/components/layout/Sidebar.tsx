@@ -6,12 +6,13 @@ import { useLanguage, useT } from "../../i18n";
 import { sidebarMessages } from "./Sidebar.messages";
 
 /** Altezza fissa delle voci: la lista è virtualizzata e calcola le posizioni. */
-const ITEM_HEIGHT = 68;
+const ITEM_HEIGHT = 46;
 
 interface SidebarProps {
   isSidebarOpen: boolean;
   setIsSidebarOpen: (open: boolean) => void;
   sidebarLoading: boolean;
+  sidebarError: boolean;
   sidebarData: SidebarItem[];
   expandedId: number | null;
   targetScrolledId: number | null;
@@ -26,6 +27,7 @@ export default React.memo(function Sidebar({
   isSidebarOpen,
   setIsSidebarOpen,
   sidebarLoading,
+  sidebarError,
   sidebarData,
   expandedId,
   targetScrolledId,
@@ -48,9 +50,7 @@ export default React.memo(function Sidebar({
   }, [isSidebarOpen]);
   const [containerHeight, setContainerHeight] = useState(0);
 
-  // Su mobile la sidebar è un overlay: Esc la chiude come una modale. Il
-  // listener sta su window, dopo quelli di useModal su document: se una
-  // modale aperta ha già gestito Esc (defaultPrevented) la sidebar resta.
+  // Su mobile la sidebar è un overlay: Esc la chiude come una modale.
   const isDesktop = useIsDesktop();
   useEffect(() => {
     if (!isSidebarOpen || isDesktop) return;
@@ -117,7 +117,7 @@ export default React.memo(function Sidebar({
           top: index * ITEM_HEIGHT,
           height: ITEM_HEIGHT,
           width: "100%",
-          padding: "2px 4px",
+          padding: 0,
         }}
       >
         <button
@@ -125,12 +125,16 @@ export default React.memo(function Sidebar({
           onClick={() => handleSidebarClick(row.id)}
           aria-current={isSelected ? "true" : undefined}
           className={`
- w-full text-left p-2 rounded-ui text-sm transition-colors h-full flex flex-col justify-center
- ${isSelected ? "bg-primary text-on-primary" : "hover:bg-item-hover text-text-main"}
+            w-full text-left px-4 py-1 text-sm transition-colors h-full flex flex-col justify-center cursor-pointer border-b
+            ${
+              isSelected
+                ? "bg-item-selected text-white border-item-selected"
+                : "bg-transparent border-border-base/70 hover:bg-item-hover text-text-main"
+            }
           `}
         >
-          <div className="font-bold truncate font-serif">{row.nome}</div>
-          <div className={`text-xs truncate ${isSelected ? "text-on-primary/80" : "text-text-accent"}`}>
+          <div className="font-semibold truncate font-serif text-[15px] leading-snug">{row.nome}</div>
+          <div className={`text-xs truncate ${isSelected ? "text-white/85" : "text-text-accent"}`}>
             {row.mestiere || t("noOccupation")}
           </div>
         </button>
@@ -142,7 +146,7 @@ export default React.memo(function Sidebar({
     <>
       {isSidebarOpen && (
         <div
-          className="absolute inset-0 bg-black/30 z-30 lg:hidden backdrop-blur-[2px]"
+          className="absolute inset-0 bg-black/40 z-30 lg:hidden backdrop-blur-[2px]"
           onClick={() => setIsSidebarOpen(false)}
         />
       )}
@@ -151,24 +155,24 @@ export default React.memo(function Sidebar({
         ref={asideRef}
         aria-label={t("ariaLabel")}
         className={`
- bg-bg-sidebar border-r border-border-base flex flex-col 
- transition-all duration-300 ease-in-out motion-reduce:transition-none
- absolute top-0 left-0 bottom-0 z-30 lg:static
- ${isSidebarOpen ? "w-[80%] sm:w-72 translate-x-0" : "w-0 -translate-x-full opacity-0 lg:w-0"}
+          bg-bg-sidebar border-r border-border-base flex flex-col
+          transition-all duration-300 ease-in-out motion-reduce:transition-none
+          absolute top-0 left-0 bottom-0 z-30 lg:static
+          ${isSidebarOpen ? "w-[82%] sm:w-72 translate-x-0 shadow-lg lg:shadow-none" : "w-0 -translate-x-full opacity-0 lg:w-0 overflow-hidden"}
         `}
       >
         <div
-          className="p-4 bg-bg-sidebar border-b border-border-base flex items-center justify-between whitespace-nowrap overflow-hidden flex-shrink-0"
-          style={{ height: "60px" }}
+          className="px-4 bg-bg-sidebar border-b border-border-base flex items-center justify-between gap-2 whitespace-nowrap overflow-hidden flex-shrink-0"
+          style={{ height: "44px" }}
         >
-          <h2 className="font-semibold text-accent-strong text-base">{t("title")}</h2>
-          <span className="text-sm text-text-accent tabular-nums">
+          <h2 className="font-semibold text-accent-strong text-sm small-caps">{t("title")}</h2>
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-bg-subtle text-accent-strong text-xs font-semibold tabular-nums">
             <span className="sr-only">{t("countLabel")} </span>
             {totalRecords.toLocaleString(locale)}
           </span>
         </div>
 
-        <div className="flex-1 overflow-y-auto relative" ref={containerRef} onScroll={onScroll}>
+        <div className="flex-1 overflow-y-auto relative py-1" ref={containerRef} onScroll={onScroll}>
           {sidebarData.length > 0 ? (
             <div style={{ height: totalHeight, position: "relative" }}>
               {visibleItems}
@@ -179,9 +183,17 @@ export default React.memo(function Sidebar({
               )}
             </div>
           ) : sidebarLoading ? (
-            <div className="p-4 text-center text-sm text-text-accent italic">{t("loading")}</div>
+            <div className="p-6 text-center text-sm text-text-accent italic">{t("loading")}</div>
+          ) : sidebarError ? (
+            <div role="alert" className="p-6 text-center text-sm text-text-main">
+              <p>{t("loadError")}</p>
+              {/* Nessuna pagina caricata: la prossima da chiedere è la prima. */}
+              <button type="button" onClick={loadMoreSidebar} className="min-h-11 px-3 font-semibold text-primary hover:underline">
+                {t("retry")}
+              </button>
+            </div>
           ) : (
-            <div className="p-4 text-center text-sm text-text-accent">{t("noResults")}</div>
+            <div className="p-6 text-center text-sm text-text-accent">{t("noResults")}</div>
           )}
         </div>
       </aside>

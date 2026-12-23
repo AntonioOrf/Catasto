@@ -37,7 +37,7 @@ export default function Tabs<K extends string>({ idPrefix, label, tabs, selected
   };
 
   return (
-    <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className="flex gap-1 border-b border-border-base mb-4">
+    <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className="flex gap-1">
       {tabs.map(({ key, label: tabLabel }) => {
         const active = key === selected;
         const ids = tabIds(idPrefix, key);
@@ -54,8 +54,10 @@ export default function Tabs<K extends string>({ idPrefix, label, tabs, selected
             aria-controls={ids.panel}
             tabIndex={active ? 0 : -1}
             onClick={() => onSelect(key)}
-            className={`min-h-11 px-4 -mb-px border-b-2 text-sm font-bold small-caps transition-colors ${
- active ? "border-primary text-primary" : "border-transparent text-text-accent hover:text-primary"
+            className={`min-h-11 px-4 -mb-px border-b-2 text-sm font-semibold small-caps transition-colors cursor-pointer ${
+              active
+                ? "border-primary text-primary"
+                : "border-transparent text-text-accent hover:text-text-main hover:border-border-strong/50"
             }`}
           >
             {tabLabel}

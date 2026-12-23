@@ -44,8 +44,6 @@ export default function AdvancedSearchPanel({ ast, onChange, options }: Advanced
       await navigator.clipboard.writeText(url);
       setShareState("copied");
     } catch {
-      // Clipboard API negata o contesto non sicuro (http): non è un errore
-      // dell'utente, mostriamo l'URL da copiare a mano.
       window.prompt(t("copyPrompt"), url);
       setShareState("idle");
     }
@@ -58,17 +56,17 @@ export default function AdvancedSearchPanel({ ast, onChange, options }: Advanced
   }, [shareState]);
 
   return (
-    <div className="bg-bg-main border border-border-base rounded-ui p-3 md:p-4 mt-2 space-y-4">
+    <div className="bg-bg-main/80 border border-border-base rounded-lg p-4 md:p-5 mt-2 space-y-4">
       <QueryBuilder value={ast} onChange={onChange} options={options} />
 
-      <div className="border-t border-dashed border-border-base pt-3">
-        <span className="text-[11px] small-caps text-text-accent block mb-1">
+      <div className="bg-bg-subtle/70 border-l-2 border-accent rounded-r-ui px-3.5 py-2.5">
+        <span className="text-xs small-caps text-text-accent block mb-0.5">
           {t("currentSearch")}
         </span>
-        <p className="text-xs md:text-sm text-text-main italic">{t("preview", { preview })}</p>
+        <p className="text-sm text-text-main font-serif italic">{t("preview", { preview })}</p>
       </div>
 
-      <div className="border-t border-border-base pt-3 flex flex-wrap items-center gap-2">
+      <div className="border-t border-border-base pt-3.5 flex flex-wrap items-center gap-2.5">
         <input
           type="text"
           value={nome}
@@ -77,49 +75,49 @@ export default function AdvancedSearchPanel({ ast, onChange, options }: Advanced
           aria-label={t("filterNameAria")}
           placeholder={t("filterNamePlaceholder")}
           maxLength={60}
-          className="bg-bg-sidebar border border-border-base text-text-main text-xs md:text-sm rounded-ui px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary/40"
+          className="min-h-10 bg-bg-card border border-border-strong text-text-main text-sm rounded-ui px-3 py-1.5 placeholder:text-text-accent/80 focus:outline-none focus:ring-2 focus:ring-primary/35 focus:border-primary"
         />
         <button
           type="button"
           onClick={handleSave}
           disabled={!nome.trim()}
-          className="flex items-center gap-1 text-[11px] font-bold small-caps text-primary hover:underline disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:no-underline"
+          className="inline-flex items-center gap-1.5 min-h-10 px-3 rounded-ui border border-primary/40 bg-primary/8 text-primary text-xs font-semibold hover:bg-primary/15 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
         >
-          <Bookmark className="h-3.5 w-3.5" /> {t("saveFilter")}
+          <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+          {t("saveFilter")}
         </button>
 
         <button
           type="button"
           onClick={handleShare}
-          className="flex items-center gap-1 text-[11px] font-bold small-caps text-text-accent hover:underline ml-auto"
+          className="inline-flex items-center gap-1.5 min-h-10 px-3 rounded-ui border border-border-base bg-bg-card text-text-main hover:bg-item-hover text-xs font-semibold ml-auto transition-colors cursor-pointer"
         >
-          {shareState === "copied" ? <Check className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />}
+          {shareState === "copied" ? <Check className="h-3.5 w-3.5 text-primary" aria-hidden="true" /> : <Link2 className="h-3.5 w-3.5 text-text-accent" aria-hidden="true" />}
           {shareState === "copied" ? t("linkCopied") : t("shareSearch")}
         </button>
       </div>
 
       {/* Live region sempre montata: gli screen reader annunciano solo i
           cambi di contenuto di una regione già presente nel DOM. */}
-      <p role="status" aria-live="polite" className="text-xs text-amber-800 dark:text-amber-300 empty:hidden">
-        {shareState === "too-long" &&
-          t("tooLong")}
+      <p role="status" aria-live="polite" className="text-xs text-accent empty:hidden">
+        {shareState === "too-long" && t("tooLong")}
       </p>
 
       {saved.length > 0 && (
-        <div className="border-t border-dashed border-border-base pt-3">
-          <span className="text-[11px] small-caps text-text-accent block mb-2">
+        <div className="border-t border-border-base pt-3">
+          <span className="text-xs small-caps text-text-accent block mb-2">
             {t("savedFilters")}
           </span>
           <div className="flex flex-wrap gap-2">
             {saved.map((query) => (
               <span
                 key={query.id}
-                className="inline-flex items-center gap-1 bg-bg-sidebar border border-border-base rounded-ui pl-3 pr-1 py-1 text-xs text-text-main"
+                className="inline-flex items-center gap-1 bg-bg-card border border-border-base rounded-full pl-3 pr-1 py-1 text-xs text-text-main shadow-xs"
               >
                 <button
                   type="button"
                   onClick={() => onChange(query.ast)}
-                  className="hover:text-primary transition-colors"
+                  className="hover:text-primary font-medium transition-colors cursor-pointer"
                   title={t("applyFilter")}
                 >
                   {query.nome}
@@ -127,11 +125,11 @@ export default function AdvancedSearchPanel({ ast, onChange, options }: Advanced
                 <button
                   type="button"
                   onClick={() => setSaved(deleteQuery(query.id))}
-                  className="text-text-accent hover:text-red-500 p-1.5 -my-1"
+                  className="text-text-accent hover:text-accent p-1 rounded-full hover:bg-item-hover transition-colors cursor-pointer"
                   title={t("deleteFilter")}
                   aria-label={t("deleteFilterNamed", { nome: query.nome })}
                 >
-                  <Trash2 className="h-3 w-3" />
+                  <Trash2 className="h-3 w-3" aria-hidden="true" />
                 </button>
               </span>
             ))}
