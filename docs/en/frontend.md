@@ -5,8 +5,8 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-04` |
-| Version | 2.3 |
-| Date | 2026-11-01 |
+| Version | 2.5 |
+| Date | 2026-12-23 |
 | Status | Approved |
 | Classification | Public |
 | Owners | Antonio Orfitelli, Pasquale Ruotolo |
@@ -206,7 +206,7 @@ Virtualised list (name + occupation) of the *fuochi* in the current search. Clic
   - ***Portata***: appears when the editorial team has published the shelfmark (contributed datum); opens the folio viewer if that volume is digitised too.
 - **Open row**:
   - *Economic details*: credit, credit in the Monte, *fortune*, deductions, taxable assets in florins; livestock, immigration, employment relation, particularities;
-  - *Household composition*: kinship, sex, age, marital status, particularities of each member;
+  - *Household composition*: kinship, sex, age, marital status, particularities of each member. `eta()` in `formato.ts` spells out the ages coded in the source: 0 "under 1 year", 81 "79 or 81", 91 "89 or 91", 99 "99 or over" (in the comparison too);
   - **Report an error** action and, if the *portata* is missing, **contribute** its shelfmark.
 
 ### 6.5 Glossary and contextual help (`features/glossary`, `features/tour`)
@@ -402,3 +402,4 @@ The issues raised by the September 2026 review have been fixed (history in [Code
 | 2.1 | 2026-11-01 | Pasquale Ruotolo | nginx replaced by the backend in the Docker image; API on Vercel in the same project |
 | 2.2 | 2026-11-01 | Pasquale Ruotolo | Vercel Function: backend compiled into `server/app.mjs` (`build:api`) |
 | 2.3 | 2026-11-01 | Pasquale Ruotolo | Map page in the menu, advanced search and place from the URL, links from Browse and the household card, wrong-location report |
+| 2.5 | 2026-12-23 | Antonio Orfitelli | Ages coded in the source spelled out in the household card and the comparison, "Age" entry in the glossary |

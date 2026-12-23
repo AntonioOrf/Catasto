@@ -109,6 +109,18 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     },
   },
   {
+    id: "eta",
+    term: { it: "Età", en: "Age" },
+    short: {
+      it: "In anni compiuti: 0 è un bambino sotto l'anno.",
+      en: "In completed years: 0 is a child under one.",
+    },
+    long: {
+      it: "La fonte usa alcuni codici: 81 vale 79 o 81 anni, 91 vale 89 o 91, 99 vale 99 o più. Le età non dichiarate, o ignote nei luoghi noti solo dai sommari, risultano assenti.",
+      en: "The source uses some codes: 81 means 79 or 81, 91 means 89 or 91, 99 means 99 or over. Ages not declared, or unknown for places known only from the summaries, are shown as missing.",
+    },
+  },
+  {
     id: "serie",
     term: { it: "Serie", en: "Series" },
     short: {
@@ -188,7 +200,7 @@ export const FIELD_TERMS: Record<string, string | null> = {
   piviere: "piviere",
   popolo: "popolo",
   particolarita_parente: null,
-  eta_parente: null,
+  eta_parente: "eta",
   segnatura_portata: "portata",
 };
 

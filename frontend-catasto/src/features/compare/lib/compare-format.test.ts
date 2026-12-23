@@ -14,7 +14,9 @@ describe("confronto: formati", () => {
   });
 
   it("età dalla più alta, neonati compresi, assenti in fondo", () => {
-    expect(etaList([parente(12, null), parente(0, null), parente(null, null), parente(45, null)])).toBe("45, 12, 0, ?");
+    expect(etaList([parente(12, null), parente(0, null), parente(null, null), parente(45, null), parente(81, null)], "it")).toBe(
+      "79 o 81, 45, 12, meno di 1 anno, ?",
+    );
   });
 
   it("stato civile riassunto per frequenza", () => {

@@ -5,8 +5,8 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-03` |
-| Version | 2.4 |
-| Date | 2026-11-01 |
+| Version | 2.7 |
+| Date | 2026-12-23 |
 | Status | Approved |
 | Classification | Public |
 | Owners | Antonio Orfitelli, Pasquale Ruotolo |
@@ -52,7 +52,8 @@ backend-catasto/
 │   ├── 006_luoghi_geo.sql        # place coordinates for the map
 │   ├── 007_luoghi_geo_automatici.sql # automatic matches with Repetti (from db:import-luoghi --sql)
 │   ├── 008_segnalazioni_luoghi.sql # reports on places: `localizzazione` type, `id_registrazione` column
-│   └── 009_archivio_nazionale.sql # volumes on the Portale Archivi Nazionali: ICAR id → volume page and IIIF manifest
+│   ├── 009_archivio_nazionale.sql # volumes on the Portale Archivi Nazionali: ICAR id → volume page and IIIF manifest
+│   └── 014_eta_codici_speciali.sql # source codes that are not ages (79, 89) and typos in labels (§ 8.1)
 └── src/
     ├── server.ts                  # Express bootstrap: helmet, CORS, rate limit, routes, /health
     ├── config/db.ts               # mysql2 pool (connectionLimit 50, optional TLS)
@@ -330,7 +331,7 @@ Aggregates (derived data) over the **same households as the table**: accepts the
 - **Missing values**: for each economic measure, `assenti` counts the households with no value; sum, mean, minimum, maximum and quantiles use only the values present (consistent with R-13: missing is not 0). With no values present, the measures are `null`. All economic measures are in florins.
 - **Median and quartiles**: "type 7" definition (linear interpolation, as in R, numpy and Excel `QUARTILE.INC`), computed in MySQL 8 with `ROW_NUMBER()` and `COUNT(*) OVER ()`: for each measure the DB returns at most six rows, never the whole column.
 - **Distributions**: `mestieri` lists the top 10 entries, the rest summed in `altro`; `quartieri` and `serie` (territorial series) merge same-name partitions as the filters do; `assenti` = label not given.
-- **Composition**: `membri` = number of households per number of registered family members (0 included); `eta` = family members per 5-year age band (`da`; 90 = 90 and over) and sex, with missing ages counted separately; `statoCivile` = family members per marital status.
+- **Composition**: `membri` = number of households per number of registered family members (0 included); `eta` = family members per 5-year age band (`da`; 90 = 90 and over) and sex, with missing ages counted separately (0 = under one year, source codes in § 8.1); `statoCivile` = family members per marital status.
 - **Taxable assets bands**: households per band (`da` = lower bound, `IMPONIBILE_BANDS` bands from `@catasto/shared`: 0, 1–50, 51–200, 201–500, 501–1,000, above, in florins), always all of them even when empty, with missing taxable assets counted separately. They feed the workbench chart.
 - **Language**: with `lang=en`, the labels of occupations, sex and marital status are translated (places excluded, as in the rest of the API).
 - **Cache**: 60 seconds, key = compiled SQL + parameters + language (two equivalent searches share the result), at most 200 entries; concurrent requests for the same key share the computation. On the full dataset (61,000 households, 270,000 family members, local MySQL 8) a cold request takes about one second.
@@ -355,7 +356,7 @@ Returns **all** the rows of the search as a file, in the same order as the table
 **Content.**
 
 - **Households**: one row per household with id, name, occupation, employment relation, livestock, immigration, house, particularity, territorial series, quarter, *piviere*, *popolo*, *fortune*, credit, credit in the Monte, taxable assets, deductions (in florins), volume, folio, *portata* shelfmark and archive code of the volume (IIIF).
-- **Family members** (long format): household id and name, kinship, sex, age, marital status, particularity; one row per family member.
+- **Family members** (long format): household id and name, kinship, sex, age, marital status, particularity; one row per family member. Ages stay numbers; a metadata line explains the codes 0, 81, 91 and 99 (§ 8.1).
 - Missing values are **empty cells**, never `0`; zeros stay zeros. Numbers are numbers (in XLSX too); lookup labels are translated with `lang=en`.
 - **Metadata**: source (Klapisch-Zuber / ACRH), export date, human-readable description of the query (the same as the advanced search preview), sorting, number of households. In the CSV they are leading lines starting with `#` (R: `comment.char = "#"`, pandas: `comment="#"`); in the XLSX they are in the "Info" sheet.
 - **CSV**: UTF-8 **with BOM** (so Excel recognises accented characters), RFC 4180, lines terminated by CRLF.
@@ -503,7 +504,7 @@ classDiagram
 | `mestiere`, `bestiame`, `immigrazione`, `rapporto`, `casa` | Attributes | enum | lookup id |
 | `serie`, `quartiere`, `piviere`, `popolo` | Geography | enum | join on `t_struttura_catastale`; `serie` = territorial series |
 | `particolarita_parente` | Family member particularity | enum | `EXISTS` on family members |
-| `eta_parente` | Family member age | number | `EXISTS`: "at least one family member with…" |
+| `eta_parente` | Family member age | number | `EXISTS`: "at least one family member with…"; 0 = under one year (§ 8.1) |
 | `segnatura_portata` | *Portata* shelfmark | text | editorial datum (contributed datum) |
 
 ### 5.3 Operators
@@ -736,6 +737,22 @@ npm run db:migrate -w catasto-backend
 docker compose exec app node backend-catasto/dist/scripts/migrate.js
 ```
 
+### 8.1 Special age codes
+
+The source ([ACRH 7458](https://journals.openedition.org/acrh/7458), column `A1`) gives ages in completed years, with five codes. Migration `014` translates the two that are not ages; the others stay in the database and the frontend explains them:
+
+| Code | Meaning | People | In the database after `014` | In the portal |
+|---|---|---|---|---|
+| 89 | under one year | 8,783 | `0` | "under 1 year" |
+| 79 | age not declared or unknown | 5,250 | `NULL` | "-", counted among ages not stated |
+| 81 | 79 or 81 | 97 | `81` | "79 or 81" |
+| 91 | 89 or 91 | 16 | `91` | "89 or 91" |
+| 99 | 99 or over | 88 | `99` | "99 or over" |
+
+In searches, averages and the pyramid, 81, 91 and 99 count as numbers. Migration `014` also fixes typos in twelve lookup labels and adds the translations under the new keys.
+
+> **Caution** — Migration `014` alters dump tables. If the dump is reimported while keeping `schema_migrations`, the codes come back and the runner skips the migration: delete its row (`DELETE FROM schema_migrations WHERE name = '014_eta_codici_speciali.sql';`) and run `db:migrate` again. Running it again is safe.
+
 ---
 
 ## 9. Environment variables
@@ -806,6 +823,8 @@ npm run test:integration -w catasto-backend
 ```
 
 The tests in `segnalazioni.test.ts` create a location report on a place of the test dump, check the stored current position and that accepting it leaves `luoghi_geo` unchanged, and that a non-existent place gives `400`.
+
+`eta-codici.test.ts` runs migration `014`, also twice in a row, on temporary tables holding the codes and labels of the real dump.
 
 In CI they run in a dedicated job with the GitHub Actions `mysql:8.0` service.
 
@@ -921,3 +940,4 @@ The import is transactional and rejects the whole file if a row is inconsistent 
 | 2.2 | 2026-11-01 | Pasquale Ruotolo | Several instances: `SHARED_STATE`, rate limiting and cache invalidation on MySQL, migration lock, `/health/live` and `/health/ready` |
 | 2.3 | 2026-11-01 | Pasquale Ruotolo | Places for the map: `db:export-luoghi`, geographic data anomalies (§ 11.1), places from Repetti (§ 11.2) and matching (§ 11.3), `luoghi_geo` table and map API (§ 4.18, § 11.4) |
 | 2.4 | 2026-11-01 | Pasquale Ruotolo | Location reports on map places: `localizzazione` type and `id_registrazione` field (§ 6.1, § 6.5), migration `008`, moderation and correction flow with `db:import-luoghi`, `id_registrazione` in the table view (§ 4.5), tests (§ 10) |
+| 2.7 | 2026-12-23 | Antonio Orfitelli | Special age codes (§ 8.1): migration `014`, notes in exports, typos in lookup labels, tests (§ 10) |
