@@ -41,7 +41,11 @@ CREATE TABLE fuochi (
   RapportoMestiere_Fuoco INT NULL,
   Casa_Fuoco INT NULL,
   Particolarita_Fuoco INT NULL,
-  id_registrazione INT NULL
+  id_registrazione INT NULL,
+  Serie_Fuoco INT NULL,
+  Quartiere_Fuoco INT NULL,
+  Gonfalone_Fuoco INT NULL,
+  Popolo_Fuoco INT NULL
 ) DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE parenti (
@@ -78,7 +82,9 @@ INSERT INTO t_struttura_catastale VALUES
 INSERT INTO t_archivio_volumi VALUES ('0064', '2722300'), ('81', '2722400');
 
 -- Fortune: 9 valori presenti (fra cui due zeri) e uno assente.
-INSERT INTO fuochi VALUES
+INSERT INTO fuochi (ID_Fuochi, Nome_Fuoco, Volume_Fuoco, Foglio_Fuoco, Fortune_Fuoco, Credito_Fuoco, CreditoM_Fuoco,
+  Imponibile_Fuoco, Deduzioni_Fuoco, Mestiere_Fuoco, Bestiame_Fuoco, Immigrazione_Fuoco, RapportoMestiere_Fuoco,
+  Casa_Fuoco, Particolarita_Fuoco, id_registrazione) VALUES
   (1,  'RUCELLAI GIOVANNI',  '64', '12r', 1000, 200, 50, 800,  400, 1, NULL, NULL, 1, 1, NULL, 1),
   (2,  'STROZZI PALLA',      '64', '13r', 5000, 800, 900, 4000, 1000, 1, NULL, NULL, 1, 1, NULL, 1),
   (3,  'NUTO NARDO',         '64', '14v', 0,    0,   0,   0,    150, 2, 1,    1,    NULL, 2, 1, 2),
