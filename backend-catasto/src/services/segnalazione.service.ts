@@ -7,6 +7,7 @@ import type { SegnalazioneInput, Segnalazione, StatoSegnalazione } from "@catast
 
 const CERTEZZA_LABEL: Record<string, string> = {
   sicura: "sicura",
+  localita: "località",
   approssimata: "approssimata",
   solo_piviere: "solo piviere",
   non_trovata: "non trovata",

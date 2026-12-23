@@ -28,6 +28,7 @@ function useColoriTema() {
     const v = (nome: string) => css.getPropertyValue(nome).trim() || "#888888";
     return {
       sicura: v(COLORE_CERTEZZA.sicura),
+      localita: v(COLORE_CERTEZZA.localita),
       approssimata: v(COLORE_CERTEZZA.approssimata),
       solo_piviere: v(COLORE_CERTEZZA.solo_piviere),
       scala: v("--chart-1"),
