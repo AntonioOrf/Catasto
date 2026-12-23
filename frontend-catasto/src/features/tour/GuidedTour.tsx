@@ -34,7 +34,7 @@ export default function GuidedTour() {
   const last = step === STEPS.length - 1;
 
   return (
-    <div className="fixed inset-0 z-[65] flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4">
+    <div className="fixed inset-0 z-[65] flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-[2px] p-0 sm:p-4">
       <div
         ref={dialogRef}
         role="dialog"
@@ -42,14 +42,14 @@ export default function GuidedTour() {
         aria-labelledby="tour-title"
         aria-describedby="tour-body"
         tabIndex={-1}
-        className="bg-bg-sidebar border border-border-base rounded-t-ui sm:rounded-ui w-full max-w-md p-5 font-serif text-text-main focus:outline-none"
+        className="bg-bg-card border border-border-base rounded-t-lg sm:rounded-lg shadow-lg w-full max-w-md p-6 text-text-main focus:outline-none"
       >
         <div className="flex items-start justify-between gap-2">
           <div>
-            <p className="text-xs small-caps text-text-accent">
+            <p className="text-xs small-caps text-gold font-semibold">
               {t("title")} · {t("step", { n: step + 1, total: STEPS.length })}
             </p>
-            <h2 id="tour-title" className="text-xl font-bold text-primary mt-1">
+            <h2 id="tour-title" className="text-xl font-serif font-semibold text-accent-strong mt-1">
               {t(titleKey)}
             </h2>
           </div>
@@ -57,25 +57,25 @@ export default function GuidedTour() {
             type="button"
             onClick={finish}
             aria-label={t("skip")}
-            className="-mt-1 -mr-2 inline-flex items-center justify-center min-h-11 min-w-11 rounded-ui hover:bg-item-hover"
+            className="-mt-1 -mr-2 inline-flex items-center justify-center min-h-10 min-w-10 rounded-ui text-text-accent hover:text-text-main hover:bg-item-hover transition-colors cursor-pointer"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
-        <p id="tour-body" className="mt-3 leading-relaxed" aria-live="polite">
+        <p id="tour-body" className="mt-3 text-sm leading-relaxed text-text-main" aria-live="polite">
           {t(bodyKey)}
         </p>
-        {last && <p className="mt-2 text-sm text-text-accent">{t("reopenHint")}</p>}
+        {last && <p className="mt-2 text-xs text-text-accent">{t("reopenHint")}</p>}
 
-        <ol className="flex gap-1.5 mt-4" aria-hidden="true">
+        <ol className="flex gap-1.5 mt-5" aria-hidden="true">
           {STEPS.map((_, i) => (
-            <li key={i} className={`h-1.5 flex-1 rounded-ui ${i <= step ? "bg-primary" : "bg-border-base/40"}`} />
+            <li key={i} className={`h-1.5 flex-1 rounded-full transition-colors ${i <= step ? "bg-primary" : "bg-bg-subtle"}`} />
           ))}
         </ol>
 
-        <div className="flex items-center justify-between gap-2 mt-5">
-          <button type="button" onClick={finish} className="min-h-11 px-2 text-sm text-text-accent underline underline-offset-2">
+        <div className="flex items-center justify-between gap-2 mt-5 pt-4 border-t border-border-base">
+          <button type="button" onClick={finish} className="min-h-10 px-2 text-sm text-text-accent hover:text-text-main underline underline-offset-4 cursor-pointer">
             {t("skip")}
           </button>
           <div className="flex gap-2">
@@ -83,7 +83,7 @@ export default function GuidedTour() {
               <button
                 type="button"
                 onClick={() => setStep(step - 1)}
-                className="min-h-11 px-4 rounded-ui border border-border-base bg-bg-main text-accent-strong text-sm font-bold hover:bg-item-hover"
+                className="min-h-10 px-4 rounded-ui border border-border-base bg-bg-main text-accent-strong text-sm font-semibold hover:bg-item-hover transition-colors cursor-pointer"
               >
                 {t("back")}
               </button>
@@ -91,7 +91,7 @@ export default function GuidedTour() {
             <button
               type="button"
               onClick={() => (last ? finish() : setStep(step + 1))}
-              className="min-h-11 px-4 rounded-ui bg-primary text-on-primary text-sm font-bold hover:bg-primary/90"
+              className="min-h-10 px-4 rounded-ui bg-primary text-on-primary text-sm font-semibold hover:bg-primary/90 shadow-xs transition-colors cursor-pointer"
             >
               {last ? t("done") : t("next")}
             </button>

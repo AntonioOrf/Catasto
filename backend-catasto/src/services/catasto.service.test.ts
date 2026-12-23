@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../config/db.js", () => ({ default: {} }));
 
-const { toPages } = await import("./catasto.service.js");
+const { readJsonLimited, toPages } = await import("./catasto.service.js");
 
 describe("toPages", () => {
   it("tiene solo etichetta e immagine https di ogni carta", () => {
@@ -40,5 +40,21 @@ describe("toPages", () => {
   it("degrada a lista vuota su un manifest malformato", () => {
     expect(toPages(null)).toEqual([]);
     expect(toPages({ sequences: "boh" })).toEqual([]);
+  });
+});
+
+describe("readJsonLimited", () => {
+  // Corpo a blocchi: nessun content-length, come una risposta chunked.
+  const chunked = (...parts: string[]) =>
+    new Response(new Blob(parts).stream().pipeThrough(new TransformStream()));
+
+  it("legge il JSON entro il limite, accenti compresi", async () => {
+    const res = chunked('{"a":"', "carità", '"}');
+    expect(res.headers.get("content-length")).toBeNull();
+    await expect(readJsonLimited(res, 100)).resolves.toEqual({ a: "carità" });
+  });
+
+  it("si ferma oltre il limite anche senza content-length", async () => {
+    await expect(readJsonLimited(chunked("[1,", "2,3]"), 5)).rejects.toMatchObject({ status: 502 });
   });
 });

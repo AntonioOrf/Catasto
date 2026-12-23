@@ -149,13 +149,13 @@ export default function GlossaryTerm({ id, className = "" }: GlossaryTermProps) 
             onMouseLeave={closeSoon}
             onClick={(e) => e.stopPropagation()}
             style={{ top: position.top, left: position.left, width: Math.min(POPOVER_WIDTH, window.innerWidth - 2 * MARGIN) }}
-            className="fixed z-[70] bg-bg-sidebar border border-border-base rounded-ui p-3 text-left text-sm text-text-main font-serif normal-case tracking-normal"
+            className="fixed z-[70] bg-bg-card border border-border-base rounded-lg shadow-lg p-3.5 text-left text-sm text-text-main normal-case tracking-normal"
           >
-            <p className="font-bold text-primary mb-1">{term}</p>
-            <p className="leading-snug">{entry.short[lang]}</p>
+            <p className="font-serif font-semibold text-accent-strong mb-1">{term}</p>
+            <p className="leading-snug text-xs text-text-main">{entry.short[lang]}</p>
             <Link
               to={`/glossario#${glossaryAnchor(entry.id)}`}
-              className="inline-flex items-center min-h-8 mt-1 text-xs font-semibold text-accent-strong underline underline-offset-2"
+              className="inline-flex items-center min-h-8 mt-1.5 text-xs font-semibold text-primary underline underline-offset-2 hover:decoration-2"
             >
               {t("more")}
             </Link>

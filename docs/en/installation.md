@@ -239,6 +239,7 @@ The function does not import the backend sources: the frontend's `npm run build`
 | `DB_PORT` | `4000` for TiDB Cloud |
 | `DB_SSL` | `true` |
 | `TRUST_PROXY` | `1` |
+| `SHARED_STATE` | `mysql`: rate limiting and cache invalidation shared by all function instances (needs migration 005) |
 | `SEGNALAZIONI_SALT`, `ADMIN_TOKEN` | as in Docker (same `SEGNALAZIONI_SALT` if the database is shared) |
 | `FORMSUBMIT_EMAIL`, `FORMSUBMIT_ORIGIN`, `MODERAZIONE_SECRET`, `PUBLIC_API_URL` | optional; `PUBLIC_API_URL` is the site URL |
 | `DB_CONNECTION_LIMIT` | optional; default 5 connections per function instance |
@@ -257,9 +258,9 @@ The runner applies only the files not yet recorded in `schema_migrations` and ta
 
 ### 4.4 Verification and limits
 
-`https://<domain>/health` must answer `{"status":"ok","db":"up"}`. Each request lasts at most 60 seconds (very large exports included); rate limiting is in memory, so it applies per function instance.
+`https://<domain>/health` must answer `{"status":"ok","db":"up"}`. Each request lasts at most 60 seconds (very large exports included); without `SHARED_STATE=mysql` rate limiting is in memory and applies per function instance.
 
-Install and build are set in `vercel.json`: `"installCommand": "cd .. && npm ci"` installs the dependencies of every workspace from the monorepo root (with `frontend-catasto` alone as root the backend's would be missing and the bundle would not compile), `"buildCommand": "npm run build"` builds site and backend. A different value in the project settings does not replace them. If the backend fails to start (missing bundle, invalid environment variable such as `SHARED_STATE`, missing dependency), `api/index.js` does not let the function crash: every route answers `503` with `{"error": "Avvio del backend non riuscito", "dettaglio": "…"}` and the full error goes to the function logs.
+Install and build are set in `vercel.json`: `"installCommand": "cd .. && npm ci"` installs the dependencies of every workspace from the monorepo root (with `frontend-catasto` alone as root the backend's would be missing and the bundle would not compile), `"buildCommand": "npm run build"` builds site and backend. A different value in the project settings does not replace them. If the backend fails to start (missing bundle, invalid environment variable such as `SHARED_STATE`, missing dependency), `api/index.js` does not let the function crash: every route answers `503` with `{"error": "Avvio del backend non riuscito"}` and the full error goes to the function logs.
 
 ---
 

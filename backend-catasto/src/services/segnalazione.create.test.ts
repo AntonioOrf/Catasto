@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../config/db.js", () => ({ default: {} }));
 
@@ -83,5 +83,43 @@ describe("SegnalazioneService.create: localizzazione", () => {
     await SegnalazioneService.create({ id_fuoco: 42, tipo: "altro", note: "x" }, "127.0.0.1");
     expect(model.findLuogoRiepilogo).not.toHaveBeenCalled();
     expect(model.create).toHaveBeenCalledWith(expect.objectContaining({ id_fuoco: 42, id_registrazione: null }));
+  });
+});
+
+describe("SegnalazioneService.create: avviso alla redazione", () => {
+  const input = { id_fuoco: null, tipo: "altro" as const, note: "Nota di prova" };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    model.countRecentByIp.mockResolvedValue(0);
+    model.create.mockResolvedValue(9);
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    notifica.invia.mockReset();
+  });
+
+  it("su Vercel risponde solo a invio concluso", async () => {
+    vi.stubEnv("VERCEL", "1");
+    let concluso = false;
+    notifica.invia.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      concluso = true;
+    });
+    await SegnalazioneService.create(input, "127.0.0.1");
+    expect(concluso).toBe(true);
+  });
+
+  it("altrove non aspetta l'invio", async () => {
+    vi.stubEnv("VERCEL", "");
+    notifica.invia.mockReturnValue(new Promise(() => {}));
+    await expect(SegnalazioneService.create(input, "127.0.0.1")).resolves.toBe(9);
+  });
+
+  it("un avviso fallito non fa fallire la segnalazione già salvata", async () => {
+    vi.stubEnv("VERCEL", "1");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    notifica.invia.mockRejectedValue(new Error("invio rotto"));
+    await expect(SegnalazioneService.create(input, "127.0.0.1")).resolves.toBe(9);
   });
 });

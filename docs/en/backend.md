@@ -518,7 +518,7 @@ Rules for translation into SQL:
 
 - `neq`, `not_contains`, `not_in` also include `NULL` values ("different from X" includes "not given").
 - On family member fields, negative forms become `NOT EXISTS`: `eta_parente neq 0` = "no family member aged 0".
-- `not: true` on a group produces `NOT ( … )`; an empty group evaluates to `1=1`.
+- `not: true` on a group produces `( … ) IS NOT TRUE`, so it also includes households where the field is not given; an empty group evaluates to `1=1`.
 - For `serie`, `quartiere`, `piviere` and `popolo` the value may be the id list returned by `/api/filters` (`"3,7"`): `eq` becomes `IN (3, 7)`, `neq` `NOT IN`, and lists inside `in` / `not_in` are expanded.
 - An AST deeper than 5 levels is rejected with `400` before full validation, even when nested thousands of times.
 

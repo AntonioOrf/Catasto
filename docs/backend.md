@@ -517,7 +517,7 @@ Regole di traduzione in SQL:
 
 - `neq`, `not_contains`, `not_in` includono anche i valori `NULL` (“diverso da X” comprende “non indicato”).
 - Sui campi dei parenti le forme negative diventano `NOT EXISTS`: `eta_parente neq 0` = "nessun parente di età 0".
-- `not: true` su un gruppo produce `NOT ( … )`; un gruppo vuoto vale `1=1`.
+- `not: true` su un gruppo produce `( … ) IS NOT TRUE`, quindi comprende anche i fuochi con il campo non indicato; un gruppo vuoto vale `1=1`.
 - Per `serie`, `quartiere`, `piviere` e `popolo` il valore può essere la lista di id restituita da `/api/filters` (`"3,7"`): `eq` diventa `IN (3, 7)`, `neq` `NOT IN`, e le liste dentro `in` / `not_in` vengono espanse.
 - Un AST oltre i 5 livelli viene rifiutato con `400` prima della validazione completa, anche se annidato migliaia di volte.
 

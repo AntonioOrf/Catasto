@@ -97,6 +97,19 @@ export function toPages(manifest: any): IiifPage[] {
   });
 }
 
+/** JSON di una risposta, interrotto oltre `maxBytes`: content-length può mancare o mentire. */
+export async function readJsonLimited(response: Response, maxBytes: number): Promise<unknown> {
+  const decoder = new TextDecoder();
+  let bytes = 0;
+  let text = "";
+  for await (const chunk of response.body ?? []) {
+    bytes += chunk.byteLength;
+    if (bytes > maxBytes) throw new HttpError(502, "Manifest dell'Archivio troppo grande");
+    text += decoder.decode(chunk, { stream: true });
+  }
+  return JSON.parse(text + decoder.decode());
+}
+
 async function fetchManifestPages(id: string): Promise<IiifPage[]> {
   // Il DB conserva l'id ICAR: il manifest sul Portale Archivi Nazionali ha
   // un indirizzo diverso, risolto da archivio_nazionale_volumi (migrazione 009).
@@ -121,11 +134,8 @@ async function fetchManifestPages(id: string): Promise<IiifPage[]> {
   if (!response.ok) {
     throw new HttpError(502, `Archivio digitale non disponibile (errore ${response.status})`);
   }
-  if (Number(response.headers.get("content-length") ?? 0) > MANIFEST_MAX_BYTES) {
-    throw new HttpError(502, "Manifest dell'Archivio troppo grande");
-  }
 
-  return toPages(await response.json());
+  return toPages(await readJsonLimited(response, MANIFEST_MAX_BYTES));
 }
 
 export class CatastoService {

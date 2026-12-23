@@ -95,7 +95,7 @@ export default function DestinationPanel({ target, actions, onOpen }: Destinatio
   };
 
   return (
-    <aside aria-labelledby="banco-dest-h" className="border border-border-base rounded-ui bg-bg-card p-3 text-sm space-y-2 xl:sticky xl:top-4">
+    <aside aria-labelledby="banco-dest-h" className="border border-border-base rounded-lg bg-bg-card p-4 shadow-sm text-sm space-y-2.5 xl:sticky xl:top-4">
       {renaming && raccolta ? (
         <CollectionNameForm
           initial={raccolta.nome}

@@ -119,24 +119,24 @@ export default function CatastoTable({
   // sparire la tabella a ogni cambio di pagina.
   const staleClasses = `transition-opacity motion-reduce:transition-none ${stale ? "opacity-50" : ""}`;
 
-  const thClasses = "px-4 py-2 text-left text-base font-semibold text-accent-strong";
+  const thClasses = "px-3 py-1 text-left text-sm font-semibold small-caps text-accent-strong";
 
   // Il pulsante dentro l'intestazione rende l'ordinamento raggiungibile da
   // tastiera; aria-sort annuncia colonna e verso correnti.
   // Il suggerimento del glossario sta accanto al pulsante di ordinamento,
   // non dentro: due interattivi annidati non sono raggiungibili da tastiera.
-  const sortableHeader = (column: string, label: string, term?: string) => (
+  const sortableHeader = (column: string, label: string, term?: string, end = false) => (
     <th
       key={column}
       className={thClasses}
       scope="col"
       aria-sort={sortBy === column ? (sortOrder === "ASC" ? "ascending" : "descending") : "none"}
     >
-      <div className="flex items-center gap-1">
+      <div className={`flex items-center gap-1 ${end ? "justify-end" : ""}`}>
         <button
           type="button"
           onClick={() => handleSort(column)}
-          className="flex items-center gap-1.5 min-h-11 font-semibold hover:underline underline-offset-4"
+          className="flex items-center gap-1.5 min-h-10 font-semibold hover:text-primary transition-colors cursor-pointer"
         >
           {label}
           {renderSortIcon(column)}
@@ -147,14 +147,14 @@ export default function CatastoTable({
   );
 
   const errorState = (compact = false) => (
-    <div role="alert" className={`${compact ? "px-4 py-8" : "px-6 py-12"} text-center text-text-main bg-red-500/10 border border-red-500/40 rounded-ui`}>
-      <p className="font-bold text-lg mb-1">{t("loadError")}</p>
+    <div role="alert" className={`${compact ? "px-4 py-8" : "px-6 py-12"} text-center text-text-main bg-red-500/8 border border-red-500/35 rounded-lg`}>
+      <p className="font-serif font-semibold text-lg mb-1">{t("loadError")}</p>
       <p className="text-sm text-text-accent mb-4">{error}</p>
       {onRetry && (
         <button
           type="button"
           onClick={onRetry}
-          className="inline-flex items-center min-h-11 px-4 rounded-ui bg-primary text-on-primary text-sm font-bold hover:bg-primary/90 transition-colors"
+          className="inline-flex items-center min-h-11 px-4 rounded-ui bg-primary text-on-primary text-sm font-semibold hover:bg-primary/90 shadow-xs transition-colors cursor-pointer"
         >
           {t("retry")}
         </button>
@@ -163,14 +163,14 @@ export default function CatastoTable({
   );
 
   const emptyState = () => (
-    <div className="px-6 py-12 text-center">
-      <p className="text-text-main font-bold mb-1">{t("emptyTitle")}</p>
-      <p className="text-sm text-text-accent mb-4">{t("emptyHint")}</p>
+    <div className="px-6 py-14 text-center">
+      <p className="font-serif text-lg font-semibold text-text-main mb-1">{t("emptyTitle")}</p>
+      <p className="text-sm text-text-accent mb-5 max-w-md mx-auto">{t("emptyHint")}</p>
       {resetFilters && (
         <button
           type="button"
           onClick={resetFilters}
-          className="inline-flex items-center min-h-11 px-4 rounded-ui border border-border-base bg-bg-main text-accent-strong text-sm font-bold hover:bg-item-hover transition-colors"
+          className="inline-flex items-center min-h-11 px-4 rounded-ui border border-border-strong bg-bg-card text-accent-strong text-sm font-semibold hover:bg-item-hover shadow-xs transition-colors cursor-pointer"
         >
           {t("resetFilters")}
         </button>
@@ -179,43 +179,47 @@ export default function CatastoTable({
   );
 
   return (
-    <div className="space-y-4 pb-12">
-      <div className="flex flex-wrap items-baseline justify-between border-b border-border-base pb-1.5 gap-x-4 gap-y-1">
-        <h2 className="text-xl md:text-2xl font-bold text-accent-strong font-serif">{t("heading")}</h2>
-        {/* Annunciato ai lettori di schermo: è l'unico riscontro che una
-            ricerca è andata a buon fine senza guardare la tabella. */}
-        <div className="flex items-baseline gap-4">
-          <span role="status" aria-live="polite" className="italic text-text-accent tabular-nums">
+    <div className="space-y-3 pb-12">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="flex flex-wrap items-baseline gap-3">
+          <h2 className="text-xl font-semibold text-accent-strong font-serif">{t("heading")}</h2>
+          {/* Annunciato ai lettori di schermo: è l'unico riscontro che una
+              ricerca è andata a buon fine senza guardare la tabella. */}
+          <span
+            role="status"
+            aria-live="polite"
+            className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-bg-subtle text-text-accent text-xs font-medium tabular-nums"
+          >
             {Number(totalRecords || 0).toLocaleString(locale)} {totalRecords === 1 ? t("result") : t("results")}
           </span>
-          <ExportMenu search={search} totalRecords={totalRecords} />
         </div>
+        <ExportMenu search={search} totalRecords={totalRecords} />
       </div>
 
-      <div className="bg-bg-main border border-border-base rounded-ui overflow-hidden">
+      <div className="bg-bg-table border border-border-base rounded-lg shadow-sm overflow-hidden">
         {isDesktop ? (
           <div className="overflow-x-auto">
             <table className="min-w-full" aria-busy={fetching}>
               <thead>
-                <tr className="border-b border-border-base">
-                  <th scope="col" className="pl-3 pr-0 py-2 w-10">
+                <tr className="bg-bg-subtle border-b border-border-strong">
+                  <th scope="col" className="pl-3 pr-0 py-2.5 w-10">
                     <span className="sr-only">{t("colSelect")}</span>
                   </th>
                   {sortableHeader("nome", t("colHead"), "fuoco")}
                   {sortableHeader("localita", t("colPlace"))}
-                  {sortableHeader("fortune", t("colSummary"))}
+                  {sortableHeader("fortune", t("colSummary"), undefined, true)}
                   <th scope="col" className={thClasses}>
                     <span className="inline-flex items-center gap-1">
                       {t("colRefs")} <GlossaryTerm id="campione" />
                     </span>
                   </th>
-                  <th scope="col" className="px-3 py-2 w-10">
+                  <th scope="col" className="px-3 py-2.5 w-10">
                     <span className="sr-only">{t("expand")}</span>
                   </th>
                 </tr>
               </thead>
 
-              <tbody className={`bg-bg-main ${staleClasses}`}>
+              <tbody className={`bg-bg-table ${staleClasses}`}>
                 {error ? (
                   <tr>
                     <td colSpan={6} className="p-4">
@@ -224,10 +228,10 @@ export default function CatastoTable({
                   </tr>
                 ) : loading ? (
                   Array.from({ length: 5 }, (_, i) => (
-                    <tr key={i} className="animate-pulse motion-reduce:animate-none">
-                      <td className="px-6 py-4" colSpan={6}>
-                        <div className="h-8 bg-border-base/50 rounded-ui flex items-center px-4">
-                          {i === 0 && <span className="text-text-accent font-serif text-sm">{t("loading")}</span>}
+                    <tr key={i} className="animate-pulse motion-reduce:animate-none border-b border-border-base/50">
+                      <td className="px-5 py-4" colSpan={6}>
+                        <div className="h-9 bg-bg-subtle rounded-ui flex items-center px-4">
+                          {i === 0 && <span className="text-text-accent text-sm">{t("loading")}</span>}
                         </div>
                       </td>
                     </tr>
@@ -243,25 +247,27 @@ export default function CatastoTable({
             </table>
           </div>
         ) : (
-          <div className="divide-y divide-border-base" aria-busy={fetching}>
+          <div aria-busy={fetching}>
             {error ? (
-              <div className="p-2">{errorState(true)}</div>
+              <div className="p-3">{errorState(true)}</div>
             ) : loading ? (
-              Array.from({ length: 5 }, (_, i) => (
-                <div key={i} className="animate-pulse motion-reduce:animate-none p-4 space-y-3 bg-bg-main">
-                  <div className="h-5 bg-border-base/50 rounded-ui w-1/3"></div>
-                  <div className="h-4 bg-border-base/50 rounded-ui w-1/2"></div>
-                  <div className="h-4 bg-border-base/50 rounded-ui w-1/4"></div>
-                </div>
-              ))
+              <div className="divide-y divide-border-base">
+                {Array.from({ length: 5 }, (_, i) => (
+                  <div key={i} className="animate-pulse motion-reduce:animate-none p-4 space-y-3 bg-bg-card">
+                    <div className="h-5 bg-bg-subtle rounded-ui w-1/3"></div>
+                    <div className="h-4 bg-bg-subtle rounded-ui w-1/2"></div>
+                    <div className="h-4 bg-bg-subtle rounded-ui w-1/4"></div>
+                  </div>
+                ))}
+              </div>
             ) : data.length > 0 ? (
-              <div className={`p-2 space-y-3 bg-bg-main ${staleClasses}`}>
+              <div className={`p-3 space-y-3 bg-bg-main/60 ${staleClasses}`}>
                 {data.map((row) => (
                   <CatastoMobileCard key={row.id} ref={registerRow(row.id)} {...rowProps(row)} />
                 ))}
               </div>
             ) : (
-              <div className="bg-bg-main">{emptyState()}</div>
+              <div className="bg-bg-table">{emptyState()}</div>
             )}
           </div>
         )}

@@ -60,7 +60,7 @@ describe("buildQueryFromAst", () => {
     const { conditions } = buildQueryFromAst(
       group([group([cond("casa", "eq", 1)], "AND", true)]),
     );
-    expect(conditions).toBe("WHERE NOT (f.Casa_Fuoco = ?)");
+    expect(conditions).toBe("WHERE (f.Casa_Fuoco = ?) IS NOT TRUE");
   });
 
   it("include le righe NULL nelle negazioni", () => {

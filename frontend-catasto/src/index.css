@@ -1,23 +1,8 @@
 @import "tailwindcss";
 
-/* Source Serif 4 completo per l'alfabeto latino: a differenza dei file di
-   fontsource ha il maiuscoletto vero (smcp, c2sc), usato da .small-caps.
-   Sottoinsieme del font variabile di Adobe (OFL, vedi
-   assets/fonts/SourceSerif4-LICENSE.md); gli altri alfabeti e il corsivo
-   restano quelli di fontsource. Dichiarato dopo di loro, vince sul latino. */
-@font-face {
-  font-family: "Source Serif 4 Variable";
-  font-style: normal;
-  font-weight: 200 900;
-  font-display: swap;
-  src: url("./assets/fonts/SourceSerif4-Roman-latin.woff2") format("woff2-variations");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0300-0301,
-    U+0303-0304, U+0308, U+0327, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+2212, U+2215, U+25B2, U+25BC;
-}
-
 /* Tailwind v4 usa currentColor come colore di bordo predefinito: qui torna al
    bordo del tema. Nel layer base e senza !important, così le utility
-   (border-primary, border-red-500/40, ...) restano libere di sovrascriverlo. */
+   (border-primary, border-border-strong, border-red-500/40, ...) restano libere di sovrascriverlo. */
 @layer base {
   *,
   ::before,
@@ -77,60 +62,70 @@ body {
   color: var(--color-text-main);
 }
 
+/* ==========================================================================
+   DESIGN SYSTEM — "Archivio Fiorentino Contemporaneo"
+   Light: Carta Bambagina & Inchiostro Ferro-Gallico (WCAG 2.1 AA)
+   ========================================================================== */
 :root {
-  /* Una sola voce per tutto il portale: prima Home era serif (Georgia di
-     sistema, diverso per dispositivo) e Info/Contatti sans. */
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   line-height: 1.5;
   font-weight: 400;
   color-scheme: light;
 
-  --color-bg-main: #f4f6fc;
-  --color-bg-table: #f4f6fc;
-  --color-bg-sidebar: #ffffff;
+  /* Superfici */
+  --color-bg-main: #f7f4ee;
+  --color-bg-table: #ffffff;
+  --color-bg-sidebar: #fcfbf8;
   --color-bg-card: #ffffff;
-  --color-bg-header: #1a3d7f;
-  --color-bg-header-accent: #153166;
-  --color-bg-header-border: #0d1e40;
-  --color-bg-header-final: #7a9bde;
+  --bg-subtle: #efeae0;
+  --color-bg-header: #172538;
+  --color-bg-header-accent: #22354f;
+  --color-bg-header-border: #b47b2b;
+  --color-bg-header-final: #8fb5ee;
 
-  --color-text-main: #0d1e40;
-  --color-text-inverted: #f8fafc;
-  --color-text-accent: #4a5b7d;
-  --color-text-symbols: #7a9bde;
-  --color-text-sidebar-jobs: #7a9bde;
+  /* Inchiostri (tutti >= 6.8:1 su carta bambagina e bianco) */
+  --color-text-main: #1c1b18;
+  --color-text-inverted: #f9f7f2;
+  --color-text-accent: #57534a;
+  --color-text-symbols: #9a3b26;
+  --color-text-sidebar-jobs: #57534a;
 
-  --color-border: #2351a8;
-  --color-border-dark: #0d1e40;
-  --color-border-selected: #4a5b7d;
+  /* Bordi: hairline caldo per struttura, strong >= 3.4:1 per input (WCAG 1.4.11) */
+  --color-border: #ddd5c7;
+  --border-strong: #8e8577;
+  --color-border-dark: #1c1b18;
+  --color-border-selected: #1d3e6e;
 
-  --color-item-hover: #d9e2f5;
-  --color-item-selected: #1a3d7f;
-  --color-item-selected-open: #eaf0fa;
+  /* Stati interattivi */
+  --color-item-hover: #efeae0;
+  --color-item-selected: #1d3e6e;
+  --color-item-selected-open: #f4efe4;
 
-  --primary: #1a3d7f;
-  --accent: #7a9bde;
-  /* Testo e icone sopra una superficie primary. Token separato perché nel
-     tema scuro primary è chiaro: il bianco sopra scenderebbe a 2.8:1. */
+  /* Accenti semantici */
+  --primary: #1d3e6e;
   --on-primary: #ffffff;
-  /* Accento usato come colore di testo (etichette, titoli di sezione).
-     item-selected resta per le superfici: nel tema scuro è troppo scuro
-     per stare sul fondo come testo (1.7:1). */
-  --accent-strong: #1a3d7f;
-  /* Unico raggio del sito: niente pillole, niente angoli di misure diverse. */
+  --accent: #9a3b26;
+  --accent-strong: #173259;
+  --gold: #8f6118;
+
+  /* Geometria e profondità */
+  --rad-sm: 0px;
   --radius: 2px;
-  /* Serie dei grafici (statistiche). Coppia validata per daltonismo e
-     contrasto sul fondo, in ciascun tema: chart-1 è la serie singola. */
-  --chart-1: #2a5bb8;
-  --chart-2: #c0571b;
-  /* Fette delle torte del Banco, dopo le due serie: tinte distinte anche fra
-     loro, la più neutra per ultima («Altre voci»). */
-  --chart-3: #1f7a6d;
-  --chart-4: #8a5aa8;
-  --chart-5: #9a7712;
-  --chart-6: #6b87c7;
-  --chart-7: #a3452e;
-  --chart-8: #7d8599;
+  --rad-lg: 2px;
+  --elev-xs: none;
+  --elev-sm: none;
+  --elev-md: 0 4px 12px -2px rgba(28, 27, 24, 0.09), 0 2px 4px -2px rgba(28, 27, 24, 0.05);
+  --elev-lg: 0 12px 28px -4px rgba(28, 27, 24, 0.14), 0 4px 10px -4px rgba(28, 27, 24, 0.06);
+
+  /* Serie dei grafici e mappa (hex #rrggbb richiesti da mescola() su canvas Leaflet) */
+  --chart-1: #214f8f;
+  --chart-2: #b4532a;
+  --chart-3: #1f6e61;
+  --chart-4: #7a4b8e;
+  --chart-5: #a67617;
+  --chart-6: #5376a8;
+  --chart-7: #9c3d3d;
+  --chart-8: #737068;
 
   background-color: var(--color-bg-main);
   color: var(--color-text-main);
@@ -141,62 +136,75 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* ==========================================================================
+   Dark: Scriptorium Notturno (WCAG 2.1 AA, pari dignità)
+   ========================================================================== */
 .dark {
-  /* Senza, i controlli nativi (menu dei <select>, scrollbar) restano chiari:
-     l'opzione evidenziata diventa testo bianco su fondo chiaro (issue #12). */
   color-scheme: dark;
 
-  --color-bg-main: #181a26;
-  --color-bg-table: #181a26;
-  --color-bg-sidebar: #2d2f3a;
-  --color-bg-card: #2d2f3a;
-  --color-bg-header: #2d2f3a;
-  --color-bg-header-accent: #444550;
-  --color-bg-header-border: #121212;
-  --color-bg-header-final: #1a3d7f;
+  --color-bg-main: #13161c;
+  --color-bg-table: #1a1e26;
+  --color-bg-sidebar: #171b22;
+  --color-bg-card: #1d222b;
+  --bg-subtle: #242a36;
+  --color-bg-header: #10141b;
+  --color-bg-header-accent: #1e2532;
+  --color-bg-header-border: #c89b54;
+  --color-bg-header-final: #2a4166;
 
-  --color-text-main: #f8fafc;
-  --color-text-inverted: #f8fafc;
-  --color-text-symbols: #7a9bde;
-  --color-text-accent: #a3b3d9;
-  --color-text-sidebar-jobs: #9da3c5;
+  --color-text-main: #f2efe9;
+  --color-text-inverted: #f2efe9;
+  --color-text-symbols: #e0866b;
+  --color-text-accent: #a8a49b;
+  --color-text-sidebar-jobs: #a8a49b;
 
-  --color-border: #444550;
-  --color-border-dark: #444550;
-  --color-border-selected: #6c78a9;
+  --color-border: #2c3340;
+  --border-strong: #5c6577;
+  --color-border-dark: #434c5e;
+  --color-border-selected: #8fb5ee;
 
-  --color-item-hover: #444550;
-  --color-item-selected: #3a508d;
-  --color-item-selected-open: #2d2f3a;
+  --color-item-hover: #252c38;
+  --color-item-selected: #2a4166;
+  --color-item-selected-open: #212836;
 
-  --primary: #7a9bde;
-  --accent: #a3b3d9;
-  --on-primary: #10172b;
-  --accent-strong: #a9bfee;
-  --chart-1: #5f86d6;
-  --chart-2: #d27a3a;
-  --chart-3: #3fae9c;
-  --chart-4: #b08ad0;
-  --chart-5: #d4b04a;
-  --chart-6: #9db4e6;
-  --chart-7: #d0705a;
-  --chart-8: #8c93a6;
+  --primary: #8fb5ee;
+  --on-primary: #0e1624;
+  --accent: #e0866b;
+  --accent-strong: #b5cef5;
+  --gold: #d9ae62;
+
+  --elev-xs: none;
+  --elev-sm: none;
+  --elev-md: 0 6px 16px -2px rgba(0, 0, 0, 0.48);
+  --elev-lg: 0 14px 32px -4px rgba(0, 0, 0, 0.62);
+
+  --chart-1: #6b9be0;
+  --chart-2: #df8358;
+  --chart-3: #46b8a5;
+  --chart-4: #b88ed9;
+  --chart-5: #dbb452;
+  --chart-6: #96b2de;
+  --chart-7: #db746c;
+  --chart-8: #8f96a6;
 }
 
 /* Le opzioni dei <select> non ereditano in modo affidabile lo sfondo del
    controllo: fissiamo esplicitamente i colori del tema. */
 select option {
-  background-color: var(--color-bg-sidebar);
+  background-color: var(--color-bg-card);
   color: var(--color-text-main);
 }
 
 @theme {
-  --font-serif: "Source Serif 4 Variable", Georgia, "Times New Roman", serif;
+  --font-sans: "Ysabeau Office Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Ysabeau Office Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Ysabeau Office Variable", ui-sans-serif, system-ui, sans-serif;
 
   --color-bg-main: var(--color-bg-main);
   --color-bg-table: var(--color-bg-table);
   --color-bg-sidebar: var(--color-bg-sidebar);
   --color-bg-card: var(--color-bg-card);
+  --color-bg-subtle: var(--bg-subtle);
   --color-bg-header: var(--color-bg-header);
   --color-bg-header-accent: var(--color-bg-header-accent);
   --color-bg-header-final: var(--color-bg-header-final);
@@ -211,7 +219,17 @@ select option {
   --color-accent: var(--accent);
   --color-on-primary: var(--on-primary);
   --color-accent-strong: var(--accent-strong);
+  --color-gold: var(--gold);
+
+  --radius-sm: var(--rad-sm);
   --radius-ui: var(--radius);
+  --radius-lg: var(--rad-lg);
+
+  --shadow-xs: var(--elev-xs);
+  --shadow-sm: var(--elev-sm);
+  --shadow-md: var(--elev-md);
+  --shadow-lg: var(--elev-lg);
+
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
 
@@ -220,14 +238,13 @@ select option {
   --color-item-selected-open: var(--color-item-selected-open);
 
   --color-border-base: var(--color-border);
+  --color-border-strong: var(--border-strong);
   --color-border-selected: var(--color-border-selected);
   --color-bg-header-border: var(--color-bg-header-border);
   --color-border-dark: var(--color-border-dark);
 }
 
-/* Superfici del browser: focus, selezione e cursore seguono il tema invece
-   dei default di sistema. Il ring vale per tutti i controlli, così nessun
-   elemento raggiungibile da tastiera resta senza indicatore. */
+/* Superfici del browser: focus, selezione e cursore seguono il tema. */
 :focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
@@ -247,18 +264,20 @@ html {
   accent-color: var(--primary);
 }
 
+/* Scrollbar sobrie per liste e pannelli */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
+}
+
 /* Cifre allineate in colonna: fiorini ed età si confrontano a colpo d'occhio. */
 table {
   font-variant-numeric: tabular-nums;
 }
 
-/* Maiuscoletto vero della Source Serif per le etichette, al posto del
-   maiuscolo spaziato (uppercase + tracking) che sullo schermo grida.
-   `all-small-caps` usa smcp e c2sc del font: il testo resta in minuscolo
-   nel sorgente e per i lettori di schermo. */
+/* Etichette: tondo del testo, senza maiuscoletto. */
 @utility small-caps {
-  font-variant-caps: all-small-caps;
-  letter-spacing: 0.04em;
+  font-weight: 650;
 }
 
 /* Chi ha chiesto meno movimento al sistema non vede transizioni né scroll
@@ -273,3 +292,6 @@ table {
     scroll-behavior: auto !important;
   }
 }
+
+/* Senza alternative contestuali: la coda della Q si ripeterebbe a ogni «Quart.». */
+body { font-weight: 500; font-feature-settings: "calt" 0, "liga" 0, "dlig" 0; }

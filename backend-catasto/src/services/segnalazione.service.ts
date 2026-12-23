@@ -99,7 +99,13 @@ export class SegnalazioneService {
 
     // Avviso email alla redazione per ogni segnalazione. Non atteso: l'utente
     // non deve aspettare (né vedere fallire) un servizio esterno.
-    void NotificaService.invia(id, { ...input, id_registrazione: idRegistrazione, valore_attuale: valoreAttuale });
+    // Fa eccezione Vercel: dopo la risposta la funzione può essere sospesa e
+    // l'email andrebbe persa, quindi lì si aspetta (al più il timeout dell'invio).
+    const avviso = (async () =>
+      NotificaService.invia(id, { ...input, id_registrazione: idRegistrazione, valore_attuale: valoreAttuale }))().catch(
+      (err) => console.error(`❌ Avviso della segnalazione #${id} non inviato:`, err),
+    );
+    if (process.env.VERCEL) await avviso;
 
     return id;
   }

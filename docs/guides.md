@@ -239,6 +239,7 @@ La funzione non importa i sorgenti del backend: `npm run build` del frontend, do
 | `DB_PORT` | `4000` per TiDB Cloud |
 | `DB_SSL` | `true` |
 | `TRUST_PROXY` | `1` |
+| `SHARED_STATE` | `mysql`: rate limit e invalidazione delle cache condivisi fra le istanze della funzione (serve la migrazione 005) |
 | `SEGNALAZIONI_SALT`, `ADMIN_TOKEN` | come in Docker (stesso `SEGNALAZIONI_SALT` se il database è condiviso) |
 | `FORMSUBMIT_EMAIL`, `FORMSUBMIT_ORIGIN`, `MODERAZIONE_SECRET`, `PUBLIC_API_URL` | facoltative; `PUBLIC_API_URL` è l'URL del sito |
 | `DB_CONNECTION_LIMIT` | facoltativa; default 5 connessioni per istanza della funzione |
@@ -257,9 +258,9 @@ Il runner applica solo i file non ancora registrati in `schema_migrations` e pre
 
 ### 4.4 Verifica e limiti
 
-`https://<dominio>/health` deve rispondere `{"status":"ok","db":"up"}`. Ogni richiesta dura al massimo 60 secondi (export molto grandi compresi); il rate limit è in memoria, quindi vale per singola istanza della funzione.
+`https://<dominio>/health` deve rispondere `{"status":"ok","db":"up"}`. Ogni richiesta dura al massimo 60 secondi (export molto grandi compresi); senza `SHARED_STATE=mysql` il rate limit è in memoria e vale per singola istanza della funzione.
 
-Installazione e build sono fissate in `vercel.json`: `"installCommand": "cd .. && npm ci"` installa dalla radice del monorepo le dipendenze di tutti i workspace (con la sola radice `frontend-catasto` mancherebbero quelle del backend, e il bundle non si compilerebbe), `"buildCommand": "npm run build"` compila sito e backend. Un valore diverso nelle impostazioni del progetto non li sostituisce. Se il backend non si avvia (bundle mancante, variabile d'ambiente non valida come `SHARED_STATE`, dipendenza assente), `api/index.js` non lascia andare in crash la funzione: ogni rotta risponde `503` con `{"error": "Avvio del backend non riuscito", "dettaglio": "…"}` e l'errore completo finisce nei log della funzione.
+Installazione e build sono fissate in `vercel.json`: `"installCommand": "cd .. && npm ci"` installa dalla radice del monorepo le dipendenze di tutti i workspace (con la sola radice `frontend-catasto` mancherebbero quelle del backend, e il bundle non si compilerebbe), `"buildCommand": "npm run build"` compila sito e backend. Un valore diverso nelle impostazioni del progetto non li sostituisce. Se il backend non si avvia (bundle mancante, variabile d'ambiente non valida come `SHARED_STATE`, dipendenza assente), `api/index.js` non lascia andare in crash la funzione: ogni rotta risponde `503` con `{"error": "Avvio del backend non riuscito"}` e l'errore completo finisce nei log della funzione.
 
 ---
 

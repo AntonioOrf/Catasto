@@ -119,11 +119,11 @@ export default function BancoTable(props: BancoTableProps) {
   const colSpan = columns.length + 1;
 
   return (
-    <div className="overflow-x-auto border border-border-base rounded-ui">
+    <div className="overflow-x-auto bg-bg-table border border-border-base rounded-lg shadow-sm">
       <table className="min-w-full text-sm" aria-busy={fetching}>
         <caption className="sr-only">{t("tableCaption")}</caption>
         <thead>
-          <tr className="border-b border-border-base bg-bg-sidebar">
+          <tr className="border-b border-border-base bg-bg-subtle/70">
             <th scope="col" className="w-8 pl-2">
               <span className="sr-only">{t("select")}</span>
             </th>
@@ -189,8 +189,8 @@ export default function BancoTable(props: BancoTableProps) {
               return (
                 <tr
                   key={row.id}
-                  className={`h-8 border-b border-border-base/30 ${
-                    selected ? "bg-primary/10" : "odd:bg-bg-main even:bg-bg-sidebar/60"
+                  className={`h-9 border-b border-border-base/40 transition-colors ${
+                    selected ? "bg-primary/10" : "odd:bg-bg-table even:bg-bg-main/50 hover:bg-item-hover/50"
                   }`}
                 >
                   <td className={`w-8 pl-1.5 border-l-[3px] ${selected ? "border-l-primary" : "border-l-transparent"}`}>

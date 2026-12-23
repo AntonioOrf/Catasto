@@ -115,24 +115,24 @@ export default function SegnalazioneModal({
     });
   };
 
-  const labelClasses = "block text-[11px] small-caps text-text-accent mb-1";
+  const labelClasses = "block text-xs small-caps font-semibold text-accent-strong mb-1";
   const inputClasses =
-    "w-full bg-bg-main border border-border-base text-text-main text-sm rounded-ui px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary/40";
+    "w-full bg-bg-card border border-border-strong text-text-main text-sm rounded-ui px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary/35 focus:border-primary transition-colors";
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-bg-main/95 backdrop-blur-sm p-0 sm:p-4">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/45 backdrop-blur-[2px] p-0 sm:p-4">
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="segnalazione-title"
         tabIndex={-1}
-        className="bg-bg-sidebar border-0 sm:border border-border-base sm:rounded-ui w-full max-w-lg max-h-full sm:max-h-[90vh] flex flex-col overflow-hidden focus:outline-none"
+        className="bg-bg-card border-0 sm:border border-border-base sm:rounded-lg shadow-lg w-full max-w-lg max-h-full sm:max-h-[90vh] flex flex-col overflow-hidden focus:outline-none"
       >
-        <div className="flex items-start justify-between p-4 border-b border-border-base">
+        <div className="flex items-start justify-between p-4 sm:p-5 border-b border-border-base bg-bg-sidebar">
           <div>
-            <h2 id="segnalazione-title" className="text-base md:text-lg font-serif font-bold text-accent-strong flex items-center gap-2">
-              <AlertCircle className="h-5 w-5" /> {t("title")}
+            <h2 id="segnalazione-title" className="text-lg font-serif font-semibold text-accent-strong flex items-center gap-2">
+              <AlertCircle className="h-5 w-5 text-accent" aria-hidden="true" /> {t("title")}
             </h2>
             {row?.nome && (
               <p className="text-xs text-text-accent mt-1">
@@ -286,8 +286,10 @@ export default function SegnalazioneModal({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 maxLength={SEGNALAZIONE_LIMITS.email}
+                aria-describedby="segn-email-privacy"
                 className={inputClasses}
               />
+              <p id="segn-email-privacy" className="mt-1 text-xs text-text-accent">{t("privacy")}</p>
             </div>
 
             {/* Honeypot: fuori dal flusso di tab e invisibile allo screen reader.

@@ -132,15 +132,17 @@ export default function FinderPanel({ target, onTarget, actions }: FinderPanelPr
   };
 
   const tabClass = (on: boolean) =>
-    `min-h-9 px-3 ${on ? "bg-primary text-on-primary" : "text-text-accent hover:text-primary"}`;
+    `min-h-8 px-3 rounded-sm text-xs font-semibold transition-colors cursor-pointer ${
+      on ? "bg-bg-card text-primary shadow-xs" : "text-text-accent hover:text-text-main"
+    }`;
 
   return (
-    <section aria-labelledby={`${baseId}-h`} className="border border-border-base rounded-ui bg-bg-card p-3 sm:p-4 space-y-3">
+    <section aria-labelledby={`${baseId}-h`} className="border border-border-base rounded-lg bg-bg-card p-4 sm:p-5 shadow-sm space-y-3.5">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <h2 id={`${baseId}-h`} className="text-lg font-bold text-accent-strong">
+        <h2 id={`${baseId}-h`} className="font-serif text-lg font-semibold text-accent-strong">
           {t("heading")}
         </h2>
-        <div role="tablist" aria-label={t("modes")} className="inline-flex border border-border-base/60 rounded-ui text-sm">
+        <div role="tablist" aria-label={t("modes")} className="inline-flex bg-bg-subtle p-0.5 border border-border-base/60 rounded-ui text-sm">
           <button type="button" role="tab" id={`${baseId}-tab-s`} aria-selected={tab === "search"} aria-controls={`${baseId}-pane-s`} onClick={() => setTab("search")} className={tabClass(tab === "search")}>
             {t("tabSearch")}
           </button>
@@ -160,7 +162,7 @@ export default function FinderPanel({ target, onTarget, actions }: FinderPanelPr
                 onTarget(v === "selezione" ? SELEZIONE : { kind: "raccolta", id: v.slice(2) });
               }
             }}
-            className="min-h-9 min-w-0 max-w-[22rem] border border-border-base rounded-ui px-1 bg-bg-main text-text-main"
+            className="min-h-10 min-w-0 max-w-[22rem] border border-border-strong rounded-ui px-2.5 py-1.5 bg-bg-card text-text-main text-sm focus:outline-none focus:ring-2 focus:ring-primary/35 focus:border-primary"
           >
             <option value="selezione">{t("targetSelection", { n: selection.length })}</option>
             {collections.map((r) => (
@@ -182,7 +184,7 @@ export default function FinderPanel({ target, onTarget, actions }: FinderPanelPr
         <label htmlFor={`${baseId}-q`} className="sr-only">
           {t("searchLabel")}
         </label>
-        <div className="flex items-center gap-2 border-[1.5px] border-border-base rounded-ui bg-bg-main px-2 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary">
+        <div className="flex items-center gap-2 border border-border-strong rounded-ui bg-bg-main px-3 focus-within:ring-2 focus-within:ring-primary/35 focus-within:border-primary transition-colors">
           <input
             ref={inputRef}
             id={`${baseId}-q`}
@@ -207,16 +209,16 @@ export default function FinderPanel({ target, onTarget, actions }: FinderPanelPr
             onKeyDown={onSearchKey}
             // Il fuoco si vede sul bordo della casella intera (focus-within), non sul solo campo.
             style={{ outline: "none" }}
-            className="flex-1 min-w-0 min-h-11 bg-transparent text-base"
+            className="flex-1 min-w-0 min-h-11 bg-transparent text-sm md:text-base placeholder:text-text-accent/80"
           />
-          <kbd aria-hidden="true" title={t("searchHint")} className="text-xs text-text-accent border border-border-base/60 rounded-ui px-1.5">
+          <kbd aria-hidden="true" title={t("searchHint")} className="text-xs font-mono text-text-accent bg-bg-card border border-border-base rounded-sm px-1.5 py-0.5 shadow-xs">
             /
           </kbd>
         </div>
 
         {showList && (
           // mousedown non toglie il fuoco alla casella: si continua a scrivere dopo un clic.
-          <div onMouseDown={(e) => e.preventDefault()} className="absolute z-30 inset-x-0 top-12 bg-bg-card border border-border-base rounded-ui max-h-[26rem] overflow-y-auto">
+          <div onMouseDown={(e) => e.preventDefault()} className="absolute z-30 inset-x-0 top-12 mt-1 bg-bg-card border border-border-base rounded-lg shadow-lg max-h-[26rem] overflow-y-auto">
             <p className="flex flex-wrap justify-between gap-x-3 px-3 py-1.5 text-xs text-text-accent border-b border-border-base/40">
               <span role="status" aria-live="polite">
                 {suggest.isError

@@ -200,24 +200,24 @@ export default function BancoPage() {
   const countLabel = total === 1 ? t("fuocoCount") : t("fuochiCount", { n: total.toLocaleString(locale) });
 
   return (
-    <div className="min-h-screen flex flex-col bg-bg-main text-text-main font-serif">
+    <div className="min-h-screen flex flex-col bg-bg-main text-text-main">
       <Header />
-      <main className="flex-1 w-full max-w-[1500px] mx-auto px-3 sm:px-6 lg:px-8 py-5 space-y-5">
+      <main className="flex-1 w-full max-w-[1500px] mx-auto px-3 sm:px-6 lg:px-8 py-6 space-y-6">
         <div>
-          <h2 className="text-2xl font-bold text-accent-strong">{t("heading")}</h2>
-          <p className="text-sm text-text-accent">{t("intro")}</p>
-          <p className="lg:hidden mt-2 text-sm border-l-[3px] border-primary pl-3">{t("mobileNotice")}</p>
-          <p role="status" aria-live="polite" className="text-sm text-text-accent italic empty:hidden">
+          <h2 className="text-2xl md:text-3xl font-serif font-semibold text-accent-strong">{t("heading")}</h2>
+          <p className="text-sm text-text-accent mt-1">{t("intro")}</p>
+          <p className="lg:hidden mt-2 text-sm border-l-[3px] border-accent pl-3 py-1 bg-bg-subtle/60 rounded-r-ui">{t("mobileNotice")}</p>
+          <p role="status" aria-live="polite" className="text-sm text-text-accent italic empty:hidden mt-1">
             {notice}
           </p>
         </div>
 
         {source.kind === "raccolta" ? (
-          <p className="text-lg md:text-xl">
+          <p className="text-lg md:text-xl font-serif bg-bg-card border border-border-base rounded-lg px-4 py-3 shadow-xs">
             {/* Il nome attuale: la raccolta si può rinominare mentre è aperta. */}
             {t("showingCollection", { nome: collections.find((r) => r.id === source.raccolta.id)?.nome ?? source.raccolta.nome })}
             {" · "}
-            <button type="button" onClick={() => setSource({ kind: "query" })} className="text-base text-primary underline underline-offset-4 min-h-11">
+            <button type="button" onClick={() => setSource({ kind: "query" })} className="font-sans text-sm font-semibold text-primary underline underline-offset-4 min-h-10 cursor-pointer">
               {t("backToQuery")}
             </button>
           </p>
@@ -227,29 +227,31 @@ export default function BancoPage() {
 
         <FinderPanel target={target} onTarget={setTargetKey} actions={actions} />
 
-        <section aria-labelledby="banco-risultati" className="space-y-3">
-          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-border-base pb-1">
-            <h2 id="banco-risultati" className="text-xl font-bold text-accent-strong">
+        <section aria-labelledby="banco-risultati" className="space-y-3.5">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border-base pb-3">
+            <h2 id="banco-risultati" className="text-xl font-serif font-semibold text-accent-strong">
               {t("results")}
             </h2>
-            <span role="status" aria-live="polite" className="italic text-text-accent tabular-nums">
+            <span role="status" aria-live="polite" className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-bg-subtle text-text-accent text-xs font-medium tabular-nums">
               {countLabel}
             </span>
-            <span role="group" aria-label={tc("viewLabel")} className="inline-flex self-center border border-border-base/60 rounded-ui text-sm">
+            <span role="group" aria-label={tc("viewLabel")} className="inline-flex self-center bg-bg-subtle p-0.5 border border-border-base/60 rounded-ui text-sm">
               {(["tabella", "grafici"] as const).map((v) => (
                 <button
                   key={v}
                   type="button"
                   aria-pressed={view === v}
                   onClick={() => setView(v)}
-                  className={`min-h-9 px-3 ${view === v ? "bg-primary text-on-primary" : "text-text-accent hover:text-primary"}`}
+                  className={`min-h-8 px-3 rounded-sm text-xs font-semibold transition-colors cursor-pointer ${
+                    view === v ? "bg-bg-card text-primary shadow-xs" : "text-text-accent hover:text-text-main"
+                  }`}
                 >
                   {v === "tabella" ? tc("viewTable") : tc("viewCharts")}
                 </button>
               ))}
             </span>
             {view === "tabella" && (
-              <span className="ml-auto flex items-baseline gap-4">
+              <span className="ml-auto flex items-center gap-3">
                 <ColumnsMenu state={columns} onChange={changeColumns} onReset={() => setColumns(resetColumns())} label={columnLabel} />
                 <ExportMenu search={search} totalRecords={total} />
               </span>

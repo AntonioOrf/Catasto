@@ -7,24 +7,38 @@ export default function InfoPage() {
   const t = useT(infoPageMessages);
 
   return (
-    <div className="min-h-screen flex flex-col bg-bg-main text-text-main font-serif">
+    <div className="min-h-screen flex flex-col bg-bg-main text-text-main">
       <Header showHomeLink={true} />
 
-      <main className="flex-1 max-w-4xl mx-auto w-full p-6 md:p-10">
-        <h2 className="text-3xl font-bold mb-6 text-primary">{t("title")}</h2>
-        <div className="bg-bg-sidebar border border-border-base rounded-ui p-6 mb-8">
-          <h3 className="text-xl font-bold mb-4 text-primary">{t("projectTitle")}</h3>
-          <p className="mb-4 leading-relaxed">{t("projectP1")}</p>
-          <p className="leading-relaxed">{t("projectP2")}</p>
+      <main className="flex-1 max-w-4xl mx-auto w-full px-4 sm:px-6 md:px-10 py-8 md:py-12">
+        <div className="border-b border-border-base pb-5 mb-8">
+          <h2 className="text-3xl md:text-4xl font-serif font-semibold text-accent-strong">{t("title")}</h2>
         </div>
 
-        <div className="bg-bg-sidebar border border-border-base rounded-ui p-6">
-          <h3 className="text-xl font-bold mb-4 text-primary">{t("credits")}</h3>
-          <ul className="list-disc list-inside space-y-2 text-text-main">
-            <li><strong>{t("development")}</strong> Antonio Orfitelli, Pasquale Ruotolo</li>
-            <li><strong>{t("digitization")}</strong> {t("digitizationTeam")}</li>
-            <li><strong>{t("technologies")}</strong> React, TailwindCSS, Node.js, Express, MySQL</li>
-          </ul>
+        <div className="space-y-6">
+          <section className="bg-bg-card border border-border-base rounded-lg p-6 md:p-8 shadow-xs">
+            <h3 className="text-xl font-serif font-semibold mb-4 text-accent-strong">{t("projectTitle")}</h3>
+            <p className="mb-4 leading-relaxed font-serif text-base">{t("projectP1")}</p>
+            <p className="leading-relaxed font-serif text-base">{t("projectP2")}</p>
+          </section>
+
+          <section className="bg-bg-card border border-border-base rounded-lg p-6 md:p-8 shadow-xs">
+            <h3 className="text-xl font-serif font-semibold mb-4 text-accent-strong">{t("credits")}</h3>
+            <ul className="space-y-3 text-sm sm:text-base text-text-main">
+              <li className="flex flex-col sm:flex-row sm:gap-2 pb-2.5 border-b border-border-base/50">
+                <strong className="text-accent-strong font-semibold">{t("development")}</strong>
+                <span>Antonio Orfitelli, Pasquale Ruotolo</span>
+              </li>
+              <li className="flex flex-col sm:flex-row sm:gap-2 pb-2.5 border-b border-border-base/50">
+                <strong className="text-accent-strong font-semibold">{t("digitization")}</strong>
+                <span>{t("digitizationTeam")}</span>
+              </li>
+              <li className="flex flex-col sm:flex-row sm:gap-2">
+                <strong className="text-accent-strong font-semibold">{t("technologies")}</strong>
+                <span>React, TailwindCSS, Node.js, Express, MySQL</span>
+              </li>
+            </ul>
+          </section>
         </div>
       </main>
 

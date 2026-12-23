@@ -23,12 +23,16 @@ export default function GlossarioPage() {
   }, [hash]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-bg-main text-text-main font-serif">
+    <div className="min-h-screen flex flex-col bg-bg-main text-text-main">
       <Header showHomeLink={true} />
 
-      <main className="flex-1 max-w-4xl mx-auto w-full p-6 md:p-10">
-        <h2 id="glossario-top" className="text-3xl font-bold mb-3 text-primary">{t("pageTitle")}</h2>
-        <p className="mb-6 leading-relaxed text-text-accent">{t("pageIntro")}</p>
+      <main className="flex-1 max-w-4xl mx-auto w-full px-4 sm:px-6 md:px-10 py-8 md:py-12">
+        <div className="border-b border-border-base pb-5 mb-6">
+          <h2 id="glossario-top" className="text-3xl md:text-4xl font-serif font-semibold text-accent-strong">
+            {t("pageTitle")}
+          </h2>
+          <p className="mt-2.5 leading-relaxed text-text-accent max-w-2xl">{t("pageIntro")}</p>
+        </div>
 
         <nav aria-label={t("index")} className="mb-8">
           <ul className="flex flex-wrap gap-2">
@@ -36,7 +40,7 @@ export default function GlossarioPage() {
               <li key={entry.id}>
                 <a
                   href={`#${glossaryAnchor(entry.id)}`}
-                  className="inline-flex items-center min-h-11 px-3 rounded-ui border border-border-base bg-bg-sidebar text-sm text-accent-strong hover:bg-item-hover"
+                  className="inline-flex items-center min-h-10 px-3.5 rounded-full border border-border-base bg-bg-card text-sm font-medium text-accent-strong hover:bg-item-hover hover:border-primary/50 shadow-xs transition-colors"
                 >
                   {entry.term[lang]}
                 </a>
@@ -51,13 +55,16 @@ export default function GlossarioPage() {
               key={entry.id}
               id={glossaryAnchor(entry.id)}
               tabIndex={-1}
-              className="scroll-mt-6 bg-bg-sidebar border border-border-base rounded-ui p-5 target:border-primary target:ring-2 target:ring-primary/30"
+              className="scroll-mt-6 bg-bg-card border border-border-base rounded-lg p-5 md:p-6 shadow-xs target:border-primary target:ring-2 target:ring-primary/30 transition-shadow"
             >
-              <dt className="text-xl font-bold text-primary mb-1">{entry.term[lang]}</dt>
-              <dd className="leading-relaxed">
+              <dt className="text-xl font-serif font-semibold text-accent-strong mb-1.5">{entry.term[lang]}</dt>
+              <dd className="leading-relaxed font-serif text-base text-text-main">
                 {entry.short[lang]}
-                {entry.long && <span className="block mt-1 text-text-main">{entry.long[lang]}</span>}
-                <a href="#glossario-top" className="flex w-fit items-center min-h-8 mt-2 text-xs text-text-accent underline underline-offset-2">
+                {entry.long && <span className="block mt-2 text-text-main">{entry.long[lang]}</span>}
+                <a
+                  href="#glossario-top"
+                  className="font-sans flex w-fit items-center min-h-8 mt-3 text-xs font-medium text-text-accent hover:text-primary underline underline-offset-4 transition-colors"
+                >
                   {t("backToTop")}
                 </a>
               </dd>

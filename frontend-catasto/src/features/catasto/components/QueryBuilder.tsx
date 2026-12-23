@@ -56,7 +56,7 @@ function updateAt(node: QueryGroup, path: number[], updater: (n: QueryNode) => Q
 }
 
 const selectClasses =
-  "bg-bg-main border border-border-base text-text-main text-xs md:text-sm rounded-ui px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary/40";
+  "min-h-10 bg-bg-card border border-border-strong text-text-main text-xs md:text-sm rounded-ui px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary/35 focus:border-primary transition-colors";
 const inputClasses = `${selectClasses} min-w-0 flex-1`;
 
 export default function QueryBuilder({ value, onChange, options }: QueryBuilderProps) {
@@ -125,22 +125,22 @@ function GroupEditor({ group, path, depth, options, onUpdate, onAdd, onToggleOp,
     <div
       className={
         isRoot
-          ? "space-y-2"
-          : "space-y-2 border border-border-base rounded-ui px-2 md:px-3 py-2 bg-bg-sidebar/50"
+          ? "space-y-2.5"
+          : "space-y-2.5 border border-border-base border-l-2 border-l-primary/60 rounded-ui px-3 md:px-4 py-3 bg-bg-card/80 shadow-xs"
       }
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="inline-flex rounded-ui overflow-hidden border border-border-base">
+      <div className="flex flex-wrap items-center gap-2.5">
+        <div className="inline-flex rounded-ui bg-bg-subtle p-0.5 border border-border-base/60">
           {(["AND", "OR"] as const).map((op) => (
             <button
               key={op}
               type="button"
               onClick={() => onToggleOp(path, op)}
               aria-pressed={group.op === op}
-              className={`px-2 py-1 text-[11px] font-bold small-caps transition-colors ${
- group.op === op
- ? "bg-primary text-on-primary"
-                  : "bg-bg-main text-text-accent hover:bg-border-base"
+              className={`px-2.5 py-1 rounded-sm text-xs font-semibold small-caps transition-colors cursor-pointer ${
+                group.op === op
+                  ? "bg-bg-card text-primary shadow-xs"
+                  : "text-text-accent hover:text-text-main"
               }`}
             >
               {op === "AND" ? t("all") : t("atLeastOne")}
@@ -148,7 +148,7 @@ function GroupEditor({ group, path, depth, options, onUpdate, onAdd, onToggleOp,
           ))}
         </div>
 
-        <label className="flex items-center gap-1 text-[11px] text-text-accent small-caps cursor-pointer">
+        <label className="flex items-center gap-1.5 text-xs text-text-accent small-caps cursor-pointer">
           <input
             type="checkbox"
             checked={group.not === true}
@@ -158,32 +158,32 @@ function GroupEditor({ group, path, depth, options, onUpdate, onAdd, onToggleOp,
           {t("exclude")}
         </label>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2.5">
           <button
             type="button"
             onClick={() => onAdd(path, newCondition())}
-            className="flex items-center gap-1 text-[11px] font-bold small-caps text-primary hover:underline"
+            className="inline-flex items-center gap-1 min-h-8 px-2 rounded-ui text-xs font-semibold text-primary hover:bg-primary/10 transition-colors cursor-pointer"
           >
-            <Plus className="h-3.5 w-3.5" /> {t("condition")}
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> {t("condition")}
           </button>
           {canNest && (
             <button
               type="button"
               onClick={() => onAdd(path, newGroup())}
-              className="flex items-center gap-1 text-[11px] font-bold small-caps text-text-accent hover:underline"
+              className="inline-flex items-center gap-1 min-h-8 px-2 rounded-ui text-xs font-semibold text-text-accent hover:text-primary hover:bg-item-hover transition-colors cursor-pointer"
             >
-              <FolderPlus className="h-3.5 w-3.5" /> {t("group")}
+              <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" /> {t("group")}
             </button>
           )}
           {!isRoot && (
             <button
               type="button"
               onClick={() => onUpdate(path, () => null)}
-              className="p-2 -m-1 text-text-accent hover:text-red-500 transition-colors"
+              className="p-2 -m-1 rounded-ui text-text-accent hover:text-accent hover:bg-item-hover transition-colors cursor-pointer"
               title={t("removeGroup")}
               aria-label={t("removeGroup")}
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           )}
         </div>
@@ -266,7 +266,7 @@ function ConditionEditor({ condition, options, onChange, onRemove }: ConditionEd
   const range = Array.isArray(condition.value) ? condition.value : ["", ""];
 
   return (
-    <div className="flex flex-wrap items-center gap-2 bg-bg-main border border-border-base rounded-ui px-2 py-2">
+    <div className="flex flex-wrap items-center gap-2 bg-bg-card border border-border-base rounded-ui px-3 py-2.5 shadow-xs">
       <select
         aria-label={t("field")}
         value={field.key}

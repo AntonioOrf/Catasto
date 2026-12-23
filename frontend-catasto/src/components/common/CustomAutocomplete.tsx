@@ -156,17 +156,17 @@ export default function CustomAutocomplete({
         aria-expanded={isOpen}
         onClick={() => (isOpen ? close(false) : open())}
         onKeyDown={handleTriggerKeyDown}
-        className={`block w-full text-left ${icon ? "pl-8" : "pl-3"} py-2 border border-border-base bg-bg-card text-text-main focus:outline-none focus:ring-1 focus:ring-primary text-sm relative transition-colors min-h-11 ${hasValue ? "pr-16" : "pr-9"}`}
+        className={`block w-full text-left ${icon ? "pl-8" : "pl-3"} py-2 rounded-ui border border-border-strong bg-bg-card text-text-main hover:border-primary/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 focus-visible:border-primary text-sm relative transition-colors min-h-11 cursor-pointer ${hasValue ? "pr-16" : "pr-9"}`}
       >
         {icon && (
-          <span className="absolute left-2 top-1/2 -translate-y-1/2 text-text-accent pointer-events-none" aria-hidden="true">
+          <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-accent pointer-events-none" aria-hidden="true">
             {icon}
           </span>
         )}
-        <span className={`block whitespace-normal leading-tight py-1 ${hasValue ? "" : "text-text-accent"}`}>
+        <span className={`block whitespace-normal leading-tight py-1 ${hasValue ? "font-medium" : "text-text-accent"}`}>
           {displayLabel}
         </span>
-        <span className="absolute right-2 top-1/2 -translate-y-1/2 text-text-accent" aria-hidden="true">
+        <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-accent" aria-hidden="true">
           {isOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
         </span>
       </button>
@@ -179,17 +179,17 @@ export default function CustomAutocomplete({
           onClick={() => onChange("")}
           aria-label={t("clearNamed", { label: selectedOption?.label ?? t("clearSelection") })}
           title={t("clear")}
-          className="absolute right-7 top-1/2 -translate-y-1/2 p-2 text-text-accent hover:text-primary rounded-ui"
+          className="absolute right-8 top-1/2 -translate-y-1/2 p-1.5 text-text-accent hover:text-accent hover:bg-item-hover rounded-sm transition-colors cursor-pointer"
         >
           <X size={14} aria-hidden="true" />
         </button>
       )}
 
       {isOpen && (
-        <div className="absolute z-[100] w-full mt-1 bg-bg-card border border-border-base max-h-[300px] overflow-hidden flex flex-col rounded-ui">
+        <div className="absolute z-[100] w-full mt-1.5 bg-bg-card border border-border-base max-h-[300px] overflow-hidden flex flex-col rounded-lg shadow-lg">
           <div className="p-2 border-b border-border-base bg-bg-sidebar">
             <div className="relative">
-              <Search className="absolute left-2 top-1/2 -translate-y-1/2 text-text-accent" size={14} aria-hidden="true" />
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-accent" size={14} aria-hidden="true" />
               <input
                 ref={inputRef}
                 type="text"
@@ -199,7 +199,7 @@ export default function CustomAutocomplete({
                 aria-autocomplete="list"
                 aria-activedescendant={visibleOptions[activeIndex] ? optionId(activeIndex) : undefined}
                 aria-label={t("filterAria")}
-                className="w-full pl-8 pr-3 py-1.5 bg-bg-main border border-border-base text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+                className="w-full pl-8 pr-3 py-1.5 bg-bg-card border border-border-strong rounded-ui text-sm text-text-main placeholder:text-text-accent focus:outline-none focus:ring-2 focus:ring-primary/35 focus:border-primary"
                 placeholder={t("filterPlaceholder")}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -207,7 +207,7 @@ export default function CustomAutocomplete({
               />
             </div>
           </div>
-          <ul ref={listRef} id={listId} role="listbox" className="overflow-y-auto flex-1">
+          <ul ref={listRef} id={listId} role="listbox" className="overflow-y-auto flex-1 py-1">
             {visibleOptions.map((option, index) => {
               const selected = option.id.toString() === value;
               return (
@@ -219,14 +219,14 @@ export default function CustomAutocomplete({
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => handleSelect(option.id)}
                   onMouseMove={() => setActiveIndex(index)}
-                  className={`cursor-pointer select-none relative py-2 pl-3 pr-9 text-sm border-t border-border-base/10 ${
- index === activeIndex ? "bg-primary text-on-primary" : ""
+                  className={`cursor-pointer select-none relative py-2 pl-3 pr-9 text-sm transition-colors ${
+                    index === activeIndex ? "bg-primary text-on-primary" : "hover:bg-item-hover"
                   } ${selected ? "font-semibold" : ""}`}
                 >
                   <span className="block whitespace-normal leading-tight">{option.label}</span>
                   {selected && (
-                    <span className="absolute inset-y-0 right-0 flex items-center pr-2" aria-hidden="true">
-                      <Check size={16} />
+                    <span className="absolute inset-y-0 right-0 flex items-center pr-2.5" aria-hidden="true">
+                      <Check size={15} />
                     </span>
                   )}
                 </li>
@@ -239,7 +239,7 @@ export default function CustomAutocomplete({
             </p>
           )}
           {filteredOptions.length > MAX_VISIBLE && (
-            <p className="py-2 px-3 text-[11px] text-text-accent bg-bg-sidebar/30 border-t border-border-base/10 italic">
+            <p className="py-2 px-3 text-[11px] text-text-accent bg-bg-subtle/60 border-t border-border-base italic">
               {t("truncated", { max: MAX_VISIBLE, total: filteredOptions.length })}
             </p>
           )}

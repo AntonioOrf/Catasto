@@ -302,7 +302,7 @@ The **EN/IT** button in the header switches the site language; the choice is kep
 
 - Colour tokens defined in `src/index.css` (`:root` and `.dark`) and exposed to Tailwind v4 with `@theme`; `dark` variant based on the `.dark` class on `<html>`.
 - `useDarkMode` reads `localStorage.theme`, otherwise `prefers-color-scheme`; `public/theme-init.js` applies the class before the first paint to avoid flashes.
-- Typeface: **Source Serif 4** for the whole interface.
+- Typeface: **Ysabeau Office** (package `@fontsource-variable/ysabeau-office`) for the whole interface.
 - `prefers-reduced-motion` is honoured globally.
 
 ---
@@ -335,7 +335,7 @@ Single image (`Dockerfile` at the root): the backend also serves the frontend bu
 
 `vercel.json`: same headers with `connect-src 'self' https:`. The backend runs in the same project as a Vercel Function (`api/index.js`, which exports the Express app from `backend-catasto/src/app.ts`, compiled into `server/app.mjs` by `npm run build:api`): rewrites send `/api/*` and `/health` to the function, everything else to `index.html`. Frontend and API share the domain, so `VITE_API_URL` must be left empty (or removed) and `CORS_ORIGIN` is not needed.
 
-Vercel project settings: Root Directory `frontend-catasto`, Vite framework, "Include files outside the Root Directory" enabled (the default). Environment variables (Production): `DB_HOST`, `DB_PORT` (4000 for TiDB Cloud), `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_SSL=true`, `TRUST_PROXY=1`, `SEGNALAZIONI_SALT`, `ADMIN_TOKEN` and, if used, `FORMSUBMIT_EMAIL`, `FORMSUBMIT_ORIGIN`, `MODERAZIONE_SECRET`, `PUBLIC_API_URL` (the site URL). Each function instance opens at most 5 DB connections (`DB_CONNECTION_LIMIT` to change it). Rate limiting is in memory, so on Vercel it applies per instance.
+Vercel project settings: Root Directory `frontend-catasto`, Vite framework, "Include files outside the Root Directory" enabled (the default). Environment variables (Production): `DB_HOST`, `DB_PORT` (4000 for TiDB Cloud), `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_SSL=true`, `TRUST_PROXY=1`, `SHARED_STATE=mysql`, `SEGNALAZIONI_SALT`, `ADMIN_TOKEN` and, if used, `FORMSUBMIT_EMAIL`, `FORMSUBMIT_ORIGIN`, `MODERAZIONE_SECRET`, `PUBLIC_API_URL` (the site URL). Each function instance opens at most 5 DB connections (`DB_CONNECTION_LIMIT` to change it). Without `SHARED_STATE=mysql` rate limiting is in memory and applies per instance.
 
 ---
 
