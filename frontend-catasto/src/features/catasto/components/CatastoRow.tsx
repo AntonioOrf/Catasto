@@ -21,6 +21,8 @@ export interface CatastoRowProps {
   /** Apre il visore sul volume del campione o, se digitalizzato, della portata. */
   onViewArchivio?: (row: Fuoco, riferimento: RiferimentoArchivio) => void;
   onSegnala?: (row: Fuoco, tipo?: TipoSegnalazione) => void;
+  /** Dentro la mappa il link «Luogo sulla mappa» non serve. */
+  linkMappa?: boolean;
 }
 
 const smallCapsLabel = "small-caps text-text-accent";
@@ -228,7 +230,7 @@ const EconomicDetails = ({ row }: { row: Fuoco }) => {
   return (
     <section
       aria-labelledby={`${detailsId(row.id)}-eco`}
-      className="bg-bg-card border border-border-base rounded-lg p-3 md:p-4"
+      className="@container bg-bg-card border border-border-base rounded-lg p-3 md:p-4"
     >
       <h3 id={`${detailsId(row.id)}-eco`} className={sectionTitle}>
         {t("economicDetails")}
@@ -249,7 +251,7 @@ const EconomicDetails = ({ row }: { row: Fuoco }) => {
         </div>
       </dl>
 
-      <dl className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-sm">
+      <dl className="mt-4 grid grid-cols-1 @xs:grid-cols-3 gap-2.5 text-sm">
         <Voce label={t("bestiame")} value={row.bestiame} />
         <Voce label={t("immigrazione")} value={row.immigrazione} />
         <Voce label={t("rapporto")} value={row.rapporto_mestiere} />
@@ -326,7 +328,7 @@ const FamilyComposition = ({ row, loading, parenti }: { row: Fuoco; loading: boo
   );
 };
 
-const Actions = ({ row, onViewArchivio, onSegnala }: Pick<CatastoRowProps, "row" | "onViewArchivio" | "onSegnala">) => {
+const Actions = ({ row, onViewArchivio, onSegnala, linkMappa = true }: Pick<CatastoRowProps, "row" | "onViewArchivio" | "onSegnala" | "linkMappa">) => {
   const t = useT(catastoRowMessages);
   const secondaryAction =
     "min-h-10 inline-flex items-center gap-1.5 px-3 rounded-ui border border-border-base bg-bg-card hover:bg-item-hover text-xs sm:text-sm font-medium transition-colors cursor-pointer";
@@ -342,7 +344,7 @@ const Actions = ({ row, onViewArchivio, onSegnala }: Pick<CatastoRowProps, "row"
           {t("openCarta", { carta: row.foglio || "?" })}
         </button>
       )}
-      {typeof row.id_registrazione === "number" && row.id_registrazione > 0 && (
+      {linkMappa && typeof row.id_registrazione === "number" && row.id_registrazione > 0 && (
         <Link
           to={urlLuogo(row.id_registrazione)}
           onClick={(e) => e.stopPropagation()}
@@ -376,14 +378,15 @@ const Actions = ({ row, onViewArchivio, onSegnala }: Pick<CatastoRowProps, "row"
   );
 };
 
-const ExpandedDetails = ({ row, loadingParenti, parentiData, onSegnala, onViewArchivio }: Omit<CatastoRowProps, "expanded" | "onRowClick">) => (
-  <>
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+/** Scheda completa del fuoco: nella tabella e nel pannello della mappa. */
+export const SchedaFuoco = ({ row, loadingParenti, parentiData, onSegnala, onViewArchivio, linkMappa }: Omit<CatastoRowProps, "expanded" | "onRowClick">) => (
+  <div className="@container">
+    <div className="grid grid-cols-1 @2xl:grid-cols-2 gap-3">
       <EconomicDetails row={row} />
       <FamilyComposition row={row} loading={loadingParenti} parenti={parentiData} />
     </div>
-    <Actions row={row} onViewArchivio={onViewArchivio} onSegnala={onSegnala} />
-  </>
+    <Actions row={row} onViewArchivio={onViewArchivio} onSegnala={onSegnala} linkMappa={linkMappa} />
+  </div>
 );
 
 /* ---------- Riga della tabella ---------- */
@@ -434,7 +437,7 @@ const CatastoRow = forwardRef<HTMLTableRowElement, CatastoRowProps>(
         {expanded && (
           <tr id={detailsId(row.id)} className="bg-item-selected-open">
             <td colSpan={6} className={`px-3 md:px-4 py-4 border-b border-border-base ${filetto}`}>
-              <ExpandedDetails
+              <SchedaFuoco
                 row={row}
                 loadingParenti={loadingParenti}
                 parentiData={parentiData}
@@ -492,7 +495,7 @@ export const CatastoMobileCard = React.memo(
               className="mt-4 pt-4 border-t border-border-base cursor-auto"
               onClick={(e) => e.stopPropagation()}
             >
-              <ExpandedDetails
+              <SchedaFuoco
                 row={row}
                 loadingParenti={loadingParenti}
                 parentiData={parentiData}

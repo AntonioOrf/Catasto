@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { act, cleanup, screen, fireEvent, within } from "@testing-library/react";
+import { act, cleanup, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import type { MappaLuoghi } from "@catasto/shared";
 import type { QueryGroup } from "@catasto/shared";
 import { encodeAst } from "../features/catasto/lib/query-share";
@@ -19,8 +19,8 @@ const ricevuti = vi.hoisted(() => ({
   destro: (() => {}) as (id: number) => void,
 }));
 vi.mock("../features/mappa/MappaLeaflet", () => ({
-  default: ({ luoghi, centraSu, selezionato, firenze, inquadra, onDentro, onVediFuochi }: { luoghi: { id: number }[]; onVediFuochi: (l: unknown) => void; centraSu?: unknown; selezionato: number | null } & Pick<typeof ricevuti, "firenze" | "inquadra" | "onDentro">) => {
-    Object.assign(ricevuti, { firenze, inquadra, onDentro, destro: (id: number) => onVediFuochi(luoghi.find((l) => l.id === id)) });
+  default: ({ luoghi, centraSu, selezionato, firenze, inquadra, onDentro, onMenu }: { luoghi: { id: number }[]; onMenu: (l: unknown, punto: { x: number; y: number }) => void; centraSu?: unknown; selezionato: number | null } & Pick<typeof ricevuti, "firenze" | "inquadra" | "onDentro">) => {
+    Object.assign(ricevuti, { firenze, inquadra, onDentro, destro: (id: number) => onMenu(luoghi.find((l) => l.id === id), { x: 100, y: 50 }) });
     ricevuti.ids = luoghi.map((l) => l.id);
     ricevuti.centraSu = centraSu ?? null;
     ricevuti.selezionato = selezionato;
@@ -65,6 +65,13 @@ const FIRENZE: MappaLuoghi = {
 const risposta = vi.hoisted(() => ({ dati: null as unknown }));
 vi.mock("../hooks/useMappaLuoghi", () => ({
   useMappaLuoghi: () => ({ dati: risposta.dati ?? DATI, loading: false, error: null, unavailable: false, retry: () => {} }),
+}));
+
+const fetchFuochi = vi.hoisted(() => vi.fn());
+vi.mock("../api/catastoService", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../api/catastoService")>()),
+  fetchFuochi,
+  fetchParentiData: async () => [{ eta: 40, parentela_desc: "Moglie", sesso: "F", stato_civile: "sposata", particolarita: "" }],
 }));
 
 const naviga = vi.hoisted(() => vi.fn());
@@ -186,27 +193,76 @@ describe("i fuochi di un luogo", () => {
     naviga.mockClear();
     url.search = "?mestiere=5";
     url.hash = "";
+    fetchFuochi.mockReset();
+    fetchFuochi.mockImplementation(async (_s: unknown, _v: string, page: number, limit: number) => ({
+      data: Array.from({ length: limit }, (_, i) => ({ id: page * 100 + i, nome: `Fuoco ${page}-${i}`, mestiere: i ? "" : "Mugnaio", imponibile: 1200 })),
+      pagination: { total: 60, page, limit, totalPages: 3 },
+    }));
   });
 
-  const attesi = () => {
-    expect(filtriPassati.ultimo).toMatchObject({ filterMestiere: "5", filterSerie: "2", filterPiviere: "40", filterPopolo: "512" });
-    // L'URL di ritorno riapre la scheda del luogo, poi si va alla Consultazione.
-    expect(naviga.mock.calls).toEqual([[{ search: "?mestiere=5&luogo=1", hash: "" }, { replace: true }], ["/"]]);
-  };
+  const filtriAttesi = { filterMestiere: "5", filterSerie: "2", filterPiviere: "40", filterPopolo: "512" };
+  const ultimaRicerca = () => fetchFuochi.mock.lastCall?.[0];
 
-  it("il clic destro apre la ricerca su quel luogo e conserva i filtri attivi", () => {
+  it("il clic destro apre un menu e non lascia la mappa", () => {
     renderPagina();
     act(() => ricevuti.destro(1));
-    attesi();
+    const menu = screen.getByRole("menu", { name: "Azioni per Pop. S. Maria a Marcialla" });
+    const [mostra, apri] = within(menu).getAllByRole("menuitem");
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(mostra);
+    fireEvent.keyDown(mostra, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(apri);
+    fireEvent.keyDown(apri, { key: "Escape" });
+    expect(screen.queryByRole("menu")).toBeNull();
+    act(() => ricevuti.destro(1));
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(naviga).not.toHaveBeenCalled();
+    expect(fetchFuochi).not.toHaveBeenCalled();
   });
 
-  it("il pulsante della scheda fa lo stesso, e manca se nessun filtro isola il luogo", () => {
+  it("dal menu si apre la Consultazione, con i filtri attivi e il ritorno alla scheda", () => {
     renderPagina();
-    fireEvent.click(screen.getByRole("button", { name: /Pop. S. Donato a Luciana/ }));
-    expect(screen.queryByRole("button", { name: /Vedi i fuochi/ })).toBeNull();
+    act(() => ricevuti.destro(1));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Apri nella Consultazione" }));
+    expect(filtriPassati.ultimo).toMatchObject(filtriAttesi);
+    expect(naviga.mock.calls).toEqual([[{ search: "?mestiere=5&luogo=1", hash: "" }, { replace: true }], ["/"]]);
+  });
+
+  it("«Mostra i fuochi qui» elenca le famiglie nel pannello, venti alla volta", async () => {
+    renderPagina();
+    act(() => ricevuti.destro(1));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Mostra i fuochi qui" }));
+    expect(ricevuti.selezionato).toBe(1);
+    await screen.findByText("Fuoco 1-0");
+    expect(ultimaRicerca()).toMatchObject({ ...filtriAttesi, sortBy: "nome", advancedMode: false });
+    expect(screen.getAllByRole("button", { name: /^Fuoco/ })).toHaveLength(20);
+    fireEvent.click(screen.getByRole("button", { name: "Mostra altri 20" }));
+    await screen.findByText("Fuoco 2-0");
+    expect(screen.getAllByRole("button", { name: /^Fuoco/ })).toHaveLength(40);
+    expect(naviga).not.toHaveBeenCalled();
+  });
+
+  it("si cerca un nome, si apre la scheda di una famiglia e si torna al luogo", async () => {
+    renderPagina();
     fireEvent.click(screen.getByRole("button", { name: /Pop. S. Maria a Marcialla/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Vedi i fuochi (60)" }));
-    attesi();
+    fireEvent.click(screen.getByRole("button", { name: "Mostra i fuochi (60)" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Fuoco 1-0/ }));
+    expect(await screen.findByText("Moglie")).toBeTruthy();
+    expect(screen.getByText("Dettagli economici, in fiorini")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Cerca un nome"), { target: { value: "Piero" } });
+    await waitFor(() => expect(ultimaRicerca()).toMatchObject({ ...filtriAttesi, searchPersona: "Piero" }));
+    fireEvent.click(screen.getByRole("button", { name: "Torna alla scheda" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Mostra i fuochi (60)" }));
+  });
+
+  it("se nessun filtro isola il luogo resta solo la scheda", () => {
+    renderPagina();
+    act(() => ricevuti.destro(2));
+    expect(screen.queryByRole("menuitem", { name: "Mostra i fuochi qui" })).toBeNull();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Apri la scheda del luogo" }));
+    expect(ricevuti.selezionato).toBe(2);
+    expect(screen.queryByRole("button", { name: /Mostra i fuochi/ })).toBeNull();
   });
 });
 
@@ -249,7 +305,7 @@ describe("Firenze per gonfalone", () => {
     act(() => ricevuti.onDentro(true));
     expect(screen.getByText("Quartiere di San Giovanni")).toBeTruthy();
     expect(screen.getByText(/72,7% della città \(1º su 16\)/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Vedi i fuochi (8)" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Mostra i fuochi (8)" })).toBeTruthy();
   });
 
   it("il luogo di una serie apre il suo gonfalone; se la città manca resta l'avviso", () => {

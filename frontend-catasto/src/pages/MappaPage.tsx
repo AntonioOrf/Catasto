@@ -7,7 +7,11 @@ import Footer from "../components/layout/Footer";
 import { useLanguage, useT } from "../i18n";
 import { useMappaLuoghi } from "../hooks/useMappaLuoghi";
 import { useFilters } from "../context/FilterContext";
-import MappaLeaflet, { type Inquadra, type Sfondo, type StatoSfondo } from "../features/mappa/MappaLeaflet";
+import MappaLeaflet, { type Inquadra, type PuntoMappa, type Sfondo, type StatoSfondo } from "../features/mappa/MappaLeaflet";
+import ElencoFuochi from "../features/mappa/ElencoFuochi";
+import MenuMappa from "../features/mappa/MenuMappa";
+import type { Soggetto } from "../features/mappa/lib/soggetto";
+import { DESKTOP_QUERY } from "../hooks/useMediaQuery";
 import PannelloFirenze from "../features/mappa/PannelloFirenze";
 import SegnalazioneLuogoModal from "../features/segnalazioni/components/SegnalazioneLuogoModal";
 import {
@@ -58,6 +62,15 @@ function useColoriTema() {
   return colori;
 }
 
+const soggettoLuogo = (l: LuogoMappa): Soggetto => ({ tipo: "luogo", id: l.id, nome: l.nome, fuochi: l.fuochi, livelli: l.filtro });
+const soggettoGonfalone = (g: GonfaloneConDati): Soggetto => ({
+  tipo: "gonfalone",
+  id: g.id,
+  nome: g.nome,
+  fuochi: g.fuochi,
+  livelli: { piviere: g.id },
+});
+
 export default function MappaPage() {
   const t = useT(mappaPageMessages);
   const { lang } = useLanguage();
@@ -73,8 +86,13 @@ export default function MappaPage() {
   const [statoSfondo, setStatoSfondo] = useState<StatoSfondo | null>(null);
   const [soglia, setSoglia] = useState(1);
   const [selezionato, setSelezionato] = useState<number | null>(null);
+  const selezionatoRef = useRef(selezionato);
+  selezionatoRef.current = selezionato;
   const [centra, setCentra] = useState<{ lat: number; lng: number } | null>(null);
   const [dentro, setDentro] = useState(false);
+  /** Il pannello mostra le famiglie del luogo scelto; scegliendone un altro l'elenco lo segue. */
+  const [elenco, setElenco] = useState(false);
+  const [menu, setMenu] = useState<{ soggetto: Soggetto; punto: PuntoMappa } | null>(null);
   const [inquadra, setInquadra] = useState<Inquadra | null>(null);
   const navigate = useNavigate();
   const { applyFilters, applyQuery } = useFilters();
@@ -172,11 +190,18 @@ export default function MappaPage() {
     },
     [navigate, location.search, location.hash],
   );
+  const cambiaDentro = useCallback((ora: boolean) => {
+    setDentro(ora);
+    // Uscendo dalla città il gonfalone lascia il pannello, e con lui il suo elenco.
+    if (!ora) setElenco((e) => e && selezionatoRef.current !== null);
+  }, []);
   const apriFirenze = useCallback(() => {
+    setElenco(false);
     setSelezionato(null);
     setInquadra({ cosa: "firenze" });
   }, []);
   const tornaToscana = () => {
+    setElenco(false);
     scegliGonfalone(null);
     setInquadra({ cosa: "toscana" });
   };
@@ -190,13 +215,18 @@ export default function MappaPage() {
     },
     [navigate, location.hash, ricerca.ast, filtri, applyQuery, applyFilters],
   );
-  const vediFuochi = useCallback(
-    (g: GonfaloneConDati) => apriFuochi({ piviere: g.id }, conGonfalone(location.search, g.id)),
-    [apriFuochi, location.search],
-  );
-  const vediFuochiLuogo = (l: LuogoMappa) => {
-    if (l.filtro) apriFuochi(l.filtro, conLuogo(location.search, l.id));
+  const consultazione = (x: Soggetto) => {
+    if (!x.livelli) return;
+    apriFuochi(x.livelli, x.tipo === "luogo" ? conLuogo(location.search, x.id) : conGonfalone(location.search, x.id));
   };
+  const scegliSoggetto = (x: Soggetto) => {
+    if (x.tipo === "luogo") setSelezionato(x.id);
+    else scegliGonfalone(x.id);
+  };
+  const apriMenu = useCallback((soggetto: Soggetto, { x, y }: PuntoMappa) => setMenu({ soggetto, punto: { x, y } }), []);
+  const chiudiMenu = useCallback(() => setMenu(null), []);
+  const apriMenuLuogo = useCallback((l: LuogoMappa, punto: PuntoMappa) => apriMenu(soggettoLuogo(l), punto), [apriMenu]);
+  const apriMenuGonfalone = useCallback((g: GonfaloneConDati, punto: PuntoMappa) => apriMenu(soggettoGonfalone(g), punto), [apriMenu]);
   const firenzeSullaMappa = useMemo(
     () =>
       firenze && firenze.fuochi > 0
@@ -205,13 +235,13 @@ export default function MappaPage() {
             colore: coloreGonfalone,
             scelto: gonfaloneScelto,
             onScegli: scegliGonfalone,
-            onVediFuochi: vediFuochi,
+            onMenu: apriMenuGonfalone,
             numero: fmt(firenze.fuochi),
             etichettaSimbolo: t("openFlorence", { n: fmt(firenze.fuochi) }),
             fmt: (n: number) => fmt(n),
           }
         : null,
-    [firenze, gonfaloni, coloreGonfalone, gonfaloneScelto, scegliGonfalone, vediFuochi, fmt, t],
+    [firenze, gonfaloni, coloreGonfalone, gonfaloneScelto, scegliGonfalone, apriMenuGonfalone, fmt, t],
   );
   const luogoMancante = !!dati && (gonfaloneScelto === null || !firenze) && luogoRichiesto !== null && !tutti.some((l) => l.id === luogoRichiesto);
 
@@ -219,8 +249,26 @@ export default function MappaPage() {
   // La scheda sta sotto i controlli: scelto un cerchio, va portata in vista.
   const scheda = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (selezionato !== null) scheda.current?.scrollIntoView?.({ block: "nearest" });
-  }, [selezionato]);
+    if (selezionato !== null && !elenco) scheda.current?.scrollIntoView?.({ block: "nearest" });
+  }, [selezionato, elenco]);
+  const gonfaloneMostrato = inCitta ? (gonfaloni.find((g) => g.id === gonfaloneScelto) ?? null) : null;
+  const soggetto = scelto ? soggettoLuogo(scelto) : gonfaloneMostrato ? soggettoGonfalone(gonfaloneMostrato) : null;
+  const conElenco = elenco && soggetto?.livelli ? soggetto : null;
+  // L'elenco si legge dall'inizio: il pannello torna su, e sul telefono, dove sta sotto la mappa, viene in vista.
+  const pannello = useRef<HTMLElement>(null);
+  const chiaveElenco = conElenco && `${conElenco.tipo}-${conElenco.id}`;
+  useEffect(() => {
+    if (!chiaveElenco || !pannello.current) return;
+    pannello.current.scrollTop = 0;
+    if (!window.matchMedia?.(DESKTOP_QUERY).matches) pannello.current.scrollIntoView?.({ block: "start" });
+  }, [chiaveElenco]);
+  // «Torna alla scheda» rimette la tastiera sul pulsante che aveva aperto l'elenco.
+  const tornato = useRef(false);
+  useEffect(() => {
+    if (elenco || !tornato.current) return;
+    tornato.current = false;
+    pannello.current?.querySelector<HTMLElement>("[data-mostra-fuochi]")?.focus();
+  }, [elenco]);
   const nFiltri = Object.keys(filtri).length;
   const nonInMappa = {
     fuochi: (dati?.non_localizzati.fuochi ?? 0) - (firenze?.fuochi ?? 0),
@@ -304,15 +352,26 @@ export default function MappaPage() {
       <Header showHomeLink={true} />
 
       <main className="flex-1 grid grid-cols-1 lg:grid-cols-[22rem_1fr] min-h-0">
-        <aside className="order-2 lg:order-1 bg-bg-sidebar border-t lg:border-t-0 lg:border-r border-border-base p-5 flex flex-col gap-5 lg:overflow-y-auto lg:max-h-[calc(100vh-4.5rem)]">
-          {inCitta && firenze ? (
+        <aside ref={pannello} className="order-2 lg:order-1 bg-bg-sidebar border-t lg:border-t-0 lg:border-r border-border-base p-5 flex flex-col gap-5 lg:overflow-y-auto lg:max-h-[calc(100vh-4.5rem)]">
+          {conElenco ? (
+            <ElencoFuochi
+              key={chiaveElenco}
+              soggetto={conElenco}
+              ricerca={ricerca}
+              onIndietro={() => {
+                tornato.current = true;
+                setElenco(false);
+              }}
+              onConsultazione={() => consultazione(conElenco)}
+            />
+          ) : inCitta && firenze ? (
             <PannelloFirenze
               firenze={firenze}
               gonfaloni={gonfaloni}
               scelto={gonfaloneScelto}
               onScegli={scegliGonfalone}
               onToscana={tornaToscana}
-              onVediFuochi={vediFuochi}
+              onMostraFuochi={() => setElenco(true)}
               colore={coloreGonfalone}
               coloreQuartiere={colori.quartieri}
               popoliDentro={popoliDentro}
@@ -438,7 +497,8 @@ export default function MappaPage() {
                     {scelto.filtro && (
                       <button
                         type="button"
-                        onClick={() => vediFuochiLuogo(scelto)}
+                        data-mostra-fuochi
+                        onClick={() => setElenco(true)}
                         className="mt-2 min-h-11 px-4 inline-flex items-center justify-between gap-2 rounded-ui bg-primary text-on-primary font-semibold hover:bg-primary/90"
                       >
                         {t("seeHouseholds", { n: fmt(scelto.fuochi) })}
@@ -511,6 +571,24 @@ export default function MappaPage() {
               )}
             </div>
           )}
+          {menu && (
+            <MenuMappa
+              soggetto={menu.soggetto}
+              punto={menu.punto}
+              onChiudi={chiudiMenu}
+              onMostra={() => {
+                chiudiMenu();
+                scegliSoggetto(menu.soggetto);
+                setElenco(true);
+              }}
+              onConsultazione={() => consultazione(menu.soggetto)}
+              onScheda={() => {
+                chiudiMenu();
+                setElenco(false);
+                scegliSoggetto(menu.soggetto);
+              }}
+            />
+          )}
           <div className="absolute inset-0">
             <MappaLeaflet
               luoghi={visibili}
@@ -518,7 +596,8 @@ export default function MappaPage() {
               sfondo={sfondo}
               selezionato={selezionato}
               onSeleziona={setSelezionato}
-              onVediFuochi={vediFuochiLuogo}
+              onMenu={apriMenuLuogo}
+              onMuovi={chiudiMenu}
               suggerimento={t("rightClick")}
               coloreSelezione={colori.testo}
               etichetta={t("mapLabel")}
@@ -526,7 +605,7 @@ export default function MappaPage() {
               onStatoSfondo={setStatoSfondo}
               firenze={firenzeSullaMappa}
               inquadra={inquadra}
-              onDentro={setDentro}
+              onDentro={cambiaDentro}
               onApriFirenze={apriFirenze}
             />
           </div>

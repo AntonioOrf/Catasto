@@ -15,7 +15,7 @@ interface Props {
   scelto: number | null;
   onScegli: (id: number | null) => void;
   onToscana: () => void;
-  onVediFuochi: (g: GonfaloneConDati) => void;
+  onMostraFuochi: (g: GonfaloneConDati) => void;
   colore: (g: GonfaloneConDati) => string;
   coloreQuartiere: Record<Quartiere, string>;
   /** Popoli del contado che le coordinate attuali mettono dentro le mura: non si disegnano. */
@@ -94,8 +94,9 @@ export default function PannelloFirenze(p: Props) {
             </dl>
             <button
               type="button"
+              data-mostra-fuochi
               disabled={g.fuochi === 0}
-              onClick={() => p.onVediFuochi(g)}
+              onClick={() => p.onMostraFuochi(g)}
               className="min-h-11 px-4 inline-flex items-center justify-between gap-2 rounded-ui bg-primary text-on-primary font-semibold hover:bg-primary/90 disabled:opacity-40"
             >
               {t("seeHouseholds", { n: fmt(g.fuochi) })}
