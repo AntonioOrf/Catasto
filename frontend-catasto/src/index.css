@@ -297,24 +297,24 @@ table {
 body { font-weight: 500; font-feature-settings: "calt" 0, "liga" 0, "dlig" 0; }
 
 /* ==========================================================================
-   Mappa: simbolo di Firenze e scritte sulle zone (nodi creati da Leaflet)
+   Mappa: simboli delle città e scritte sulle zone (nodi creati da Leaflet)
    ========================================================================== */
-.mappa-giglio {
+.mappa-stemma {
   display: flex;
   flex-direction: column;
   align-items: center;
   font-family: var(--font-sans);
 }
-.mappa-giglio img {
+.mappa-stemma img {
   width: 46px;
   height: 55px;
   filter: drop-shadow(0 2px 4px rgba(28, 27, 24, 0.35));
   transition: transform 0.15s ease-out;
 }
-.leaflet-marker-icon:hover .mappa-giglio img {
+.leaflet-marker-icon:hover .mappa-stemma img {
   transform: scale(1.08);
 }
-.mappa-giglio span {
+.mappa-stemma span {
   margin-top: -3px;
   padding: 0 7px;
   background: #ffffff;
@@ -344,7 +344,7 @@ body { font-weight: 500; font-feature-settings: "calt" 0, "liga" 0, "dlig" 0; }
   font-weight: 750;
 }
 @media (prefers-reduced-motion: reduce) {
-  .mappa-giglio img {
+  .mappa-stemma img {
     transition: none;
   }
 }

@@ -15,12 +15,14 @@ const ricevuti = vi.hoisted(() => ({
   selezionato: null as number | null,
   firenze: null as null | { numero: string; scelto: number | null },
   inquadra: null as unknown,
-  onDentro: (() => {}) as (dentro: boolean) => void,
+  pisa: null as null | { numero: string; scelto: number | null; zone: { nome: string; fuochi: number }[]; onMenu: (id: number, punto: { x: number; y: number }) => void },
+  onDentro: (() => {}) as (dentro: "firenze" | "pisa" | null) => void,
   destro: (() => {}) as (id: number) => void,
 }));
 vi.mock("../features/mappa/MappaLeaflet", () => ({
-  default: ({ luoghi, centraSu, selezionato, firenze, inquadra, onDentro, onMenu }: { luoghi: { id: number }[]; onMenu: (l: unknown, punto: { x: number; y: number }) => void; centraSu?: unknown; selezionato: number | null } & Pick<typeof ricevuti, "firenze" | "inquadra" | "onDentro">) => {
-    Object.assign(ricevuti, { firenze, inquadra, onDentro, destro: (id: number) => onMenu(luoghi.find((l) => l.id === id), { x: 100, y: 50 }) });
+  default: ({ luoghi, centraSu, selezionato, citta, inquadra, onDentro, onMenu }: { luoghi: { id: number }[]; onMenu: (l: unknown, punto: { x: number; y: number }) => void; centraSu?: unknown; selezionato: number | null; citta: { citta: string }[] } & Pick<typeof ricevuti, "inquadra" | "onDentro">) => {
+    const vista = (nome: string) => citta.find((c) => c.citta === nome) ?? null;
+    Object.assign(ricevuti, { firenze: vista("firenze"), pisa: vista("pisa"), inquadra, onDentro, destro: (id: number) => onMenu(luoghi.find((l) => l.id === id), { x: 100, y: 50 }) });
     ricevuti.ids = luoghi.map((l) => l.id);
     ricevuti.centraSu = centraSu ?? null;
     ricevuti.selezionato = selezionato;
@@ -289,7 +291,7 @@ describe("Firenze per gonfalone", () => {
 
   it("da vicino il pannello elenca tutti e 16 i gonfaloni, anche senza fuochi", () => {
     renderPagina();
-    act(() => ricevuti.onDentro(true));
+    act(() => ricevuti.onDentro("firenze"));
     const elenco = screen.getByRole("navigation", { name: "Gonfaloni per quartiere" });
     expect(within(elenco).getAllByRole("button")).toHaveLength(16);
     expect(within(elenco).getByRole("button", { name: /^Vaio\s*0$/ })).toBeTruthy();
@@ -302,7 +304,7 @@ describe("Firenze per gonfalone", () => {
     renderPagina();
     expect(ricevuti.inquadra).toEqual({ cosa: "firenze" });
     expect(ricevuti.firenze?.scelto).toBe(14);
-    act(() => ricevuti.onDentro(true));
+    act(() => ricevuti.onDentro("firenze"));
     expect(screen.getByText("Quartiere di San Giovanni")).toBeTruthy();
     expect(screen.getByText(/72,7% della città \(1º su 16\)/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Mostra i fuochi (8)" })).toBeTruthy();
@@ -317,5 +319,115 @@ describe("Firenze per gonfalone", () => {
     renderPagina();
     expect(ricevuti.firenze).toBeNull();
     expect(screen.getByText(/non è localizzato sulla mappa/, { selector: "[role=status]" })).toBeTruthy();
+  });
+});
+
+describe("Pisa per quartiere", () => {
+  const cappella = (id: number, nome: string, fuochi: number, extra = {}): MappaLuoghi["luoghi"][number] => ({
+    id, nome, fuochi, lat: 43.716667, lng: 10.4, certezza: "solo_piviere", piviere: null, serie: "Città di Pisa", nome_moderno: null,
+    imponibile_medio: 100, quota_mestiere: 0, quota_migrazione: 0, ampiezza_media: 4, filtro: { serie: 18, quartiere: 20, popolo: id }, ...extra,
+  });
+  const PISA: MappaLuoghi = {
+    ...DATI,
+    fuochi: 189,
+    luoghi: [
+      ...DATI.luoghi,
+      cappella(1314, "Cap. di San Martino", 30),
+      cappella(1360, "Cap. di Santa Cecilia", 20, { filtro: { serie: 18, quartiere: 22, popolo: 1 } }),
+      cappella(1325, "Cap. di San Piero a Grado", 10),
+      cappella(1368, "Cap. di San Iacopo in Orticaia", 5, { certezza: "sicura", lat: 43.7086, lng: 10.415 }),
+      cappella(1755, "Cittadini salvatici", 3, { filtro: { serie: 18, quartiere: 35 } }),
+      cappella(1751, "Città di Pisa", 1, { filtro: undefined }),
+    ],
+    pisa: {
+      fuochi: 69,
+      fuori_mura: 15,
+      senza_quartiere: 4,
+      quartieri: [
+        { id: 20, fuochi: 30, imponibile_medio: 100, quota_mestiere: 0, quota_migrazione: 0, ampiezza_media: 4 },
+        { id: 22, fuochi: 20, imponibile_medio: 100, quota_mestiere: 0, quota_migrazione: 0, ampiezza_media: 4 },
+      ],
+    },
+  };
+  const ultimaRicerca = () => fetchFuochi.mock.lastCall?.[0];
+
+  beforeEach(() => {
+    risposta.dati = PISA;
+    ricevuti.inquadra = null;
+    naviga.mockClear();
+    url.search = "";
+    url.hash = "";
+    fetchFuochi.mockReset();
+    fetchFuochi.mockResolvedValue({ data: [{ id: 1, nome: "Fuoco", mestiere: "", imponibile: 1 }], pagination: { total: 1, page: 1, limit: 20, totalPages: 1 } });
+  });
+
+  it("al posto delle cappelle c'è il simbolo, tranne quella fuori mura con una posizione sua", () => {
+    renderPagina();
+    expect(ricevuti.ids).toEqual([1, 2, 3, 1368]);
+    expect(ricevuti.pisa?.numero).toBe("69");
+    expect(ricevuti.pisa?.zone.map((z) => [z.nome, z.fuochi])).toEqual([["Kinzica", 30], ["Ponte", 0], ["Mezzo", 20], ["Fuori Porta", 0]]);
+    fireEvent.click(screen.getByRole("button", { name: /Città di Pisa/ }));
+    expect(ricevuti.inquadra).toEqual({ cosa: "pisa" });
+  });
+
+  it("le cappelle fuori dalle mura e i fuochi senza quartiere sono a parte", () => {
+    url.search = "?pisa=20";
+    renderPagina();
+    expect(ricevuti.inquadra).toEqual({ cosa: "pisa" });
+    act(() => ricevuti.onDentro("pisa"));
+    expect(screen.getByText(/fuochi dentro le mura, 43,5% della città/)).toBeTruthy();
+    const scheda = screen.getByRole("region", { name: "Quartiere scelto" });
+    expect(within(scheda).getByRole("button", { name: /San Martino/ })).toBeTruthy();
+    expect(within(scheda).queryByRole("button", { name: /San Piero a Grado/ })).toBeNull();
+    const fuori = screen.getByRole("region", { name: "Fuori dalle mura" });
+    expect(within(fuori).getAllByRole("button")).toHaveLength(2);
+    const senza = screen.getByRole("region", { name: "Senza quartiere" });
+    expect((within(senza).getByRole("button", { name: /Città di Pisa/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("i fuochi del quartiere comprendono quelli fuori mura, e il pulsante lo dice", async () => {
+    url.search = "?pisa=20";
+    renderPagina();
+    act(() => ricevuti.onDentro("pisa"));
+    expect(screen.getByText("Compresi i 10 delle sue cappelle fuori dalle mura.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Mostra i fuochi (40)" }));
+    await screen.findByRole("button", { name: /^Fuoco/ });
+    expect(ultimaRicerca()).toMatchObject({ filterSerie: "18", filterQuartiere: "20", filterPopolo: "" });
+  });
+
+  it("da una cappella si vedono i suoi fuochi e si torna sulla stessa cappella", async () => {
+    url.search = "?pisa=20";
+    renderPagina();
+    act(() => ricevuti.onDentro("pisa"));
+    fireEvent.click(screen.getByRole("button", { name: /San Martino/ }));
+    await screen.findByRole("button", { name: /^Fuoco/ });
+    expect(ultimaRicerca()).toMatchObject({ filterQuartiere: "20", filterPopolo: "1314" });
+    fireEvent.click(screen.getByRole("button", { name: "Torna alla scheda" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /San Martino/ }));
+  });
+
+  it("?luogo= di una cappella apre il suo quartiere, senza l'avviso di luogo mancante", () => {
+    url.search = "?luogo=1360";
+    renderPagina();
+    expect(ricevuti.inquadra).toEqual({ cosa: "pisa" });
+    expect(ricevuti.pisa?.scelto).toBe(22);
+    expect(screen.queryByText("Il luogo richiesto non è localizzato sulla mappa")).toBeNull();
+    act(() => ricevuti.onDentro("pisa"));
+    expect(screen.getByRole("button", { name: /Santa Cecilia/ }).getAttribute("aria-current")).toBe("true");
+  });
+
+  it("dal menu di una zona la Consultazione riceve serie e quartiere", () => {
+    renderPagina();
+    act(() => ricevuti.pisa!.onMenu(22, { x: 1, y: 1 }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Apri nella Consultazione" }));
+    expect(filtriPassati.ultimo).toMatchObject({ filterSerie: "18", filterQuartiere: "22" });
+    expect(naviga.mock.calls).toEqual([[{ search: "?pisa=22", hash: "" }, { replace: true }], ["/"]]);
+  });
+
+  it("se il server non dà Pisa per quartiere le cappelle restano cerchi", () => {
+    risposta.dati = { ...PISA, pisa: undefined };
+    renderPagina();
+    expect(ricevuti.pisa).toBeNull();
+    expect(ricevuti.ids).toHaveLength(9);
   });
 });

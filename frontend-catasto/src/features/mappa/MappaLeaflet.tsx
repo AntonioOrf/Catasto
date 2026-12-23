@@ -2,19 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type { LuogoMappa } from "@catasto/shared";
-import giglio from "../../assets/giglio-fiorentino.svg";
 import { raggio } from "./lib/mappa";
-import {
-  CENTRO_FIRENZE,
-  CONFINI,
-  ETICHETTA_QUARTIERE,
-  NOME_QUARTIERE,
-  QUARTIERI,
-  RIQUADRO_FIRENZE,
-  ZOOM_FIRENZE,
-  confiniQuartieri,
-  type GonfaloneConDati,
-} from "./lib/gonfaloni";
+import { CITTA, ZOOM_CITTA, type Citta } from "./lib/citta";
+import type { Punto } from "./lib/gonfaloni";
 
 /**
  * Fondo storico: Carta geometrica della Toscana di G. Inghirami (1830), WMS CASTORE
@@ -57,14 +47,30 @@ export type StatoSfondo = "caricamento" | "pronto" | "errore";
 /** Pixel dentro il riquadro della mappa. */
 export type PuntoMappa = { x: number; y: number };
 
-/** Firenze: simbolo unico da lontano, zone dei gonfaloni da vicino. */
-export interface FirenzeSullaMappa {
-  gonfaloni: GonfaloneConDati[];
-  colore: (g: GonfaloneConDati) => string;
+/** Gonfalone o quartiere, già con il suo colore. */
+export interface ZonaSullaMappa {
+  id: number;
+  nome: string;
+  fuochi: number;
+  colore: string;
+  confine: Punto[];
+  /** Dove scrivere il nome. */
+  etichetta: Punto;
+}
+
+/** Una città: simbolo unico da lontano, le sue zone da vicino. */
+export interface CittaSullaMappa {
+  citta: Citta;
+  /** Vuote se mancano i confini: resta il simbolo. */
+  zone: ZonaSullaMappa[];
+  /** Tratti di confine da disegnare più spessi. */
+  bordi?: [Punto, Punto][];
+  /** Nomi da scrivere finché quelli delle zone non ci stanno. */
+  nomiLontani?: { nome: string; dove: Punto }[];
   scelto: number | null;
   onScegli: (id: number) => void;
   /** Clic destro su una zona. */
-  onMenu: (g: GonfaloneConDati, punto: PuntoMappa) => void;
+  onMenu: (id: number, punto: PuntoMappa) => void;
   /** Numero già formattato e nome accessibile del simbolo. */
   numero: string;
   etichettaSimbolo: string;
@@ -72,7 +78,7 @@ export interface FirenzeSullaMappa {
 }
 
 /** Richiesta di inquadratura: ogni nuovo oggetto è una nuova richiesta. */
-export type Inquadra = { cosa: "firenze" | "toscana" };
+export type Inquadra = { cosa: Citta | "toscana" };
 
 interface Props {
   luoghi: LuogoMappa[];
@@ -94,24 +100,28 @@ interface Props {
   onMuovi?: () => void;
   /** Riga del suggerimento che spiega il clic destro. */
   suggerimento?: string;
-  firenze?: FirenzeSullaMappa | null;
+  /** Stabile fra un disegno e l'altro: a ogni nuovo elenco le città si ridisegnano. */
+  citta?: CittaSullaMappa[];
   inquadra?: Inquadra | null;
-  /** La vista è entrata in città o ne è uscita (zoom e posizione). */
-  onDentro?: (dentro: boolean) => void;
-  /** Clic sul simbolo della città. */
-  onApriFirenze?: () => void;
+  /** La vista è entrata in una città o ne è uscita (zoom e posizione). */
+  onDentro?: (dentro: Citta | null) => void;
+  /** Clic sul simbolo di una città. */
+  onApriCitta?: (citta: Citta) => void;
 }
 
 /** Zoom con cui la mappa si centra su un luogo. */
 export const ZOOM_LUOGO = 12;
 
-/** Da questo zoom i nomi dei gonfaloni ci stanno; prima si scrivono i quartieri. */
+/** Da questo zoom ci stanno i nomi di tutte le zone; prima si scrivono i `nomiLontani`. */
 const ZOOM_NOMI = 14.5;
 /** La carta è chiara in entrambi i temi: il bordo della zona scelta resta scuro. */
 const INCHIOSTRO = "#1c1b18";
 const senzaAnimazione = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
-const inCitta = (m: L.Map) => m.getZoom() >= ZOOM_FIRENZE && m.getBounds().intersects(L.latLngBounds(RIQUADRO_FIRENZE));
+const cittaInVista = (m: L.Map): Citta | null =>
+  m.getZoom() < ZOOM_CITTA
+    ? null
+    : ((Object.keys(CITTA) as Citta[]).find((c) => m.getBounds().intersects(L.latLngBounds(CITTA[c].riquadro))) ?? null);
 
 function vai(m: L.Map, riquadro: L.LatLngBoundsExpression) {
   if (senzaAnimazione()) m.fitBounds(riquadro, { animate: false });
@@ -140,29 +150,27 @@ const scritta = (testo: string, classe: string) => {
   return L.divIcon({ html: nodo, className: "mappa-scritta", iconSize: [0, 0] });
 };
 
+const NESSUNA: CittaSullaMappa[] = [];
+
 /**
  * Mappa Leaflet: cerchi su canvas (migliaia di luoghi restano fluidi), fondo
  * OpenStreetMap o Inghirami. La mappa si crea una volta; luoghi, colori e
  * fondo si aggiornano senza ricrearla.
  */
-export default function MappaLeaflet({ luoghi, colore, sfondo, selezionato, onSeleziona, coloreSelezione, etichetta, centraSu, onStatoSfondo, onMenu, onMuovi, suggerimento, firenze, inquadra, onDentro, onApriFirenze }: Props) {
+export default function MappaLeaflet({ luoghi, colore, sfondo, selezionato, onSeleziona, coloreSelezione, etichetta, centraSu, onStatoSfondo, onMenu, onMuovi, suggerimento, citta = NESSUNA, inquadra, onDentro, onApriCitta }: Props) {
   const contenitore = useRef<HTMLDivElement>(null);
   const mappa = useRef<L.Map | null>(null);
-  const strati = useRef<{ osm: L.TileLayer; inghirami: L.TileLayer.WMS; cerchi: L.LayerGroup; citta: L.LayerGroup } | null>(null);
-  const [vista, setVista] = useState<"fuori" | "quartieri" | "nomi">("fuori");
-  const dentro = vista !== "fuori";
+  const strati = useRef<{ osm: L.TileLayer; inghirami: L.TileLayer.WMS; cerchi: L.LayerGroup; zone: L.LayerGroup } | null>(null);
+  const [dentro, setDentro] = useState<Citta | null>(null);
+  const [vicino, setVicino] = useState(false);
   const onDentroRef = useRef(onDentro);
   onDentroRef.current = onDentro;
-  const onApriRef = useRef(onApriFirenze);
-  onApriRef.current = onApriFirenze;
+  const onApriRef = useRef(onApriCitta);
+  onApriRef.current = onApriCitta;
   const onMenuRef = useRef(onMenu);
   onMenuRef.current = onMenu;
-  const onMenuGonfaloneRef = useRef(firenze?.onMenu);
-  onMenuGonfaloneRef.current = firenze?.onMenu;
   const onMuoviRef = useRef(onMuovi);
   onMuoviRef.current = onMuovi;
-  const onScegliRef = useRef(firenze?.onScegli);
-  onScegliRef.current = firenze?.onScegli;
   const onSelezionaRef = useRef(onSeleziona);
   onSelezionaRef.current = onSeleziona;
   const onStatoSfondoRef = useRef(onStatoSfondo);
@@ -199,12 +207,15 @@ export default function MappaLeaflet({ luoghi, colore, sfondo, selezionato, onSe
       .on("load", () => onStatoSfondoRef.current?.(caricate > 0 ? "pronto" : "errore"));
     const cerchi = L.layerGroup().addTo(m);
     // Sopra il canvas dei cerchi (400), che altrimenti prende i clic; sotto i nomi (600).
-    m.createPane("gonfaloni").style.zIndex = "410";
-    const citta = L.layerGroup().addTo(m);
-    m.on("zoomend moveend", () => setVista(!inCitta(m) ? "fuori" : m.getZoom() >= ZOOM_NOMI ? "nomi" : "quartieri"));
+    m.createPane("zone").style.zIndex = "410";
+    const zone = L.layerGroup().addTo(m);
+    m.on("zoomend moveend", () => {
+      setDentro(cittaInVista(m));
+      setVicino(m.getZoom() >= ZOOM_NOMI);
+    });
     m.on("movestart zoomstart", () => onMuoviRef.current?.());
     mappa.current = m;
-    strati.current = { osm, inghirami, cerchi, citta };
+    strati.current = { osm, inghirami, cerchi, zone };
     return () => {
       m.remove();
       mappa.current = null;
@@ -226,78 +237,77 @@ export default function MappaLeaflet({ luoghi, colore, sfondo, selezionato, onSe
 
   // Sotto le zone la carta si attenua: strade e nomi moderni restano come riferimento.
   useEffect(() => {
-    strati.current?.osm.setOpacity(dentro && firenze && CONFINI.size > 0 ? 0.6 : 1);
-  }, [dentro, firenze]);
+    strati.current?.osm.setOpacity(citta.some((c) => c.citta === dentro && c.zone.length > 0) ? 0.6 : 1);
+  }, [dentro, citta]);
 
   useEffect(() => {
-    if (inquadra && mappa.current) vai(mappa.current, inquadra.cosa === "firenze" ? RIQUADRO_FIRENZE : TOSCANA);
+    if (inquadra && mappa.current) vai(mappa.current, inquadra.cosa === "toscana" ? TOSCANA : CITTA[inquadra.cosa].riquadro);
   }, [inquadra]);
 
   useEffect(() => {
     const s = strati.current;
     if (!s) return;
-    s.citta.clearLayers();
-    if (!firenze) return;
+    s.zone.clearLayers();
+    for (const c of citta) {
+      if (c.citta === dentro && c.zone.length > 0) disegnaZone(c, s.zone);
+      else disegnaSimbolo(c, s.zone);
+    }
 
-    if (!dentro || CONFINI.size === 0) {
+    function disegnaSimbolo(c: CittaSullaMappa, strato: L.LayerGroup) {
+      const { nome, simbolo, centro } = CITTA[c.citta];
       const nodo = document.createElement("span");
-      nodo.className = "mappa-giglio";
+      nodo.className = "mappa-stemma";
       const img = document.createElement("img");
-      img.src = giglio;
+      img.src = simbolo;
       img.alt = "";
       const targa = document.createElement("span");
-      targa.textContent = `Firenze ${firenze.numero}`;
+      targa.textContent = `${nome} ${c.numero}`;
       nodo.append(img, targa);
-      const simbolo = L.marker(CENTRO_FIRENZE, {
+      const segnaposto = L.marker(centro, {
         icon: L.divIcon({ html: nodo, className: "", iconSize: [96, 72], iconAnchor: [48, 28] }),
         zIndexOffset: 1000,
       })
-        .on("click", () => onApriRef.current?.())
-        .addTo(s.citta);
-      const el = simbolo.getElement();
-      el?.setAttribute("aria-label", firenze.etichettaSimbolo);
+        .on("click", () => onApriRef.current?.(c.citta))
+        .addTo(strato);
+      const el = segnaposto.getElement();
+      el?.setAttribute("aria-label", c.etichettaSimbolo);
       // Leaflet rende il segnaposto raggiungibile col Tab, ma non lo attiva da tastiera.
       el?.addEventListener("keydown", (e) => {
         if (e.key !== "Enter" && e.key !== " ") return;
         e.preventDefault();
-        onApriRef.current?.();
+        onApriRef.current?.(c.citta);
       });
-      return;
     }
 
-    const renderer = L.svg({ pane: "gonfaloni", padding: 0.5 });
-    const stile = { pane: "gonfaloni", renderer };
-    for (const g of firenze.gonfaloni) {
-      const poligono = CONFINI.get(g.id);
-      if (!poligono) continue;
-      const c = firenze.colore(g);
-      const pieno = g.id === firenze.scelto ? 0.85 : firenze.scelto === null ? 0.55 : 0.4;
-      L.polygon(poligono, { ...stile, color: "#ffffff", weight: 1.5, fillColor: c, fillOpacity: pieno })
-        .on("click", () => onScegliRef.current?.(g.id))
-        .on("contextmenu", (e) => {
-          L.DomEvent.preventDefault(e.originalEvent);
-          if (g.fuochi === 0) return;
-          (e.target as L.Polygon).closeTooltip();
-          onMenuGonfaloneRef.current?.(g, e.containerPoint);
-        })
-        .on("mouseover", (e) => (e.target as L.Polygon).setStyle({ fillOpacity: Math.min(0.9, pieno + 0.18) }))
-        .on("mouseout", (e) => (e.target as L.Polygon).setStyle({ fillOpacity: pieno }))
-        .bindTooltip(() => targhetta(`${g.nome} · ${firenze.fmt(g.fuochi)}`, g.fuochi > 0 ? suggerimento : undefined), { sticky: true, direction: "top" })
-        .addTo(s.citta);
-    }
-    L.polyline(confiniQuartieri(), { ...stile, color: "#ffffff", weight: 4, interactive: false }).addTo(s.citta);
-    const scelto = firenze.scelto === null ? undefined : CONFINI.get(firenze.scelto);
-    if (scelto) L.polygon(scelto, { ...stile, color: INCHIOSTRO, weight: 3, fill: false, interactive: false }).addTo(s.citta);
+    function disegnaZone(c: CittaSullaMappa, strato: L.LayerGroup) {
+      const stile = { pane: "zone", renderer: L.svg({ pane: "zone", padding: 0.5 }) };
+      for (const z of c.zone) {
+        const pieno = z.id === c.scelto ? 0.85 : c.scelto === null ? 0.55 : 0.4;
+        L.polygon(z.confine, { ...stile, color: "#ffffff", weight: 1.5, fillColor: z.colore, fillOpacity: pieno })
+          .on("click", () => c.onScegli(z.id))
+          .on("contextmenu", (e) => {
+            L.DomEvent.preventDefault(e.originalEvent);
+            if (z.fuochi === 0) return;
+            (e.target as L.Polygon).closeTooltip();
+            c.onMenu(z.id, e.containerPoint);
+          })
+          .on("mouseover", (e) => (e.target as L.Polygon).setStyle({ fillOpacity: Math.min(0.9, pieno + 0.18) }))
+          .on("mouseout", (e) => (e.target as L.Polygon).setStyle({ fillOpacity: pieno }))
+          .bindTooltip(() => targhetta(`${z.nome} · ${c.fmt(z.fuochi)}`, z.fuochi > 0 ? suggerimento : undefined), { sticky: true, direction: "top" })
+          .addTo(strato);
+      }
+      if (c.bordi) L.polyline(c.bordi, { ...stile, color: "#ffffff", weight: 4, interactive: false }).addTo(strato);
+      const scelta = c.zone.find((z) => z.id === c.scelto);
+      if (scelta) L.polygon(scelta.confine, { ...stile, color: INCHIOSTRO, weight: 3, fill: false, interactive: false }).addTo(strato);
 
-    const nomi = { interactive: false, keyboard: false };
-    if (vista === "quartieri") {
-      for (const q of QUARTIERI) L.marker(ETICHETTA_QUARTIERE[q], { ...nomi, icon: scritta(NOME_QUARTIERE[q], "") }).addTo(s.citta);
-    } else {
-      for (const g of firenze.gonfaloni) {
-        L.marker(g.etichetta, { ...nomi, icon: scritta(g.nome, g.id === firenze.scelto ? "scelto" : "") }).addTo(s.citta);
+      const nomi = { interactive: false, keyboard: false };
+      if (c.nomiLontani && !vicino) {
+        for (const { nome, dove } of c.nomiLontani) L.marker(dove, { ...nomi, icon: scritta(nome, "") }).addTo(strato);
+      } else {
+        for (const z of c.zone) L.marker(z.etichetta, { ...nomi, icon: scritta(z.nome, z === scelta ? "scelto" : "") }).addTo(strato);
       }
     }
-  }, [firenze, dentro, vista, suggerimento]);
+  }, [citta, dentro, vicino, suggerimento]);
 
   useEffect(() => {
     if (centraSu) mappa.current?.setView([centraSu.lat, centraSu.lng], centraSu.zoom ?? ZOOM_LUOGO);

@@ -101,6 +101,36 @@ describe("Firenze per gonfalone", () => {
   });
 });
 
+describe("Pisa per quartiere", () => {
+  const cappella = (id: number, quartiere?: number) => geo(id, { livelli: { serie: 18, ...(quartiere && { quartiere, popolo: id }) } });
+  const scala = geo(1754, { lat: null, lng: null, certezza: "non_trovata", livelli: { serie: 1, piviere: 16 } });
+
+  it("somma le cappelle dentro le mura e tiene a parte quelle fuori e i fuochi senza quartiere", () => {
+    const m = componiMappa(
+      [
+        agg(1314, 30, { imponibile_medio: 200, con_imponibile: 30, con_mestiere: 3, ampiezza_media: 4 }),
+        agg(1323, 10, { imponibile_medio: 100, con_imponibile: 10, con_mestiere: 1, ampiezza_media: 2 }),
+        agg(1325, 18),
+        agg(1360, 70),
+        agg(1755, 60),
+        agg(1751, 1),
+        agg(1, 5),
+      ],
+      [scala, cappella(1314, 20), cappella(1323, 20), cappella(1325, 20), cappella(1360, 22), cappella(1755, 35), cappella(1751), geo(1)],
+      true,
+    );
+    expect(m.pisa).toMatchObject({ fuochi: 189, fuori_mura: 18, senza_quartiere: 61 });
+    expect(m.pisa?.quartieri.map((q) => [q.id, q.fuochi])).toEqual([[22, 70], [20, 40]]);
+    expect(m.pisa?.quartieri[1]).toEqual({ id: 20, fuochi: 40, imponibile_medio: 175, quota_mestiere: 0.1, quota_migrazione: 0, ampiezza_media: 3.5 });
+    // Le cappelle restano fra i luoghi, con i loro filtri.
+    expect(m.luoghi.find((l) => l.id === 1314)?.filtro).toEqual({ serie: 18, quartiere: 20, popolo: 1314 });
+  });
+
+  it("manca finché le cappelle non sono corrette (migrazione 012)", () => {
+    expect(componiMappa([agg(1314, 30)], [cappella(1314, 20)], true).pisa).toBeUndefined();
+  });
+});
+
 describe("filtriDeiLuoghi", () => {
   it("dà i livelli che isolano il luogo e tace quando prenderebbero anche altri fuochi", () => {
     const f = filtriDeiLuoghi([

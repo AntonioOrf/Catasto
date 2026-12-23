@@ -5,7 +5,7 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-03` |
-| Versione | 2.8 |
+| Versione | 2.9 |
 | Data | 2026-12-23 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -498,6 +498,24 @@ Con la città di Firenze la risposta ha anche `firenze`, i fuochi per gonfalone 
 - I fuochi di `firenze` sono compresi in `non_localizzati`: la città non ha un punto in `luoghi`, nemmeno se un suo luogo ha coordinate in `luoghi_geo`.
 - `firenze` manca se il luogo 1754 (Scala nel 1427) non c'è, cioè se la migrazione `012` non è applicata: i numeri di Santo Spirito sarebbero sbagliati (§ 11.1).
 - `filtro`, in ogni luogo, sono i parametri di ricerca (`serie`, `quartiere`, `piviere`, `popolo`) che ne danno esattamente i fuochi (nell'esempio gli id sono inventati). Manca se nessuna combinazione isola il luogo: «Città di Pisa», senza popolo, prenderebbe anche le cappelle della città.
+
+Per la città di Pisa (serie 18) c'è `pisa`, i fuochi per quartiere:
+
+```json
+{
+  "pisa": {
+    "fuochi": 1751, "fuori_mura": 161, "senza_quartiere": 61,
+    "quartieri": [
+      { "id": 20, "fuochi": 596, "imponibile_medio": 261.2,
+        "quota_mestiere": 0.61, "quota_migrazione": 0.34, "ampiezza_media": 4.4 }
+    ]
+  }
+}
+```
+
+- `id` è `id_quartiere`. I quartieri sommano solo le cappelle dentro le mura, con medie pesate come per Firenze; `fuori_mura` sono i fuochi delle sei cappelle di `CAPPELLE_FUORI_MURA_PISA`, `senza_quartiere` i «Cittadini salvatici» e «Città di Pisa». Le tre parti sommano a `fuochi`.
+- Le singole cappelle restano in `luoghi`, con il loro `filtro`: i fuochi di `pisa` non sono in `non_localizzati`.
+- `pisa` manca quando manca `firenze`: anche le cappelle di Fuori Porta e i Cittadini salvatici sono corretti dalla `012`.
 
 ---
 
@@ -1025,3 +1043,4 @@ L'import è transazionale e rifiuta il file intero se una riga è incoerente (ce
 | 2.6 | 2026-12-23 | Antonio Orfitelli | Fuochi riportati al luogo dei codici originali: gonfaloni di Santo Spirito, podesteria di Lari e Crespina, Cittadini salvatici di Pisa (§ 11.1), migrazioni `012` e `013`, test (§ 10); l'invalidazione svuota anche le cache di statistiche e mappa (§ 4.15) |
 | 2.7 | 2026-12-23 | Antonio Orfitelli | Codici speciali delle età (§ 8.1): migrazione `014`, note negli export, refusi nelle etichette di lookup, test (§ 10) |
 | 2.8 | 2026-12-23 | Antonio Orfitelli | Mappa: blocco `firenze` con i fuochi per gonfalone e `filtro` dei luoghi (§ 4.18) |
+| 2.9 | 2026-12-23 | Antonio Orfitelli | Mappa: blocco `pisa` con i fuochi per quartiere (§ 4.18) |

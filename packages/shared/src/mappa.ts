@@ -32,17 +32,23 @@ export interface LuogoMappa {
 /** Id dei livelli che il luogo ha: gli stessi parametri della ricerca. */
 export type FiltroLuogo = Partial<Record<"serie" | "quartiere" | "piviere" | "popolo", number>>;
 
-/** Fuochi di un gonfalone di Firenze nella ricerca, sommati sulle tre serie (1427, 1428-29, 1429-30). */
-export interface GonfaloneMappa {
-  /** `id_piviere`: nel database il gonfalone sta lì, uguale nelle tre serie. */
+/** Fuochi e indicatori di una zona di città, sommati sui suoi luoghi. */
+export interface ZonaMappa {
   id: number;
   fuochi: number;
-  /** Fuochi di ogni serie, nell'ordine 1427, 1428-29, 1429-30. */
-  per_serie: [number, number, number];
   imponibile_medio: number | null;
   quota_mestiere: number | null;
   quota_migrazione: number | null;
   ampiezza_media: number | null;
+}
+
+/**
+ * Fuochi di un gonfalone di Firenze nella ricerca, sommati sulle tre serie (1427, 1428-29, 1429-30).
+ * `id` è `id_piviere`: nel database il gonfalone sta lì, uguale nelle tre serie.
+ */
+export interface GonfaloneMappa extends ZonaMappa {
+  /** Fuochi di ogni serie, nell'ordine 1427, 1428-29, 1429-30. */
+  per_serie: [number, number, number];
 }
 
 export interface FirenzeMappa {
@@ -55,6 +61,26 @@ export interface FirenzeMappa {
   gonfaloni: GonfaloneMappa[];
 }
 
+/**
+ * Cappelle di Pisa (`id_registrazione`) che il catasto conta in un quartiere
+ * ma stavano fuori dalle mura: San Marco fuor di porta, San Piero a Grado,
+ * San Paolo a Ripadarno di fuori e San Giovanni del Gaetano (Kinzica),
+ * San Michele degli Scalzi e San Iacopo in Orticaia (Fuori Porta).
+ */
+export const CAPPELLE_FUORI_MURA_PISA: readonly number[] = [1311, 1325, 1327, 1328, 1367, 1368];
+
+/** Città di Pisa per quartiere. Le singole cappelle sono in `luoghi`. */
+export interface PisaMappa {
+  /** Tutti i fuochi della città nella ricerca: quartieri, fuori mura e senza quartiere. */
+  fuochi: number;
+  /** Fuochi delle cappelle fuori dalle mura: non sono sommati ai quartieri. */
+  fuori_mura: number;
+  /** Cittadini salvatici e fuochi registrati solo come «Città di Pisa». */
+  senza_quartiere: number;
+  /** Solo i quartieri con almeno un fuoco dentro le mura; `id` è `id_quartiere`. */
+  quartieri: ZonaMappa[];
+}
+
 export interface MappaLuoghi {
   luoghi: LuogoMappa[];
   /** Tutti i fuochi della ricerca, localizzati e no. */
@@ -63,6 +89,8 @@ export interface MappaLuoghi {
   non_localizzati: { fuochi: number; luoghi: number };
   /** Città di Firenze per gonfalone; assente se il backend non la offre o i gonfaloni non sono ancora corretti (migrazione 012). */
   firenze?: FirenzeMappa;
+  /** Città di Pisa per quartiere; assente nelle stesse condizioni di `firenze`. */
+  pisa?: PisaMappa;
   /** false se la tabella delle coordinate manca (migrazioni 006–007 non applicate). */
   disponibile: boolean;
 }
