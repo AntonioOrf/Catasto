@@ -1,30 +1,46 @@
+import type { ReactNode } from "react";
 import { useT } from "../../i18n";
 import { legendaConfiniMessages } from "./LegendaConfini.messages";
+import { CITTA_A_LUOGHI, nonRegistrata, RIGATURA, type CittaALuoghi } from "./lib/zone";
 
-/** Campione del confine su due zone vicine: gli stessi segni della carta, chiara in entrambi i temi. */
-const Campione = ({ approssimato = false }: { approssimato?: boolean }) => (
-  <svg viewBox="0 0 36 16" width="38" height="18" aria-hidden="true" className="flex-shrink-0 border border-text-main/40">
+/** I segni sono quelli della carta, chiara in entrambi i temi. */
+const Voce = ({ campione, children }: { campione: ReactNode; children: string }) => (
+  <p className="flex items-center gap-2">
+    <svg viewBox="0 0 36 16" width="38" height="18" aria-hidden="true" className="flex-shrink-0 border border-text-main/40">
+      {campione}
+    </svg>
+    {children}
+  </p>
+);
+
+const dueZone = (
+  <>
     <rect width="36" height="8" fill="#93a7c4" />
     <rect y="8" width="36" height="8" fill="#d0a28d" />
     <path d="M0 8H36" stroke="#ffffff" strokeWidth="2" />
-    {approssimato && <path d="M0 8H36" stroke="#1c1b18" strokeWidth="1.5" strokeDasharray="4 5" />}
-  </svg>
+  </>
 );
 
 /** Legenda dei confini, in basso a sinistra sulla mappa. */
-export default function LegendaConfini() {
+export default function LegendaConfini({ citta }: { citta: CittaALuoghi }) {
   const t = useT(legendaConfiniMessages);
+  const { tipo, zone } = CITTA_A_LUOGHI[citta];
+  const titolo = t(`title_${tipo}`);
   return (
-    <section aria-label={t("title")} className="absolute left-3 bottom-3 z-[500] px-3 py-2 flex flex-col gap-1 bg-bg-card/95 border border-border-base rounded-lg shadow-md text-xs text-text-main">
-      <h3 className="text-sm font-semibold">{t("title")}</h3>
-      <p className="flex items-center gap-2">
-        <Campione />
-        {t("described")}
-      </p>
-      <p className="flex items-center gap-2">
-        <Campione approssimato />
+    <section aria-label={titolo} className="absolute left-3 bottom-3 z-[500] px-3 py-2 flex flex-col gap-1 bg-bg-card/95 border border-border-base rounded-lg shadow-md text-xs text-text-main">
+      <h3 className="text-sm font-semibold">{titolo}</h3>
+      <Voce campione={dueZone}>{t("described")}</Voce>
+      <Voce
+        campione={
+          <>
+            {dueZone}
+            <path d="M0 8H36" stroke="#1c1b18" strokeWidth="1.5" strokeDasharray="4 5" />
+          </>
+        }
+      >
         {t("approximate")}
-      </p>
+      </Voce>
+      {zone.some(nonRegistrata) && <Voce campione={<rect width="36" height="16" fill={`url(#${RIGATURA})`} />}>{t("notRecorded")}</Voce>}
     </section>
   );
 }
