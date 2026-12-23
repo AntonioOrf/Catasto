@@ -906,7 +906,7 @@ Source and licence are cited in the map's note: CC BY requires attribution.
 
 **Centre of the piviere.** The name of the pieve is not enough: "Decimo", "Sesto", "Ripoli", "Sillano" have homonyms all over Tuscany, and a wrong pieve moves all its parishes. In the pivieri of the Florentine countryside the parishes choose: each votes for the points carrying its name (a church counts twice as much as a bare locality, common names count less) and the centre is where they cluster within 8 km. The centre is valid only with at least 3 agreeing parishes, half of the voters and a clear lead over the best distant alternative; then the homonymous pieve near the centre is taken, if there is one. On the February 2026 dump 84 pivieri out of 91 have a centre, and in 19 the pieve changes. Vicariates, leagues and communes do not vote: they carry the name of a known town.
 
-Results on the February 2026 dump, in places:
+Results on the February 2026 dump (60,976 households), in places:
 
 | Certainty | Repetti only (`007`) | With place names (`011`) | of which parishes, before | of which parishes, after |
 |---|---|---|---|---|
@@ -916,7 +916,17 @@ Results on the February 2026 dump, in places:
 | `solo_piviere` | 524 | 399 | 263 | 140 |
 | `non_trovata` | 216 | 187 | 31 | 2 |
 
-The 187 `non_trovata` include Florence's 47 gonfaloni. Parishes sharing their point with another parish drop from 205 to 68.
+In households, before (`007`) and after (`011`):
+
+| Certainty | Excluding Florence (50,972 households), before | After | Parishes of the Florentine countryside (19,340 households), before | After |
+|---|---|---|---|---|
+| `sicura` | 40.2% | 45.4% | 35.9% | 50.0% |
+| `localita` | — | 9.1% | — | 24.0% |
+| `approssimata` | 24.4% | 15.6% | 31.1% | 7.1% |
+| `solo_piviere` | 28.5% | 24.1% | 29.7% | 18.7% |
+| `non_trovata` | 6.9% | 5.8% | 3.3% | 0.2% |
+
+The 187 `non_trovata` include Florence's 47 gonfaloni (10,004 households). Parishes sharing their point with another parish drop from 205 to 68.
 
 **Accuracy.** For parishes whose Repetti entry has known coordinates and the same dedication, the place name found without using that entry is a median 0.3 km away for saint and locality (76 parishes, 96% within 2 km) and 0.2 km for the locality alone (31 parishes, 90% within 2 km). These are the easiest parishes: the error may be larger for the others.
 

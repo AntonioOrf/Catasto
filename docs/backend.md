@@ -903,7 +903,7 @@ La fonte e la licenza sono citate nella nota della mappa: CC BY richiede l'attri
 
 **Centro del piviere.** Il nome della pieve non basta: "Decimo", "Sesto", "Ripoli", "Sillano" hanno omonimi in tutta la Toscana, e una pieve sbagliata sposta tutti i suoi popoli. Nei pivieri del contado fiorentino sono i popoli a scegliere: ognuno vota i punti con il suo nome (la chiesa vale il doppio della sola località, i nomi comuni meno) e il centro è dove si addensano entro 8 km. Il centro vale solo con almeno 3 popoli concordi, metà dei votanti e un netto distacco dalla migliore alternativa lontana; poi si prende la pieve omonima vicina al centro, se c'è. Sul dump di febbraio 2026 hanno un centro 84 pivieri su 91, e in 19 cambia la pieve. Vicariati, leghe e comuni non votano: portano il nome di un centro noto.
 
-Risultati sul dump di febbraio 2026, in luoghi:
+Risultati sul dump di febbraio 2026 (60.976 fuochi), in luoghi:
 
 | Certezza | Solo Repetti (`007`) | Con i toponimi (`011`) | di cui popoli, prima | di cui popoli, dopo |
 |---|---|---|---|---|
@@ -913,7 +913,17 @@ Risultati sul dump di febbraio 2026, in luoghi:
 | `solo_piviere` | 524 | 399 | 263 | 140 |
 | `non_trovata` | 216 | 187 | 31 | 2 |
 
-Fra i 187 `non_trovata` ci sono i 47 gonfaloni di Firenze. I popoli che condividono il punto con un altro popolo scendono da 205 a 68.
+In fuochi, prima (`007`) e dopo (`011`):
+
+| Certezza | Esclusa Firenze (50.972 fuochi), prima | Dopo | Popoli del contado fiorentino (19.340 fuochi), prima | Dopo |
+|---|---|---|---|---|
+| `sicura` | 40,2% | 45,4% | 35,9% | 50,0% |
+| `localita` | — | 9,1% | — | 24,0% |
+| `approssimata` | 24,4% | 15,6% | 31,1% | 7,1% |
+| `solo_piviere` | 28,5% | 24,1% | 29,7% | 18,7% |
+| `non_trovata` | 6,9% | 5,8% | 3,3% | 0,2% |
+
+Fra i 187 `non_trovata` ci sono i 47 gonfaloni di Firenze (10.004 fuochi). I popoli che condividono il punto con un altro popolo scendono da 205 a 68.
 
 **Precisione.** Sui popoli con voce del Repetti a coordinate note e stessa dedicazione, il toponimo trovato senza usare quella voce dista in mediana 0,3 km per santo e località (76 popoli, 96% entro 2 km) e 0,2 km per la sola località (31 popoli, 90% entro 2 km). Sono i popoli più facili: sugli altri l'errore può essere maggiore.
 
