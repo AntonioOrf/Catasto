@@ -5,8 +5,8 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-02` |
-| Version | 2.1 |
-| Date | 2026-11-01 |
+| Version | 2.2 |
+| Date | 2026-12-23 |
 | Status | Approved |
 | Classification | Public |
 | Owners | Antonio Orfitelli, Pasquale Ruotolo |
@@ -185,6 +185,7 @@ The Italian version of this table is the source of the definitions shown in the 
 | ***Fortune*** (property) **/ Credit / Credit in the Monte** | Components of wealth in florins (assets, private credits, credits on the public debt) |
 | **Deductions** | Allowances (dependent *bocche*, i.e. dependants; debts; dwelling) |
 | **Taxable assets** | Resulting tax base |
+| **Age** | In completed years: 0 is a child under one. In the source 81 means 79 or 81, 91 means 89 or 91, 99 means 99 or over ([Backend](backend.md), § 8.1) |
 | **Territorial series** (*Serie*) | City, *contado* or district |
 | **Quarter / *Gonfalone*** | Urban subdivision of Florence (Santo Spirito, Santa Croce, Santa Maria Novella, San Giovanni) |
 | ***Piviere*** (pieve district) **/ *Popolo*** (parish) | Ecclesiastical districts used as territorial units |
@@ -236,3 +237,4 @@ flowchart LR
 | 1.x | — | — | Earlier versions, no change log |
 | 2.0 | 2026-10-29 | Pasquale Ruotolo | Rewritten according to CAT-DOC-00; English translation |
 | 2.1 | 2026-11-01 | Pasquale Ruotolo | Single Docker image (`catasto-app`) replacing backend and nginx; backend also as a Vercel Function |
+| 2.2 | 2026-12-23 | Antonio Orfitelli | "Age" entry in the glossary |
