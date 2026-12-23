@@ -16,13 +16,14 @@ const ricevuti = vi.hoisted(() => ({
   firenze: null as null | { numero: string; scelto: number | null },
   inquadra: null as unknown,
   pisa: null as null | { numero: string; scelto: number | null; zone: { nome: string; fuochi: number }[]; onMenu: (id: number, punto: { x: number; y: number }) => void },
-  onDentro: (() => {}) as (dentro: "firenze" | "pisa" | null) => void,
+  volterra: null as null | { numero: string; scelto: number | null; zone: { nome: string; fuochi: number }[]; onMenu: (id: number, punto: { x: number; y: number }) => void },
+  onDentro: (() => {}) as (dentro: "firenze" | "pisa" | "volterra" | null) => void,
   destro: (() => {}) as (id: number) => void,
 }));
 vi.mock("../features/mappa/MappaLeaflet", () => ({
   default: ({ luoghi, centraSu, selezionato, citta, inquadra, onDentro, onMenu }: { luoghi: { id: number }[]; onMenu: (l: unknown, punto: { x: number; y: number }) => void; centraSu?: unknown; selezionato: number | null; citta: { citta: string }[] } & Pick<typeof ricevuti, "inquadra" | "onDentro">) => {
     const vista = (nome: string) => citta.find((c) => c.citta === nome) ?? null;
-    Object.assign(ricevuti, { firenze: vista("firenze"), pisa: vista("pisa"), inquadra, onDentro, destro: (id: number) => onMenu(luoghi.find((l) => l.id === id), { x: 100, y: 50 }) });
+    Object.assign(ricevuti, { firenze: vista("firenze"), pisa: vista("pisa"), volterra: vista("volterra"), inquadra, onDentro, destro: (id: number) => onMenu(luoghi.find((l) => l.id === id), { x: 100, y: 50 }) });
     ricevuti.ids = luoghi.map((l) => l.id);
     ricevuti.centraSu = centraSu ?? null;
     ricevuti.selezionato = selezionato;
@@ -429,5 +430,87 @@ describe("Pisa per quartiere", () => {
     renderPagina();
     expect(ricevuti.pisa).toBeNull();
     expect(ricevuti.ids).toHaveLength(9);
+  });
+});
+
+describe("Volterra per contrada", () => {
+  const contrada = (id: number, nome: string, fuochi: number, extra = {}): MappaLuoghi["luoghi"][number] => ({
+    id, nome, fuochi, lat: 43.400337, lng: 10.860019, certezza: "solo_piviere", piviere: null, serie: "Città di Volterra", nome_moderno: null,
+    imponibile_medio: 100, quota_mestiere: 0, quota_migrazione: 0, ampiezza_media: 4, filtro: { serie: 32, popolo: id }, ...extra,
+  });
+  const VOLTERRA: MappaLuoghi = {
+    ...DATI,
+    fuochi: 170,
+    luoghi: [
+      ...DATI.luoghi,
+      contrada(1712, "Contr. di Piazza", 30),
+      contrada(1716, "Contr. di San Giusto", 17, { certezza: "sicura", lat: 43.415847, lng: 10.850295 }),
+      contrada(1752, "Città di Volterra", 3, { certezza: "sicura", filtro: undefined }),
+    ],
+  };
+
+  beforeEach(() => {
+    risposta.dati = VOLTERRA;
+    ricevuti.inquadra = null;
+    naviga.mockClear();
+    url.search = "";
+    url.hash = "";
+    fetchFuochi.mockReset();
+    fetchFuochi.mockResolvedValue({ data: [{ id: 1, nome: "Fuoco", mestiere: "", imponibile: 1 }], pagination: { total: 1, page: 1, limit: 20, totalPages: 1 } });
+  });
+
+  it("al posto delle contrade c'è il simbolo, che conta anche i fuochi senza contrada", () => {
+    renderPagina();
+    expect(ricevuti.ids).toEqual([1, 2, 3]);
+    expect(ricevuti.volterra?.numero).toBe("50");
+    expect(ricevuti.volterra?.zone).toHaveLength(8);
+    expect(ricevuti.volterra?.zone.filter((z) => z.fuochi > 0).map((z) => [z.nome, z.fuochi])).toEqual([["Piazza", 30], ["San Giusto", 17]]);
+    fireEvent.click(screen.getByRole("button", { name: /Città di Volterra/ }));
+    expect(ricevuti.inquadra).toEqual({ cosa: "volterra" });
+  });
+
+  it("?luogo= di una contrada apre la città con la sua scheda e i suoi fuochi", async () => {
+    url.search = "?luogo=1712";
+    renderPagina();
+    expect(ricevuti.inquadra).toEqual({ cosa: "volterra" });
+    expect(ricevuti.volterra?.scelto).toBe(1712);
+    expect(screen.queryByText("Il luogo richiesto non è localizzato sulla mappa")).toBeNull();
+    act(() => ricevuti.onDentro("volterra"));
+    expect(screen.getByText(/fuochi, 60% della città/)).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Senza contrada" })).getByText("3")).toBeTruthy();
+    expect(screen.getByText(/^Confini indicativi/)).toBeTruthy();
+    expect((screen.getByLabelText("Colora per") as HTMLSelectElement).selectedOptions[0].textContent).toBe("Contrada");
+    fireEvent.click(screen.getByRole("button", { name: "Mostra i fuochi (30)" }));
+    await screen.findByRole("button", { name: /^Fuoco/ });
+    expect(fetchFuochi.mock.lastCall?.[0]).toMatchObject({ filterSerie: "32", filterPopolo: "1712" });
+    fireEvent.click(screen.getByRole("button", { name: "Torna alla scheda" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Mostra i fuochi (30)" }));
+  });
+
+  it("scegliere una contrada cambia l'URL; una senza fuochi non dà l'avviso di luogo mancante", () => {
+    renderPagina();
+    act(() => ricevuti.onDentro("volterra"));
+    fireEvent.click(screen.getByRole("button", { name: /^Montebradoni/ }));
+    expect(naviga).toHaveBeenLastCalledWith({ search: "?luogo=1717", hash: "" }, { replace: true });
+    cleanup();
+    url.search = "?luogo=1717";
+    renderPagina();
+    expect(screen.queryByText("Il luogo richiesto non è localizzato sulla mappa")).toBeNull();
+    act(() => ricevuti.onDentro("volterra"));
+    expect((screen.getByRole("button", { name: "Mostra i fuochi (0)" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("dal menu di una zona si passa alla Consultazione, con il ritorno alla contrada", () => {
+    renderPagina();
+    act(() => ricevuti.volterra!.onMenu(1716, { x: 1, y: 1 }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Apri nella Consultazione" }));
+    expect(filtriPassati.ultimo).toMatchObject({ filterSerie: "32", filterPopolo: "1716" });
+    expect(naviga.mock.calls).toEqual([[{ search: "?luogo=1716", hash: "" }, { replace: true }], ["/"]]);
+  });
+
+  it("se la ricerca non trova fuochi a Volterra il simbolo non c'è", () => {
+    risposta.dati = DATI;
+    renderPagina();
+    expect(ricevuti.volterra).toBeNull();
   });
 });

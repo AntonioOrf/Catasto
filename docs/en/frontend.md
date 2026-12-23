@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-04` |
-| Version | 2.8 |
+| Version | 2.9 |
 | Date | 2026-12-23 |
 | Status | Approved |
 | Classification | Public |
@@ -293,7 +293,11 @@ The boundaries are in `features/mappa/data/confini-gonfaloni.json` (GeoJSON, one
 
 The boundaries are in `features/mappa/data/confini-quartieri-pisa.json` (GeoJSON, `id` is `id_quartiere`). The division comes from "I quartieri storici pisani" by the Compagnia dello StilePisano, cited in the panel; the outer edge mostly follows the walls and the riverside streets in OpenStreetMap. Mezzo's boundary is adapted, without a historical source, so that San Frediano, San Salvatore, Santa Cecilia and San Michele in Borgo fall in their catasto quarter: `pisa.test.ts` checks 21 churches. Inner divisions may be off by about 75 metres, and by more than 200 near the Cittadella.
 
-**Households of a place** (`MenuMappa`, `ElencoFuochi`, `hooks/useFuochiSoggetto.ts`). A right-click, or a long press, on a circle, a gonfalone or a quarter of Pisa opens a menu with two entries: **Show the households here** and **Open in Browse**. The first lists the families in the panel without leaving the map, 20 at a time (`fetchFuochi`), with a name search, sorting by name or taxable assets, and the same card as the table (`SchedaFuoco`). The second opens Browse with the place's filters already set; "back" returns to the card. From the keyboard, start from the card's **Show the households** button. The map's active filters still apply (`ricercaDelSoggetto`). If the place has no `filtro`, the menu only offers the card.
+**Volterra by contrada** (`PannelloVolterra.tsx`, `lib/volterra.ts`). From afar the symbol, the griffin with the snake; up close the catasto's eight contrade. Each contrada is already a place in the database (series 32), so indicators and filters come from `luoghi` and the API does not change. `?luogo=` with a contrada opens the city with its card. Households recorded only as "Città di Volterra" count in the total and are kept apart in the panel. None of Volterra's places is drawn as a circle.
+
+The boundaries are in `features/mappa/data/confini-contrade-volterra.json` (GeoJSON, `id` is `id_registrazione`). No fifteenth-century map exists: the contrade are reconstructed from the streets, gates and houses described by P. Ircani Menichini, *Il quotidiano e i luoghi di Volterra nel catasto del 1429-30* (2007), with help from volterracity.com, on the walls and streets of OpenStreetMap. Stretches without a source are in the `approssimati` list of the same file and are dashed on the map; San Giusto is little more than an indication, because the ground has collapsed into the Balze. `volterra.test.ts` checks 11 known places. In the coat of arms the griffin is attested in the fifteenth century (Giovanni Santi, on the helmet given to Federico da Montefeltro in 1472), the snake comes from the arms of 1278 and the colours from today's arms.
+
+**Households of a place** (`MenuMappa`, `ElencoFuochi`, `hooks/useFuochiSoggetto.ts`). A right-click, or a long press, on a circle, a gonfalone, a quarter of Pisa or a contrada of Volterra opens a menu with two entries: **Show the households here** and **Open in Browse**. The first lists the families in the panel without leaving the map, 20 at a time (`fetchFuochi`), with a name search, sorting by name or taxable assets, and the same card as the table (`SchedaFuoco`). The second opens Browse with the place's filters already set; "back" returns to the card. From the keyboard, start from the card's **Show the households** button. The map's active filters still apply (`ricercaDelSoggetto`). If the place has no `filtro`, the menu only offers the card.
 
 ---
 
@@ -416,3 +420,4 @@ The issues raised by the September 2026 review have been fixed (history in [Code
 | 2.6 | 2026-12-23 | Antonio Orfitelli | Map: Florence by gonfalone, place menu and household list in the panel (§ 6.11) |
 | 2.7 | 2026-12-23 | Antonio Orfitelli | Map: boundaries of Florence's gonfaloni (§ 6.11) |
 | 2.8 | 2026-12-23 | Antonio Orfitelli | Map: Pisa by quarter (§ 6.11) |
+| 2.9 | 2026-12-23 | Pasquale Ruotolo | Map: Volterra by contrada (§ 6.11) |
