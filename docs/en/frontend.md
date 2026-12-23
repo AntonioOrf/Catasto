@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-04` |
-| Version | 2.7 |
+| Version | 2.8 |
 | Date | 2026-12-23 |
 | Status | Approved |
 | Classification | Public |
@@ -289,7 +289,11 @@ After sending, the confirmation "checked by the editorial team" appears: nothing
 
 The boundaries are in `features/mappa/data/confini-gonfaloni.json` (GeoJSON, one polygon per gonfalone, `codice` from the code of localities). They are traced from the Online Catasto map, Brown University, cited in the panel; the usage rights of the source still have to be checked. The file is optional: without it, the symbol, the list and the cards remain. The boundaries are indicative and have not been checked historically, especially in the centre.
 
-**Households of a place** (`MenuMappa`, `ElencoFuochi`, `hooks/useFuochiSoggetto.ts`). A right-click, or a long press, on a circle or a gonfalone opens a menu with two entries: **Show the households here** and **Open in Browse**. The first lists the families in the panel without leaving the map, 20 at a time (`fetchFuochi`), with a name search, sorting by name or taxable assets, and the same card as the table (`SchedaFuoco`). The second opens Browse with the place's filters already set; "back" returns to the card. From the keyboard, start from the card's **Show the households** button. The map's active filters still apply (`ricercaDelSoggetto`). If the place has no `filtro`, the menu only offers the card.
+**Pisa by quarter** (`PannelloPisa.tsx`, `lib/pisa.ts`). Like Florence: a symbol from afar, the Pisan cross, and up close the four quarters (Kinzica, Ponte, Mezzo, Fuori Porta). The quarter card lists its parishes (*cappelle*), and each one opens its own households. The six parishes that stood outside the walls (`CAPPELLE_FUORI_MURA_PISA` in `@catasto/shared`) are kept apart: they are counted neither in the quarter's number nor in its area. **Show the households** uses the quarter's filters instead, which include them, and the card says so. Households without a quarter also have a separate list. `?pisa=<id_quartiere>` opens the card, and so does `?luogo=` with a parish; `quartiere` is already a search filter. Pisa's places are not drawn as circles, because almost all of them have the city's generic position: the exception is a parish outside the walls with a position of its own. The data comes from `pisa` in `GET /api/mappa/luoghi`: if it is missing, the parishes stay as circles.
+
+The boundaries are in `features/mappa/data/confini-quartieri-pisa.json` (GeoJSON, `id` is `id_quartiere`). The division comes from "I quartieri storici pisani" by the Compagnia dello StilePisano, cited in the panel; the outer edge mostly follows the walls and the riverside streets in OpenStreetMap. Mezzo's boundary is adapted, without a historical source, so that San Frediano, San Salvatore, Santa Cecilia and San Michele in Borgo fall in their catasto quarter: `pisa.test.ts` checks 21 churches. Inner divisions may be off by about 75 metres, and by more than 200 near the Cittadella.
+
+**Households of a place** (`MenuMappa`, `ElencoFuochi`, `hooks/useFuochiSoggetto.ts`). A right-click, or a long press, on a circle, a gonfalone or a quarter of Pisa opens a menu with two entries: **Show the households here** and **Open in Browse**. The first lists the families in the panel without leaving the map, 20 at a time (`fetchFuochi`), with a name search, sorting by name or taxable assets, and the same card as the table (`SchedaFuoco`). The second opens Browse with the place's filters already set; "back" returns to the card. From the keyboard, start from the card's **Show the households** button. The map's active filters still apply (`ricercaDelSoggetto`). If the place has no `filtro`, the menu only offers the card.
 
 ---
 
@@ -411,3 +415,4 @@ The issues raised by the September 2026 review have been fixed (history in [Code
 | 2.5 | 2026-12-23 | Antonio Orfitelli | Ages coded in the source spelled out in the household card and the comparison, "Age" entry in the glossary |
 | 2.6 | 2026-12-23 | Antonio Orfitelli | Map: Florence by gonfalone, place menu and household list in the panel (§ 6.11) |
 | 2.7 | 2026-12-23 | Antonio Orfitelli | Map: boundaries of Florence's gonfaloni (§ 6.11) |
+| 2.8 | 2026-12-23 | Antonio Orfitelli | Map: Pisa by quarter (§ 6.11) |

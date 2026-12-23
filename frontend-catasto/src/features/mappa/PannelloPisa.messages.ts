@@ -1,0 +1,36 @@
+import { defineMessages } from "../../i18n";
+
+export const pannelloPisaMessages = defineMessages({
+  it: {
+    back: "Torna alla Toscana",
+    summary: "{fuochi} fuochi, 4 quartieri",
+    selected: "Quartiere scelto",
+    inside: "fuochi dentro le mura, {pct}% della città",
+    seeHouseholds: "Mostra i fuochi ({n})",
+    withOutside: "Compresi i {n} delle sue cappelle fuori dalle mura.",
+    chapels: "Cappelle dentro le mura",
+    hint: "Scegli una zona sulla mappa o un quartiere dall'elenco.",
+    list: "Quartieri, dentro le mura",
+    outside: "Fuori dalle mura",
+    outsideNote: "Il catasto conta queste cappelle in un quartiere della città, ma stavano oltre le mura: non sono sommate alle zone sulla mappa.",
+    without: "Senza quartiere",
+    borders: "Confini indicativi: possono scostarsi di 75 metri, e di oltre 200 verso la Cittadella. Quello di Mezzo è adattato alle chiese che il catasto gli assegna.",
+    source: "Divisione da «I quartieri storici pisani», Compagnia dello StilePisano; mura e strade da OpenStreetMap.",
+  },
+  en: {
+    back: "Back to Tuscany",
+    summary: "{fuochi} households, 4 quarters",
+    selected: "Selected quarter",
+    inside: "households inside the walls, {pct}% of the city",
+    seeHouseholds: "Show the households ({n})",
+    withOutside: "Including the {n} of its parishes outside the walls.",
+    chapels: "Parishes inside the walls",
+    hint: "Choose an area on the map or a quarter from the list.",
+    list: "Quarters, inside the walls",
+    outside: "Outside the walls",
+    outsideNote: "The catasto counts these parishes in a quarter of the city, but they stood beyond the walls: they are not added to the areas on the map.",
+    without: "Without a quarter",
+    borders: "Boundaries are indicative: they may be off by 75 metres, and by more than 200 near the Cittadella. Mezzo's boundary is adapted to the churches the catasto assigns to it.",
+    source: "Division from “I quartieri storici pisani”, Compagnia dello StilePisano; walls and streets from OpenStreetMap.",
+  },
+});

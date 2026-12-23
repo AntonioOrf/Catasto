@@ -5,7 +5,7 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-04` |
-| Versione | 2.7 |
+| Versione | 2.8 |
 | Data | 2026-12-23 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -289,7 +289,11 @@ Dopo l'invio compare la conferma "verificata dalla redazione": nulla viene pubbl
 
 I confini stanno in `features/mappa/data/confini-gonfaloni.json` (GeoJSON, un poligono per gonfalone, `codice` del codice delle località). Sono ricalcati dalla carta di Online Catasto, Brown University, citata nel pannello; i diritti d'uso della fonte sono ancora da verificare. Il file è facoltativo: senza, restano il simbolo, l'elenco e le schede. I confini sono indicativi e senza un controllo storico, soprattutto in centro.
 
-**Fuochi di un luogo** (`MenuMappa`, `ElencoFuochi`, `hooks/useFuochiSoggetto.ts`). Il clic destro, o la pressione lunga, su un cerchio o su un gonfalone apre un menu con due voci: **Mostra i fuochi qui** e **Apri nella Consultazione**. La prima elenca le famiglie nel pannello senza lasciare la mappa, 20 alla volta (`fetchFuochi`), con ricerca per nome, ordine per nome o imponibile e la stessa scheda della tabella (`SchedaFuoco`). La seconda apre la Consultazione con i filtri del luogo già impostati; «indietro» riporta alla scheda. Da tastiera si parte dal pulsante **Mostra i fuochi** della scheda. I filtri attivi della mappa restano validi (`ricercaDelSoggetto`). Se il luogo non ha `filtro`, il menu offre solo la scheda.
+**Pisa per quartiere** (`PannelloPisa.tsx`, `lib/pisa.ts`). Come Firenze: da lontano un simbolo, la croce pisana, da vicino i quattro quartieri (Kinzica, Ponte, Mezzo, Fuori Porta). La scheda del quartiere elenca le sue cappelle, e da ciascuna si aprono i suoi fuochi. Le sei cappelle che stavano fuori dalle mura (`CAPPELLE_FUORI_MURA_PISA` in `@catasto/shared`) sono a parte: non entrano nel numero del quartiere né nella zona. **Mostra i fuochi** usa invece i filtri del quartiere, che le comprendono, e la scheda lo scrive. Anche i fuochi senza quartiere hanno un elenco a parte. `?pisa=<id_quartiere>` apre la scheda, e così `?luogo=` con una cappella; `quartiere` è già un filtro della ricerca. I luoghi di Pisa non si disegnano come cerchi, perché quasi tutti hanno la posizione generica della città: fa eccezione una cappella fuori dalle mura con una posizione sua. I dati vengono da `pisa` in `GET /api/mappa/luoghi`: se manca, le cappelle restano cerchi.
+
+I confini stanno in `features/mappa/data/confini-quartieri-pisa.json` (GeoJSON, `id` è `id_quartiere`). La divisione viene da «I quartieri storici pisani» della Compagnia dello StilePisano, citata nel pannello; il bordo esterno segue soprattutto le mura e i lungarni di OpenStreetMap. Il confine di Mezzo è adattato, senza una fonte storica, perché San Frediano, San Salvatore, Santa Cecilia e San Michele in Borgo cadano nel quartiere del catasto: `pisa.test.ts` controlla 21 chiese. Le divisioni interne possono scostarsi di circa 75 metri, e di oltre 200 verso la Cittadella.
+
+**Fuochi di un luogo** (`MenuMappa`, `ElencoFuochi`, `hooks/useFuochiSoggetto.ts`). Il clic destro, o la pressione lunga, su un cerchio, un gonfalone o un quartiere di Pisa apre un menu con due voci: **Mostra i fuochi qui** e **Apri nella Consultazione**. La prima elenca le famiglie nel pannello senza lasciare la mappa, 20 alla volta (`fetchFuochi`), con ricerca per nome, ordine per nome o imponibile e la stessa scheda della tabella (`SchedaFuoco`). La seconda apre la Consultazione con i filtri del luogo già impostati; «indietro» riporta alla scheda. Da tastiera si parte dal pulsante **Mostra i fuochi** della scheda. I filtri attivi della mappa restano validi (`ricercaDelSoggetto`). Se il luogo non ha `filtro`, il menu offre solo la scheda.
 
 ---
 
@@ -411,3 +415,4 @@ I problemi emersi dalla revisione di settembre 2026 sono stati corretti (storico
 | 2.5 | 2026-12-23 | Antonio Orfitelli | Età codificate nella fonte scritte per esteso nella scheda e nel confronto, voce «Età» nel glossario |
 | 2.6 | 2026-12-23 | Antonio Orfitelli | Mappa: Firenze per gonfalone, menu del luogo ed elenco dei fuochi nel pannello (§ 6.11) |
 | 2.7 | 2026-12-23 | Antonio Orfitelli | Mappa: confini dei gonfaloni di Firenze (§ 6.11) |
+| 2.8 | 2026-12-23 | Antonio Orfitelli | Mappa: Pisa per quartiere (§ 6.11) |

@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-03` |
-| Version | 2.8 |
+| Version | 2.9 |
 | Date | 2026-12-23 |
 | Status | Approved |
 | Classification | Public |
@@ -499,6 +499,24 @@ For the city of Florence the response also has `firenze`, the households by gonf
 - The households in `firenze` are included in `non_localizzati`: the city has no point in `luoghi`, even if one of its places has coordinates in `luoghi_geo`.
 - `firenze` is missing if place 1754 (Scala in 1427) does not exist, that is, if migration `012` has not been applied: the Santo Spirito numbers would be wrong (§ 11.1).
 - `filtro`, on each place, holds the search parameters (`serie`, `quartiere`, `piviere`, `popolo`) that return exactly its households (the ids in the example are made up). It is missing if no combination isolates the place: "Città di Pisa", without a parish, would also take in the city's chapels.
+
+For the city of Pisa (series 18) there is `pisa`, the households by quarter:
+
+```json
+{
+  "pisa": {
+    "fuochi": 1751, "fuori_mura": 161, "senza_quartiere": 61,
+    "quartieri": [
+      { "id": 20, "fuochi": 596, "imponibile_medio": 261.2,
+        "quota_mestiere": 0.61, "quota_migrazione": 0.34, "ampiezza_media": 4.4 }
+    ]
+  }
+}
+```
+
+- `id` is `id_quartiere`. Quarters add up only the parishes inside the walls, with weighted averages as for Florence; `fuori_mura` are the households of the six parishes in `CAPPELLE_FUORI_MURA_PISA`, `senza_quartiere` the "Cittadini salvatici" and "Città di Pisa". The three parts add up to `fuochi`.
+- The single parishes stay in `luoghi`, with their `filtro`: the households in `pisa` are not in `non_localizzati`.
+- `pisa` is missing when `firenze` is missing: migration `012` also corrects the Fuori Porta parishes and the Cittadini salvatici.
 
 ---
 
@@ -1028,3 +1046,4 @@ The import is transactional and rejects the whole file if a row is inconsistent 
 | 2.6 | 2026-12-23 | Antonio Orfitelli | Households moved back to the place of their original codes: Santo Spirito gonfaloni, podesteria of Lari and Crespina, Pisa's Cittadini salvatici (§ 11.1), migrations `012` and `013`, tests (§ 10); invalidation also clears the statistics and map caches (§ 4.15) |
 | 2.7 | 2026-12-23 | Antonio Orfitelli | Special age codes (§ 8.1): migration `014`, notes in exports, typos in lookup labels, tests (§ 10) |
 | 2.8 | 2026-12-23 | Antonio Orfitelli | Map: `firenze` block with households by gonfalone, and place `filtro` (§ 4.18) |
+| 2.9 | 2026-12-23 | Antonio Orfitelli | Map: `pisa` block with households by quarter (§ 4.18) |
