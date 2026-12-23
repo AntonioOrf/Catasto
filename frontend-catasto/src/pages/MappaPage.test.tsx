@@ -508,9 +508,21 @@ describe("Volterra per contrada", () => {
     expect(naviga.mock.calls).toEqual([[{ search: "?luogo=1716", hash: "" }, { replace: true }], ["/"]]);
   });
 
+  it("la legenda dei confini c'è solo quando la mappa è su Volterra", () => {
+    renderPagina();
+    const legenda = () => screen.queryByRole("region", { name: "Confini delle contrade" });
+    expect(legenda()).toBeNull();
+    act(() => ricevuti.onDentro("volterra"));
+    expect(legenda()?.textContent).toMatch(/descritto dalle fonti.*approssimato/);
+    act(() => ricevuti.onDentro("pisa"));
+    expect(legenda()).toBeNull();
+  });
+
   it("se la ricerca non trova fuochi a Volterra il simbolo non c'è", () => {
     risposta.dati = DATI;
     renderPagina();
     expect(ricevuti.volterra).toBeNull();
+    act(() => ricevuti.onDentro("volterra"));
+    expect(screen.queryByRole("region", { name: "Confini delle contrade" })).toBeNull();
   });
 });
