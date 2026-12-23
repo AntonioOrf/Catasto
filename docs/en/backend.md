@@ -55,6 +55,8 @@ backend-catasto/
 │   ├── 009_archivio_nazionale.sql # volumes on the Portale Archivi Nazionali: ICAR id → volume page and IIIF manifest
 │   ├── 010_luoghi_geo_localita.sql # `localita` certainty
 │   ├── 011_luoghi_geo_popoli.sql # parishes and pivieri of the Florentine countryside with RETORE and Wikidata place names
+│   ├── 012_correzione_luoghi.sql # households assigned to the wrong place: Santo Spirito, Lari, Pisa (§ 11.1)
+│   ├── 013_chiavi_santo_spirito.sql # chiave_nomi of the Santo Spirito gonfaloni, after 012
 │   └── 014_eta_codici_speciali.sql # source codes that are not ages (79, 89) and typos in labels (§ 8.1)
 └── src/
     ├── server.ts                  # Express bootstrap: helmet, CORS, rate limit, routes, /health
@@ -193,7 +195,7 @@ Economic values (*fortune* (property), credit, credit in the Monte, taxable asse
 | GET | `/api/catasto/manifest/:id` | public, 30 req/15 min | Pages of the digitised volume (IIIF) |
 | GET | `/api/catasto/scheda/:id` | public, 30 req/15 min | Redirect (302) to the volume page on the Portale Archivi Nazionali |
 | GET | `/api/filters` | public | Filter options |
-| POST | `/api/filters/cache/invalidate` | admin | Clears the filter options cache and the translations cache |
+| POST | `/api/filters/cache/invalidate` | admin | Clears the filter, translation, manifest, statistics and map caches |
 | GET | `/api/parenti/:id` | public | Members of the household |
 | GET | `/api/mestieri` | public (API) | Raw list of occupations, for API users |
 | GET | `/api/mappa/luoghi` | public, 150 req/15 min | Map places with aggregates of the simple search |
@@ -428,7 +430,7 @@ A non-existent household returns `[]`.
 
 ### 4.15 Cache invalidation: `POST /api/filters/cache/invalidate`
 
-Admin route (header `Authorization: Bearer <ADMIN_TOKEN>`, same `adminLimiter` as the others). Clears the filter options cache, the translations cache and the IIIF manifest cache: the next request reloads them from the DB. Use it after re-importing the dump or importing translations, so as not to wait for expiry (`FILTERS_CACHE_TTL`, one hour by default) or restart the backend.
+Admin route (header `Authorization: Bearer <ADMIN_TOKEN>`, same `adminLimiter` as the others). Clears the filter options, translations, IIIF manifest, statistics and map caches: the next request reloads them from the DB. Use it after re-importing the dump or importing translations, so as not to wait for expiry (`FILTERS_CACHE_TTL`, one hour by default) or restart the backend.
 
 With `SHARED_STATE=mysql` the request reaches a single instance, which increments the generation in `cache_generazioni`; the others re-read it at most every 30 seconds, on the first `/api` request, and clear their own caches if it has changed (`src/services/cache-sync.service.ts`). The check is driven by requests rather than a timer, so it also works on Vercel.
 
@@ -832,7 +834,7 @@ TEST_DB_NAME=catasto_test
 npm run test:integration -w catasto-backend
 ```
 
-The tests in `segnalazioni.test.ts` create a location report on a place of the test dump, check the stored current position and that accepting it leaves `luoghi_geo` unchanged, and that a non-existent place gives `400`.
+The tests in `segnalazioni.test.ts` create a location report on a place of the test dump, check the stored current position and that accepting it leaves `luoghi_geo` unchanged, and that a non-existent place gives `400`. `correzione-luoghi.test.ts` runs migrations `012` and `013`, also twice in a row, on temporary tables holding the dump rows they concern.
 
 `eta-codici.test.ts` runs migration `014`, also twice in a row, on temporary tables holding the codes and labels of the real dump.
 
@@ -850,17 +852,29 @@ The issues raised by the September 2026 code review have been fixed; the history
 
 ### 11.1 Places and anomalies in the geographic data
 
-The map uses `id_registrazione` (the full series/quarter/piviere/parish combination) as its place: in the city the gonfalone, which the dump stores in `id_piviere`; in the countryside the parish; in towns with a single record the whole town. The dump's anomalies are **not** corrected in the historical data: the map handles them, and `db:export-luoghi` lists them in the `avvisi` column (function `avvisiLuogo` in `utils/luoghi-csv.ts`, reusable by the API). Figures from the February 2026 dump:
+The map uses `id_registrazione` (the full series/quarter/piviere/parish combination) as its place: in the city the gonfalone, which the dump stores in `id_piviere`; in the countryside the parish; in towns with a single record the whole town. The anomalies listed here are **not** corrected in the historical data (except for households in the wrong place, below): the map handles them, and `db:export-luoghi` lists them in the `avvisi` column (function `avvisiLuogo` in `utils/luoghi-csv.ts`, reusable by the API). Figures from the February 2026 dump after migration `012`:
 
 | Warning | Places | Households | Description and handling |
 |---|---|---|---|
-| `quartiere_mancante` | 3 | 1,858 | Series 1: the Santo Spirito gonfaloni (Nicchio, Ferza, Drago verde) have a NULL `id_quartiere`. The map places them through the gonfalone, which determines the quarter. |
-| `codici_originali_incoerenti` | 15 | 1,679 | In `t_mappa_conversione` the original series is not the place's own: rows shifted at series boundaries. These places' original codes must not be used to link external sources; locating them relies on names. |
-| `codici_originali_assenti` | 5 | 1,271 | Places added after the conversion (ids 1749–1753, including the City of Arezzo). No effect on the map. |
-| `luogo_aggregato` | 13 | 3,069 | Neither piviere nor parish (Cortona, Arezzo, Montepulciano, part of San Gimignano and Colle): all households fall on a single point, to be stated in the place card. |
-| `senza_fuochi` | 34 | 0 | Places with no recorded households: not shown on the map. |
+| `quartiere_mancante` | 0 | 0 | Series 1: before `012` the Santo Spirito gonfaloni (Nicchio, Ferza, Drago verde) had a NULL `id_quartiere`. |
+| `codici_originali_incoerenti` | 15 | 1,651 | In `t_mappa_conversione` the original series is not the place's own: rows shifted at series boundaries. These places' original codes must not be used to link external sources; locating them relies on names. |
+| `codici_originali_assenti` | 8 | 1,881 | Places added after the conversion (ids 1749–1756, including the City of Arezzo and the 1427 Scala gonfalone). No effect on the map. |
+| `luogo_aggregato` | 15 | 3,125 | Neither piviere nor parish (Cortona, Arezzo, Montepulciano, part of San Gimignano and Colle): all households fall on a single point, to be stated in the place card. |
+| `senza_fuochi` | 16 | 0 | Places with no recorded households: not shown on the map. |
 
-Other known anomalies, without a per-row warning: series 1 lacks the **Scala** gonfalone (present in series 2 and 7), to be stated in the methodological note; `t_quartieri` contains duplicates (4 and 5 Santo Spirito, 2 and 6 Santa Maria Novella), irrelevant to the map since the unit is `id_registrazione`.
+Another known anomaly, without a per-row warning: `t_quartieri` contains duplicates (4 and 5 Santo Spirito, 2 and 6 Santa Maria Novella), irrelevant to the map since the unit is `id_registrazione`.
+
+**Households in the wrong place.** Every household keeps the source codes (`Serie_Fuoco`, `Quartiere_Fuoco`, `Gonfalone_Fuoco`, `Popolo_Fuoco`), but in the dump `id_registrazione` comes from `t_mappa_conversione`, which is shifted in some spots. Migration `012` moves 3,351 households back to the place given by the [code of localities](https://journals.openedition.org/acrh/7458) published with the source; only the place changes, not names, volumes, folios or amounts:
+
+| Households | Before | After |
+|---|---|---|
+| 2,820 | Florence 1427, Santo Spirito: Scala, Nicchio, Ferza and Drago verde under Nicchio, Ferza, Drago verde and Carro | Each in its own gonfalone; Scala is place 1754 |
+| 469 | 19 communes of the podesteria of Lari and Crespina under Pisa chapels, communes of Peccioli and Colleoli | Each in its own commune (1398–1416) |
+| 60 | Pisa's "Cittadini salvatici" under the chapel of San Chimento | Place 1755 |
+| 1 | San Gimignano under Santa Croce | City of San Gimignano (1647) |
+| 1 | Florence 1428-1429, San Giovanni without a gonfalone, under Nicchio | Place 1756 |
+
+`t_mappa_conversione` stays as in the dump. There are now 1,756 places. Migration `013` brings `luoghi_geo.chiave_nomi` of Nicchio, Ferza and Drago verde in line with the added quarter. Both can be run again with no effect.
 
 ### 11.2 Places from Repetti's Dictionary
 
@@ -925,27 +939,27 @@ Source and licence are cited in the map's note: CC BY requires attribution.
 
 **Centre of the piviere.** The name of the pieve is not enough: "Decimo", "Sesto", "Ripoli", "Sillano" have homonyms all over Tuscany, and a wrong pieve moves all its parishes. In the pivieri of the Florentine countryside the parishes choose: each votes for the points carrying its name (a church counts twice as much as a bare locality, common names count less) and the centre is where they cluster within 8 km. The centre is valid only with at least 3 agreeing parishes, half of the voters and a clear lead over the best distant alternative; then the homonymous pieve near the centre is taken, if there is one. On the February 2026 dump 84 pivieri out of 91 have a centre, and in 19 the pieve changes. Vicariates, leagues and communes do not vote: they carry the name of a known town.
 
-Results on the February 2026 dump (60,976 households), in places:
+Results on the February 2026 dump with the corrections of `012` (60,976 households, 1,756 places), in places:
 
 | Certainty | Repetti only (`007`) | With place names (`011`) | of which parishes, before | of which parishes, after |
 |---|---|---|---|---|
 | `sicura` | 467 | 597 | 244 | 374 |
 | `localita` | — | 256 | — | 256 |
 | `approssimata` | 546 | 314 | 317 | 83 |
-| `solo_piviere` | 524 | 399 | 263 | 140 |
-| `non_trovata` | 216 | 187 | 31 | 2 |
+| `solo_piviere` | 525 | 400 | 263 | 140 |
+| `non_trovata` | 218 | 189 | 31 | 2 |
 
 In households, before (`007`) and after (`011`):
 
 | Certainty | Excluding Florence (50,972 households), before | After | Parishes of the Florentine countryside (19,340 households), before | After |
 |---|---|---|---|---|
-| `sicura` | 40.2% | 45.4% | 35.9% | 50.0% |
+| `sicura` | 39.9% | 45.1% | 35.9% | 50.0% |
 | `localita` | — | 9.1% | — | 24.0% |
-| `approssimata` | 24.4% | 15.6% | 31.1% | 7.1% |
-| `solo_piviere` | 28.5% | 24.1% | 29.7% | 18.7% |
-| `non_trovata` | 6.9% | 5.8% | 3.3% | 0.2% |
+| `approssimata` | 24.9% | 16.1% | 31.1% | 7.1% |
+| `solo_piviere` | 28.0% | 23.6% | 29.7% | 18.7% |
+| `non_trovata` | 7.2% | 6.0% | 3.3% | 0.2% |
 
-The 187 `non_trovata` include Florence's 47 gonfaloni (10,004 households). Parishes sharing their point with another parish drop from 205 to 68.
+The 189 `non_trovata` include Florence's 49 places (10,004 households). Parishes sharing their point with another parish drop from 205 to 68.
 
 **Accuracy.** For parishes whose Repetti entry has known coordinates and the same dedication, the place name found without using that entry is a median 0.3 km away for saint and locality (76 parishes, 96% within 2 km) and 0.2 km for the locality alone (31 parishes, 90% within 2 km). These are the easiest parishes: the error may be larger for the others.
 
@@ -988,4 +1002,5 @@ The import is transactional and rejects the whole file if a row is inconsistent 
 | 2.3 | 2026-11-01 | Pasquale Ruotolo | Places for the map: `db:export-luoghi`, geographic data anomalies (§ 11.1), places from Repetti (§ 11.2) and matching (§ 11.3), `luoghi_geo` table and map API (§ 4.18, § 11.4) |
 | 2.4 | 2026-11-01 | Pasquale Ruotolo | Location reports on map places: `localizzazione` type and `id_registrazione` field (§ 6.1, § 6.5), migration `008`, moderation and correction flow with `db:import-luoghi`, `id_registrazione` in the table view (§ 4.5), tests (§ 10) |
 | 2.5 | 2026-12-23 | Antonio Orfitelli | Parishes and pivieri: RETORE and Wikidata place names, centre of the piviere from its parishes, `localita` certainty, `toponimi:punti` and `repetti:differenze` commands (§ 11.3), migrations `010` and `011` (§ 11.4) |
+| 2.6 | 2026-12-23 | Antonio Orfitelli | Households moved back to the place of their original codes: Santo Spirito gonfaloni, podesteria of Lari and Crespina, Pisa's Cittadini salvatici (§ 11.1), migrations `012` and `013`, tests (§ 10); invalidation also clears the statistics and map caches (§ 4.15) |
 | 2.7 | 2026-12-23 | Antonio Orfitelli | Special age codes (§ 8.1): migration `014`, notes in exports, typos in lookup labels, tests (§ 10) |

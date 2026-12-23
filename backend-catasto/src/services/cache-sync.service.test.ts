@@ -5,6 +5,8 @@ vi.mock("../config/db.js", () => ({ default: { query } }));
 
 const { CommonModel } = await import("../models/common.model.js");
 const { TraduzioniModel } = await import("../models/traduzioni.model.js");
+const { MappaService } = await import("./mappa.service.js");
+const { StatsService } = await import("./stats.service.js");
 const { invalidateCaches, syncCaches, resetCacheSyncState, SYNC_INTERVAL_MS } = await import(
   "./cache-sync.service.js"
 );
@@ -14,12 +16,16 @@ const generation = (n: number) => [[{ generazione: n }]];
 describe("cache-sync", () => {
   let clearFilters: ReturnType<typeof vi.spyOn>;
   let clearTraduzioni: ReturnType<typeof vi.spyOn>;
+  let clearStats: ReturnType<typeof vi.spyOn>;
+  let clearMappa: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
     query.mockReset();
     resetCacheSyncState();
     clearFilters = vi.spyOn(CommonModel, "invalidateFilters");
     clearTraduzioni = vi.spyOn(TraduzioniModel, "clearCache");
+    clearStats = vi.spyOn(StatsService, "clearCache");
+    clearMappa = vi.spyOn(MappaService, "clearCache");
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -30,6 +36,8 @@ describe("cache-sync", () => {
     await invalidateCaches();
     expect(clearFilters).toHaveBeenCalledTimes(1);
     expect(clearTraduzioni).toHaveBeenCalledTimes(1);
+    expect(clearStats).toHaveBeenCalledTimes(1);
+    expect(clearMappa).toHaveBeenCalledTimes(1);
     expect(query).not.toHaveBeenCalled();
   });
 
@@ -58,6 +66,8 @@ describe("cache-sync", () => {
     await syncCaches(t0 + 2 * SYNC_INTERVAL_MS);
     expect(clearFilters).toHaveBeenCalledTimes(1);
     expect(clearTraduzioni).toHaveBeenCalledTimes(1);
+    expect(clearStats).toHaveBeenCalledTimes(1);
+    expect(clearMappa).toHaveBeenCalledTimes(1);
   });
 
   it("richieste concorrenti condividono la stessa query", async () => {
