@@ -5,8 +5,8 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-02` |
-| Versione | 2.1 |
-| Data | 2026-11-01 |
+| Versione | 2.2 |
+| Data | 2026-12-23 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
 | Responsabili | Antonio Orfitelli, Pasquale Ruotolo |
@@ -185,6 +185,7 @@ Questa tabella è la fonte delle definizioni mostrate nel portale (suggerimenti 
 | **Fortune / Credito / Credito ai Monti** | Componenti del patrimonio in fiorini (beni, crediti privati, crediti sul debito pubblico) |
 | **Deduzioni** | Detrazioni (bocche a carico, debiti, abitazione) |
 | **Imponibile** | Base tassabile risultante |
+| **Età** | In anni compiuti: 0 è un bambino sotto l'anno. Nella fonte 81 vale 79 o 81, 91 vale 89 o 91, 99 vale 99 o più ([Backend](backend.md), § 8.1) |
 | **Serie** | Serie territoriale: città, contado o distretto |
 | **Quartiere / Gonfalone** | Suddivisione urbana di Firenze (Santo Spirito, Santa Croce, Santa Maria Novella, San Giovanni) |
 | **Piviere / Popolo** | Circoscrizioni ecclesiastiche usate come unità territoriali |
@@ -236,3 +237,4 @@ flowchart LR
 | 1.x | — | — | Versioni precedenti, senza registro |
 | 2.0 | 2026-10-29 | Pasquale Ruotolo | Riscrittura secondo CAT-DOC-00 e traduzione inglese |
 | 2.1 | 2026-11-01 | Pasquale Ruotolo | Immagine Docker unica (`catasto-app`) al posto di backend e nginx; backend anche come Vercel Function |
+| 2.2 | 2026-12-23 | Antonio Orfitelli | Voce «Età» nel glossario |

@@ -21,11 +21,18 @@ describe("fiorini", () => {
 });
 
 describe("eta", () => {
-  it("mostra 0 per i neonati e il trattino solo se manca", () => {
-    expect(eta(0)).toBe("0");
+  it("i bambini sotto l'anno non sono un dato mancante, il trattino solo se manca", () => {
+    expect(eta(0, "it")).toBe("meno di 1 anno");
+    expect(eta(0, "en")).toBe("under 1 year");
     expect(eta(42)).toBe("42");
     expect(eta(null)).toBe("-");
     expect(eta(undefined)).toBe("-");
+  });
+
+  it("i codici 81, 91 e 99 della fonte sono età approssimate", () => {
+    expect([81, 91, 99].map((n) => eta(n, "it"))).toEqual(["79 o 81", "89 o 91", "99 o più"]);
+    expect([81, 91, 99].map((n) => eta(n, "en"))).toEqual(["79 or 81", "89 or 91", "99 or over"]);
+    expect([80, 90, 98].map((n) => eta(n, "it"))).toEqual(["80", "90", "98"]);
   });
 });
 

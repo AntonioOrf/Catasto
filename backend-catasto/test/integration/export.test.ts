@@ -73,7 +73,11 @@ describe("export CSV", () => {
   it("con parenti=true restituisce i parenti in formato lungo", async () => {
     const res = await fetch(`${app.base}/export?parenti=true&q_persona=Rucellai`);
     expect(res.headers.get("content-disposition")).toContain("catasto1427-parenti-");
-    const { header, data } = csvBody(await res.text());
+    const text = await res.text();
+    // I metadati spiegano i codici della fonte solo quando ci sono le età.
+    expect(text).toContain("81 = 79 o 81 anni");
+    expect(await (await fetch(`${app.base}/export?q_persona=Rucellai`)).text()).not.toContain("81 = 79 o 81 anni");
+    const { header, data } = csvBody(text);
     expect(header.slice(0, 2)).toEqual(["ID fuoco", "Nome fuoco"]);
     expect(data).toHaveLength(4);
     expect(new Set(data.map((r) => r[0]))).toEqual(new Set(["1"]));

@@ -4,10 +4,12 @@ import { isSharedStateMysql } from "../config/shared-state.js";
 import { CommonModel } from "../models/common.model.js";
 import { TraduzioniModel } from "../models/traduzioni.model.js";
 import { CatastoService } from "./catasto.service.js";
+import { MappaService } from "./mappa.service.js";
+import { StatsService } from "./stats.service.js";
 
 /**
- * Invalidazione delle cache in memoria (opzioni dei filtri, traduzioni e manifest) anche
- * quando girano più istanze del backend.
+ * Invalidazione delle cache in memoria (opzioni dei filtri, traduzioni, manifest,
+ * statistiche e mappa) anche quando girano più istanze del backend.
  *
  * POST /api/filters/cache/invalidate arriva a una sola istanza: con
  * `SHARED_STATE=mysql` quella incrementa la "generazione" in
@@ -28,6 +30,8 @@ export function clearLocalCaches(): void {
   CommonModel.invalidateFilters();
   TraduzioniModel.clearCache();
   CatastoService.clearManifestCache();
+  StatsService.clearCache();
+  MappaService.clearCache();
 }
 
 async function readGeneration(): Promise<number> {

@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-03` |
-| Version | 2.6 |
+| Version | 2.7 |
 | Date | 2026-12-23 |
 | Status | Approved |
 | Classification | Public |
@@ -55,7 +55,9 @@ backend-catasto/
 │   ├── 009_archivio_nazionale.sql # volumes on the Portale Archivi Nazionali: ICAR id → volume page and IIIF manifest
 │   ├── 010_luoghi_geo_localita.sql # `localita` certainty
 │   ├── 011_luoghi_geo_popoli.sql # parishes and pivieri of the Florentine countryside with RETORE and Wikidata place names
-│   └── 012_correzione_luoghi.sql # households assigned to the wrong place: Santo Spirito, Lari, Pisa (§ 11.1)
+│   ├── 012_correzione_luoghi.sql # households assigned to the wrong place: Santo Spirito, Lari, Pisa (§ 11.1)
+│   ├── 013_chiavi_santo_spirito.sql # chiave_nomi of the Santo Spirito gonfaloni, after 012
+│   └── 014_eta_codici_speciali.sql # source codes that are not ages (79, 89) and typos in labels (§ 8.1)
 └── src/
     ├── server.ts                  # Express bootstrap: helmet, CORS, rate limit, routes, /health
     ├── config/db.ts               # mysql2 pool (connectionLimit 50, optional TLS)
@@ -193,7 +195,7 @@ Economic values (*fortune* (property), credit, credit in the Monte, taxable asse
 | GET | `/api/catasto/manifest/:id` | public, 30 req/15 min | Pages of the digitised volume (IIIF) |
 | GET | `/api/catasto/scheda/:id` | public, 30 req/15 min | Redirect (302) to the volume page on the Portale Archivi Nazionali |
 | GET | `/api/filters` | public | Filter options |
-| POST | `/api/filters/cache/invalidate` | admin | Clears the filter options cache and the translations cache |
+| POST | `/api/filters/cache/invalidate` | admin | Clears the filter, translation, manifest, statistics and map caches |
 | GET | `/api/parenti/:id` | public | Members of the household |
 | GET | `/api/mestieri` | public (API) | Raw list of occupations, for API users |
 | GET | `/api/mappa/luoghi` | public, 150 req/15 min | Map places with aggregates of the simple search |
@@ -339,7 +341,7 @@ Aggregates (derived data) over the **same households as the table**: accepts the
 - **Missing values**: for each economic measure, `assenti` counts the households with no value; sum, mean, minimum, maximum and quantiles use only the values present (consistent with R-13: missing is not 0). With no values present, the measures are `null`. All economic measures are in florins.
 - **Median and quartiles**: "type 7" definition (linear interpolation, as in R, numpy and Excel `QUARTILE.INC`), computed in MySQL 8 with `ROW_NUMBER()` and `COUNT(*) OVER ()`: for each measure the DB returns at most six rows, never the whole column.
 - **Distributions**: `mestieri` lists the top 10 entries, the rest summed in `altro`; `quartieri` and `serie` (territorial series) merge same-name partitions as the filters do; `assenti` = label not given.
-- **Composition**: `membri` = number of households per number of registered family members (0 included); `eta` = family members per 5-year age band (`da`; 90 = 90 and over) and sex, with missing ages counted separately; `statoCivile` = family members per marital status.
+- **Composition**: `membri` = number of households per number of registered family members (0 included); `eta` = family members per 5-year age band (`da`; 90 = 90 and over) and sex, with missing ages counted separately (0 = under one year, source codes in § 8.1); `statoCivile` = family members per marital status.
 - **Taxable assets bands**: households per band (`da` = lower bound, `IMPONIBILE_BANDS` bands from `@catasto/shared`: 0, 1–50, 51–200, 201–500, 501–1,000, above, in florins), always all of them even when empty, with missing taxable assets counted separately. They feed the workbench chart.
 - **Language**: with `lang=en`, the labels of occupations, sex and marital status are translated (places excluded, as in the rest of the API).
 - **Cache**: 60 seconds, key = compiled SQL + parameters + language (two equivalent searches share the result), at most 200 entries; concurrent requests for the same key share the computation. On the full dataset (61,000 households, 270,000 family members, local MySQL 8) a cold request takes about one second.
@@ -364,7 +366,7 @@ Returns **all** the rows of the search as a file, in the same order as the table
 **Content.**
 
 - **Households**: one row per household with id, name, occupation, employment relation, livestock, immigration, house, particularity, territorial series, quarter, *piviere*, *popolo*, *fortune*, credit, credit in the Monte, taxable assets, deductions (in florins), volume, folio, *portata* shelfmark and archive code of the volume (IIIF).
-- **Family members** (long format): household id and name, kinship, sex, age, marital status, particularity; one row per family member.
+- **Family members** (long format): household id and name, kinship, sex, age, marital status, particularity; one row per family member. Ages stay numbers; a metadata line explains the codes 0, 81, 91 and 99 (§ 8.1).
 - Missing values are **empty cells**, never `0`; zeros stay zeros. Numbers are numbers (in XLSX too); lookup labels are translated with `lang=en`.
 - **Metadata**: source (Klapisch-Zuber / ACRH), export date, human-readable description of the query (the same as the advanced search preview), sorting, number of households. In the CSV they are leading lines starting with `#` (R: `comment.char = "#"`, pandas: `comment="#"`); in the XLSX they are in the "Info" sheet.
 - **CSV**: UTF-8 **with BOM** (so Excel recognises accented characters), RFC 4180, lines terminated by CRLF.
@@ -428,7 +430,7 @@ A non-existent household returns `[]`.
 
 ### 4.15 Cache invalidation: `POST /api/filters/cache/invalidate`
 
-Admin route (header `Authorization: Bearer <ADMIN_TOKEN>`, same `adminLimiter` as the others). Clears the filter options cache, the translations cache and the IIIF manifest cache: the next request reloads them from the DB. Use it after re-importing the dump or importing translations, so as not to wait for expiry (`FILTERS_CACHE_TTL`, one hour by default) or restart the backend.
+Admin route (header `Authorization: Bearer <ADMIN_TOKEN>`, same `adminLimiter` as the others). Clears the filter options, translations, IIIF manifest, statistics and map caches: the next request reloads them from the DB. Use it after re-importing the dump or importing translations, so as not to wait for expiry (`FILTERS_CACHE_TTL`, one hour by default) or restart the backend.
 
 With `SHARED_STATE=mysql` the request reaches a single instance, which increments the generation in `cache_generazioni`; the others re-read it at most every 30 seconds, on the first `/api` request, and clear their own caches if it has changed (`src/services/cache-sync.service.ts`). The check is driven by requests rather than a timer, so it also works on Vercel.
 
@@ -512,7 +514,7 @@ classDiagram
 | `mestiere`, `bestiame`, `immigrazione`, `rapporto`, `casa` | Attributes | enum | lookup id |
 | `serie`, `quartiere`, `piviere`, `popolo` | Geography | enum | join on `t_struttura_catastale`; `serie` = territorial series |
 | `particolarita_parente` | Family member particularity | enum | `EXISTS` on family members |
-| `eta_parente` | Family member age | number | `EXISTS`: "at least one family member with…" |
+| `eta_parente` | Family member age | number | `EXISTS`: "at least one family member with…"; 0 = under one year (§ 8.1) |
 | `segnatura_portata` | *Portata* shelfmark | text | editorial datum (contributed datum) |
 
 ### 5.3 Operators
@@ -745,6 +747,22 @@ npm run db:migrate -w catasto-backend
 docker compose exec app node backend-catasto/dist/scripts/migrate.js
 ```
 
+### 8.1 Special age codes
+
+The source ([ACRH 7458](https://journals.openedition.org/acrh/7458), column `A1`) gives ages in completed years, with five codes. Migration `014` translates the two that are not ages; the others stay in the database and the frontend explains them:
+
+| Code | Meaning | People | In the database after `014` | In the portal |
+|---|---|---|---|---|
+| 89 | under one year | 8,783 | `0` | "under 1 year" |
+| 79 | age not declared or unknown | 5,250 | `NULL` | "-", counted among ages not stated |
+| 81 | 79 or 81 | 97 | `81` | "79 or 81" |
+| 91 | 89 or 91 | 16 | `91` | "89 or 91" |
+| 99 | 99 or over | 88 | `99` | "99 or over" |
+
+In searches, averages and the pyramid, 81, 91 and 99 count as numbers. Migration `014` also fixes typos in twelve lookup labels and adds the translations under the new keys.
+
+> **Caution** — Migration `014` alters dump tables. If the dump is reimported while keeping `schema_migrations`, the codes come back and the runner skips the migration: delete its row (`DELETE FROM schema_migrations WHERE name = '014_eta_codici_speciali.sql';`) and run `db:migrate` again. Running it again is safe.
+
 ---
 
 ## 9. Environment variables
@@ -816,7 +834,9 @@ TEST_DB_NAME=catasto_test
 npm run test:integration -w catasto-backend
 ```
 
-The tests in `segnalazioni.test.ts` create a location report on a place of the test dump, check the stored current position and that accepting it leaves `luoghi_geo` unchanged, and that a non-existent place gives `400`. `correzione-luoghi.test.ts` runs migration `012` on temporary tables holding the dump rows it concerns.
+The tests in `segnalazioni.test.ts` create a location report on a place of the test dump, check the stored current position and that accepting it leaves `luoghi_geo` unchanged, and that a non-existent place gives `400`. `correzione-luoghi.test.ts` runs migrations `012` and `013`, also twice in a row, on temporary tables holding the dump rows they concern.
+
+`eta-codici.test.ts` runs migration `014`, also twice in a row, on temporary tables holding the codes and labels of the real dump.
 
 In CI they run in a dedicated job with the GitHub Actions `mysql:8.0` service.
 
@@ -854,7 +874,7 @@ Another known anomaly, without a per-row warning: `t_quartieri` contains duplica
 | 1 | San Gimignano under Santa Croce | City of San Gimignano (1647) |
 | 1 | Florence 1428-1429, San Giovanni without a gonfalone, under Nicchio | Place 1756 |
 
-`t_mappa_conversione` stays as in the dump. There are now 1,756 places.
+`t_mappa_conversione` stays as in the dump. There are now 1,756 places. Migration `013` brings `luoghi_geo.chiave_nomi` of Nicchio, Ferza and Drago verde in line with the added quarter. Both can be run again with no effect.
 
 ### 11.2 Places from Repetti's Dictionary
 
@@ -919,27 +939,27 @@ Source and licence are cited in the map's note: CC BY requires attribution.
 
 **Centre of the piviere.** The name of the pieve is not enough: "Decimo", "Sesto", "Ripoli", "Sillano" have homonyms all over Tuscany, and a wrong pieve moves all its parishes. In the pivieri of the Florentine countryside the parishes choose: each votes for the points carrying its name (a church counts twice as much as a bare locality, common names count less) and the centre is where they cluster within 8 km. The centre is valid only with at least 3 agreeing parishes, half of the voters and a clear lead over the best distant alternative; then the homonymous pieve near the centre is taken, if there is one. On the February 2026 dump 84 pivieri out of 91 have a centre, and in 19 the pieve changes. Vicariates, leagues and communes do not vote: they carry the name of a known town.
 
-Results on the February 2026 dump (60,976 households), in places:
+Results on the February 2026 dump with the corrections of `012` (60,976 households, 1,756 places), in places:
 
 | Certainty | Repetti only (`007`) | With place names (`011`) | of which parishes, before | of which parishes, after |
 |---|---|---|---|---|
 | `sicura` | 467 | 597 | 244 | 374 |
 | `localita` | — | 256 | — | 256 |
 | `approssimata` | 546 | 314 | 317 | 83 |
-| `solo_piviere` | 524 | 399 | 263 | 140 |
-| `non_trovata` | 216 | 187 | 31 | 2 |
+| `solo_piviere` | 525 | 400 | 263 | 140 |
+| `non_trovata` | 218 | 189 | 31 | 2 |
 
 In households, before (`007`) and after (`011`):
 
 | Certainty | Excluding Florence (50,972 households), before | After | Parishes of the Florentine countryside (19,340 households), before | After |
 |---|---|---|---|---|
-| `sicura` | 40.2% | 45.4% | 35.9% | 50.0% |
+| `sicura` | 39.9% | 45.1% | 35.9% | 50.0% |
 | `localita` | — | 9.1% | — | 24.0% |
-| `approssimata` | 24.4% | 15.6% | 31.1% | 7.1% |
-| `solo_piviere` | 28.5% | 24.1% | 29.7% | 18.7% |
-| `non_trovata` | 6.9% | 5.8% | 3.3% | 0.2% |
+| `approssimata` | 24.9% | 16.1% | 31.1% | 7.1% |
+| `solo_piviere` | 28.0% | 23.6% | 29.7% | 18.7% |
+| `non_trovata` | 7.2% | 6.0% | 3.3% | 0.2% |
 
-The 187 `non_trovata` include Florence's 47 gonfaloni (10,004 households). Parishes sharing their point with another parish drop from 205 to 68.
+The 189 `non_trovata` include Florence's 49 places (10,004 households). Parishes sharing their point with another parish drop from 205 to 68.
 
 **Accuracy.** For parishes whose Repetti entry has known coordinates and the same dedication, the place name found without using that entry is a median 0.3 km away for saint and locality (76 parishes, 96% within 2 km) and 0.2 km for the locality alone (31 parishes, 90% within 2 km). These are the easiest parishes: the error may be larger for the others.
 
@@ -982,4 +1002,5 @@ The import is transactional and rejects the whole file if a row is inconsistent 
 | 2.3 | 2026-11-01 | Pasquale Ruotolo | Places for the map: `db:export-luoghi`, geographic data anomalies (§ 11.1), places from Repetti (§ 11.2) and matching (§ 11.3), `luoghi_geo` table and map API (§ 4.18, § 11.4) |
 | 2.4 | 2026-11-01 | Pasquale Ruotolo | Location reports on map places: `localizzazione` type and `id_registrazione` field (§ 6.1, § 6.5), migration `008`, moderation and correction flow with `db:import-luoghi`, `id_registrazione` in the table view (§ 4.5), tests (§ 10) |
 | 2.5 | 2026-12-23 | Antonio Orfitelli | Parishes and pivieri: RETORE and Wikidata place names, centre of the piviere from its parishes, `localita` certainty, `toponimi:punti` and `repetti:differenze` commands (§ 11.3), migrations `010` and `011` (§ 11.4) |
-| 2.6 | 2026-12-23 | Antonio Orfitelli | Households moved back to the place of their original codes: Santo Spirito gonfaloni, podesteria of Lari and Crespina, Pisa's Cittadini salvatici (§ 11.1), migration `012`, tests (§ 10) |
+| 2.6 | 2026-12-23 | Antonio Orfitelli | Households moved back to the place of their original codes: Santo Spirito gonfaloni, podesteria of Lari and Crespina, Pisa's Cittadini salvatici (§ 11.1), migrations `012` and `013`, tests (§ 10); invalidation also clears the statistics and map caches (§ 4.15) |
+| 2.7 | 2026-12-23 | Antonio Orfitelli | Special age codes (§ 8.1): migration `014`, notes in exports, typos in lookup labels, tests (§ 10) |

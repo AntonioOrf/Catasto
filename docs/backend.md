@@ -5,7 +5,7 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-03` |
-| Versione | 2.6 |
+| Versione | 2.7 |
 | Data | 2026-12-23 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -55,7 +55,9 @@ backend-catasto/
 │   ├── 009_archivio_nazionale.sql # volumi sul Portale Archivi Nazionali: id ICAR → scheda e manifest IIIF
 │   ├── 010_luoghi_geo_localita.sql # certezza `localita`
 │   ├── 011_luoghi_geo_popoli.sql # popoli e pivieri del contado fiorentino con i toponimi di RETORE e Wikidata
-│   └── 012_correzione_luoghi.sql # fuochi attribuiti al luogo sbagliato: Santo Spirito, Lari, Pisa (§ 11.1)
+│   ├── 012_correzione_luoghi.sql # fuochi attribuiti al luogo sbagliato: Santo Spirito, Lari, Pisa (§ 11.1)
+│   ├── 013_chiavi_santo_spirito.sql # chiave_nomi dei gonfaloni di Santo Spirito, dopo la 012
+│   └── 014_eta_codici_speciali.sql # codici della fonte che non sono età (79, 89) e refusi nelle etichette (§ 8.1)
 └── src/
     ├── server.ts                  # bootstrap Express: helmet, CORS, rate limit, rotte, /health
     ├── config/db.ts               # pool mysql2 (connectionLimit 50, TLS opzionale)
@@ -193,7 +195,7 @@ I valori economici (fortune, credito, credito ai Monti, imponibile, deduzioni) s
 | GET | `/api/catasto/manifest/:id` | pubblico, 30 req/15 min | Pagine del volume digitalizzato (IIIF) |
 | GET | `/api/catasto/scheda/:id` | pubblico, 30 req/15 min | Rinvio (302) alla scheda del volume sul Portale Archivi Nazionali |
 | GET | `/api/filters` | pubblico | Opzioni per i filtri |
-| POST | `/api/filters/cache/invalidate` | admin | Svuota la cache delle opzioni dei filtri e delle traduzioni |
+| POST | `/api/filters/cache/invalidate` | admin | Svuota le cache di filtri, traduzioni, manifest, statistiche e mappa |
 | GET | `/api/parenti/:id` | pubblico | Membri del fuoco |
 | GET | `/api/mestieri` | pubblico (API) | Elenco grezzo dei mestieri, per chi usa l'API |
 | GET | `/api/mappa/luoghi` | pubblico, 150 req/15 min | Luoghi della mappa con gli aggregati della ricerca semplice |
@@ -339,7 +341,7 @@ Aggregati (dati derivati) sugli **stessi fuochi della tabella**: accetta gli ste
 - **Valori assenti**: per ogni misura economica `assenti` conta i fuochi senza valore; somma, media, minimo, massimo e quantili usano solo i presenti (coerente con R-13: assente non è 0). Senza valori presenti le misure sono `null`. Tutte le misure economiche sono in fiorini.
 - **Mediana e quartili**: definizione "tipo 7" (interpolazione lineare, come R, numpy ed Excel `QUARTILE.INC`), calcolati in MySQL 8 con `ROW_NUMBER()` e `COUNT(*) OVER ()`: per ogni misura il DB restituisce al più sei righe, mai l'intera colonna.
 - **Distribuzioni**: `mestieri` riporta le prime 10 voci, le altre sommate in `altro`; `quartieri` e `serie` (serie territoriali) uniscono le partizioni omonime come i filtri; `assenti` = etichetta non indicata.
-- **Composizione**: `membri` = numero di fuochi per numero di parenti registrati (0 compreso); `eta` = parenti per fascia di 5 anni (`da`; 90 = 90 e oltre) e sesso, con le età assenti a parte; `statoCivile` = parenti per stato civile.
+- **Composizione**: `membri` = numero di fuochi per numero di parenti registrati (0 compreso); `eta` = parenti per fascia di 5 anni (`da`; 90 = 90 e oltre) e sesso, con le età assenti a parte (0 = meno di un anno, codici della fonte al § 8.1); `statoCivile` = parenti per stato civile.
 - **Fasce dell'imponibile**: fuochi per fascia (`da` = estremo inferiore, fasce `IMPONIBILE_BANDS` di `@catasto/shared`: 0, 1–50, 51–200, 201–500, 501–1.000, oltre, in fiorini), sempre tutte anche se vuote, con gli imponibili assenti a parte. Servono al grafico del Banco di lavoro.
 - **Lingua**: con `lang=en` sono tradotte le etichette di mestieri, sesso e stato civile (luoghi esclusi, come nel resto dell'API).
 - **Cache**: 60 secondi, chiave = SQL compilato + parametri + lingua (due ricerche equivalenti condividono il risultato), al massimo 200 voci; richieste contemporanee per la stessa chiave condividono il calcolo. Sull'intero dataset (61.000 fuochi, 270.000 parenti, MySQL 8 locale) una richiesta a freddo richiede circa un secondo.
@@ -364,7 +366,7 @@ Restituisce **tutte** le righe della ricerca come file, nello stesso ordine dell
 **Contenuto.**
 
 - **Fuochi**: una riga per fuoco con id, nome, mestiere, rapporto di lavoro, bestiame, immigrazione, casa, particolarità, serie (territoriale), quartiere, piviere, popolo, fortune, credito, credito ai monti, imponibile, deduzioni (in fiorini), volume, carta, segnatura della portata e codice d'archivio del volume (IIIF).
-- **Parenti** (formato lungo): id e nome del fuoco, parentela, sesso, età, stato civile, particolarità; una riga per parente.
+- **Parenti** (formato lungo): id e nome del fuoco, parentela, sesso, età, stato civile, particolarità; una riga per parente. Le età restano numeri; una riga dei metadati spiega i codici 0, 81, 91 e 99 (§ 8.1).
 - I valori assenti sono **celle vuote**, mai `0`; gli zeri restano zeri. I numeri sono numeri (anche nell'XLSX), le etichette di lookup sono tradotte con `lang=en`.
 - **Metadati**: fonte (Klapisch-Zuber / ACRH), data dell'export, descrizione leggibile della query (la stessa dell'anteprima della ricerca avanzata), ordinamento, numero di fuochi. Nel CSV sono righe iniziali che cominciano con `#` (R: `comment.char = "#"`, pandas: `comment="#"`); nell'XLSX stanno nel foglio "Info".
 - **CSV**: UTF-8 **con BOM** (Excel riconosce gli accenti), RFC 4180, righe terminate da CRLF.
@@ -428,7 +430,7 @@ Un fuoco inesistente restituisce `[]`.
 
 ### 4.15 Invalidazione della cache: `POST /api/filters/cache/invalidate`
 
-Rotta admin (header `Authorization: Bearer <ADMIN_TOKEN>`, stesso `adminLimiter` delle altre). Svuota la cache delle opzioni dei filtri, quella delle traduzioni e quella dei manifest IIIF: la richiesta successiva le rilegge dal DB. Serve dopo un reimport del dump o un import di traduzioni, per non aspettare la scadenza (`FILTERS_CACHE_TTL`, di default un'ora) né riavviare il backend.
+Rotta admin (header `Authorization: Bearer <ADMIN_TOKEN>`, stesso `adminLimiter` delle altre). Svuota le cache delle opzioni dei filtri, delle traduzioni, dei manifest IIIF, delle statistiche e della mappa: la richiesta successiva le rilegge dal DB. Serve dopo un reimport del dump o un import di traduzioni, per non aspettare la scadenza (`FILTERS_CACHE_TTL`, di default un'ora) né riavviare il backend.
 
 Con `SHARED_STATE=mysql` la richiesta arriva a una sola istanza, che incrementa la generazione in `cache_generazioni`; le altre la rileggono al più ogni 30 secondi, alla prima richiesta `/api`, e svuotano le proprie cache se è cambiata (`src/services/cache-sync.service.ts`). Il controllo è legato alle richieste e non a un timer, quindi funziona anche su Vercel.
 
@@ -511,7 +513,7 @@ classDiagram
 | `mestiere`, `bestiame`, `immigrazione`, `rapporto`, `casa` | Attributi | enum | id di lookup |
 | `serie`, `quartiere`, `piviere`, `popolo` | Geografia | enum | join su `t_struttura_catastale`; `serie` = serie territoriale |
 | `particolarita_parente` | Particolarità parente | enum | `EXISTS` sui parenti |
-| `eta_parente` | Età parente | number | `EXISTS`: "almeno un parente con…" |
+| `eta_parente` | Età parente | number | `EXISTS`: "almeno un parente con…"; 0 = meno di un anno (§ 8.1) |
 | `segnatura_portata` | Segnatura della portata | text | dato redazionale (dato contribuito) |
 
 ### 5.3 Operatori
@@ -742,6 +744,22 @@ npm run db:migrate -w catasto-backend
 docker compose exec app node backend-catasto/dist/scripts/migrate.js
 ```
 
+### 8.1 Codici speciali delle età
+
+La fonte ([ACRH 7458](https://journals.openedition.org/acrh/7458), colonna `A1`) dà le età in anni compiuti, con cinque codici. La migrazione `014` traduce i due che non sono età; gli altri restano nel database e li spiega il frontend:
+
+| Codice | Significato | Persone | Nel database dopo la `014` | Nel portale |
+|---|---|---|---|---|
+| 89 | meno di un anno | 8.783 | `0` | «meno di 1 anno» |
+| 79 | età non dichiarata o ignota | 5.250 | `NULL` | «-», contata fra le età non indicate |
+| 81 | 79 o 81 anni | 97 | `81` | «79 o 81» |
+| 91 | 89 o 91 anni | 16 | `91` | «89 o 91» |
+| 99 | 99 anni o più | 88 | `99` | «99 o più» |
+
+Nella ricerca, nelle medie e nella piramide 81, 91 e 99 valgono come numeri. La `014` corregge anche refusi in dodici etichette di lookup e aggiunge le traduzioni con le nuove chiavi.
+
+> **Attenzione** — La `014` modifica tabelle del dump. Se si reimporta il dump conservando `schema_migrations`, i codici tornano e il runner la salta: va cancellata la sua riga (`DELETE FROM schema_migrations WHERE name = '014_eta_codici_speciali.sql';`) e rilanciato `db:migrate`. Rieseguirla è sicuro.
+
 ---
 
 ## 9. Variabili d'ambiente
@@ -813,7 +831,9 @@ TEST_DB_NAME=catasto_test
 npm run test:integration -w catasto-backend
 ```
 
-I test di `segnalazioni.test.ts` creano una segnalazione di localizzazione su un luogo del dump di prova, controllano la posizione attuale salvata e che accettarla non cambi `luoghi_geo`, e che un luogo inesistente dia `400`. `correzione-luoghi.test.ts` esegue la migrazione `012` su tabelle temporanee con le righe del dump che la riguardano.
+I test di `segnalazioni.test.ts` creano una segnalazione di localizzazione su un luogo del dump di prova, controllano la posizione attuale salvata e che accettarla non cambi `luoghi_geo`, e che un luogo inesistente dia `400`. `correzione-luoghi.test.ts` esegue le migrazioni `012` e `013`, anche due volte di seguito, su tabelle temporanee con le righe del dump che le riguardano.
+
+`eta-codici.test.ts` esegue la migrazione `014`, anche due volte di seguito, su tabelle temporanee con i codici e le etichette del dump reale.
 
 In CI girano in un job dedicato con il servizio `mysql:8.0` di GitHub Actions.
 
@@ -851,7 +871,7 @@ Altra anomalia nota, senza avviso per riga: `t_quartieri` contiene doppioni (4 e
 | 1 | San Gimignano sotto Santa Croce | Città di San Gimignano (1647) |
 | 1 | Firenze 1428-1429, San Giovanni senza gonfalone, sotto il Nicchio | Luogo 1756 |
 
-`t_mappa_conversione` resta com'è nel dump. I luoghi diventano 1.756.
+`t_mappa_conversione` resta com'è nel dump. I luoghi diventano 1.756. La `013` allinea `luoghi_geo.chiave_nomi` di Nicchio, Ferza e Drago verde al quartiere aggiunto. Entrambe si possono rieseguire senza effetti.
 
 ### 11.2 Luoghi del Dizionario del Repetti
 
@@ -916,27 +936,27 @@ La fonte e la licenza sono citate nella nota della mappa: CC BY richiede l'attri
 
 **Centro del piviere.** Il nome della pieve non basta: "Decimo", "Sesto", "Ripoli", "Sillano" hanno omonimi in tutta la Toscana, e una pieve sbagliata sposta tutti i suoi popoli. Nei pivieri del contado fiorentino sono i popoli a scegliere: ognuno vota i punti con il suo nome (la chiesa vale il doppio della sola località, i nomi comuni meno) e il centro è dove si addensano entro 8 km. Il centro vale solo con almeno 3 popoli concordi, metà dei votanti e un netto distacco dalla migliore alternativa lontana; poi si prende la pieve omonima vicina al centro, se c'è. Sul dump di febbraio 2026 hanno un centro 84 pivieri su 91, e in 19 cambia la pieve. Vicariati, leghe e comuni non votano: portano il nome di un centro noto.
 
-Risultati sul dump di febbraio 2026 (60.976 fuochi), in luoghi:
+Risultati sul dump di febbraio 2026 con le correzioni della `012` (60.976 fuochi, 1.756 luoghi), in luoghi:
 
 | Certezza | Solo Repetti (`007`) | Con i toponimi (`011`) | di cui popoli, prima | di cui popoli, dopo |
 |---|---|---|---|---|
 | `sicura` | 467 | 597 | 244 | 374 |
 | `localita` | — | 256 | — | 256 |
 | `approssimata` | 546 | 314 | 317 | 83 |
-| `solo_piviere` | 524 | 399 | 263 | 140 |
-| `non_trovata` | 216 | 187 | 31 | 2 |
+| `solo_piviere` | 525 | 400 | 263 | 140 |
+| `non_trovata` | 218 | 189 | 31 | 2 |
 
 In fuochi, prima (`007`) e dopo (`011`):
 
 | Certezza | Esclusa Firenze (50.972 fuochi), prima | Dopo | Popoli del contado fiorentino (19.340 fuochi), prima | Dopo |
 |---|---|---|---|---|
-| `sicura` | 40,2% | 45,4% | 35,9% | 50,0% |
+| `sicura` | 39,9% | 45,1% | 35,9% | 50,0% |
 | `localita` | — | 9,1% | — | 24,0% |
-| `approssimata` | 24,4% | 15,6% | 31,1% | 7,1% |
-| `solo_piviere` | 28,5% | 24,1% | 29,7% | 18,7% |
-| `non_trovata` | 6,9% | 5,8% | 3,3% | 0,2% |
+| `approssimata` | 24,9% | 16,1% | 31,1% | 7,1% |
+| `solo_piviere` | 28,0% | 23,6% | 29,7% | 18,7% |
+| `non_trovata` | 7,2% | 6,0% | 3,3% | 0,2% |
 
-Fra i 187 `non_trovata` ci sono i 47 gonfaloni di Firenze (10.004 fuochi). I popoli che condividono il punto con un altro popolo scendono da 205 a 68.
+Fra i 189 `non_trovata` ci sono i 49 luoghi di Firenze (10.004 fuochi). I popoli che condividono il punto con un altro popolo scendono da 205 a 68.
 
 **Precisione.** Sui popoli con voce del Repetti a coordinate note e stessa dedicazione, il toponimo trovato senza usare quella voce dista in mediana 0,3 km per santo e località (76 popoli, 96% entro 2 km) e 0,2 km per la sola località (31 popoli, 90% entro 2 km). Sono i popoli più facili: sugli altri l'errore può essere maggiore.
 
@@ -979,4 +999,5 @@ L'import è transazionale e rifiuta il file intero se una riga è incoerente (ce
 | 2.3 | 2026-11-01 | Pasquale Ruotolo | Luoghi per la mappa: `db:export-luoghi`, anomalie dei dati geografici (§ 11.1), luoghi del Repetti (§ 11.2) e abbinamento (§ 11.3), tabella `luoghi_geo` e API della mappa (§ 4.18, § 11.4) |
 | 2.4 | 2026-11-01 | Pasquale Ruotolo | Segnalazioni di localizzazione sui luoghi della mappa: tipo `localizzazione` e campo `id_registrazione` (§ 6.1, § 6.5), migrazione `008`, moderazione e flusso di correzione con `db:import-luoghi`, `id_registrazione` nella vista tabella (§ 4.5), test (§ 10) |
 | 2.5 | 2026-12-23 | Antonio Orfitelli | Popoli e pivieri: toponimi di RETORE e Wikidata, centro del piviere dai suoi popoli, certezza `localita`, comandi `toponimi:punti` e `repetti:differenze` (§ 11.3), migrazioni `010` e `011` (§ 11.4) |
-| 2.6 | 2026-12-23 | Antonio Orfitelli | Fuochi riportati al luogo dei codici originali: gonfaloni di Santo Spirito, podesteria di Lari e Crespina, Cittadini salvatici di Pisa (§ 11.1), migrazione `012`, test (§ 10) |
+| 2.6 | 2026-12-23 | Antonio Orfitelli | Fuochi riportati al luogo dei codici originali: gonfaloni di Santo Spirito, podesteria di Lari e Crespina, Cittadini salvatici di Pisa (§ 11.1), migrazioni `012` e `013`, test (§ 10); l'invalidazione svuota anche le cache di statistiche e mappa (§ 4.15) |
+| 2.7 | 2026-12-23 | Antonio Orfitelli | Codici speciali delle età (§ 8.1): migrazione `014`, note negli export, refusi nelle etichette di lookup, test (§ 10) |

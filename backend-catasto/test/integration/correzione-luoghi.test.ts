@@ -6,14 +6,20 @@ import type { PoolConnection } from "mysql2/promise";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pool from "../../src/config/db.js";
 
-const MIGRAZIONE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../migrations/012_correzione_luoghi.sql");
+const MIGRAZIONI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../migrations");
+
+const leggi = async (file: string): Promise<string[]> =>
+  (await readFile(path.join(MIGRAZIONI, file), "utf8"))
+    .split(/;\s*(?:\r?\n|$)/)
+    .map((s) => s.replace(/^\s*--.*$/gm, "").trim())
+    .filter(Boolean);
 
 /**
- * La migrazione 012 lavora sugli id del dump reale, che il dump di prova non
- * ha. Qui si esegue su tabelle temporanee con le righe del dump che la
+ * Le migrazioni 012 e 013 lavorano sugli id del dump reale, che il dump di
+ * prova non ha. Qui si eseguono su tabelle temporanee con le righe del dump che le
  * riguardano: nascondono quelle vere solo per questa connessione.
  */
-describe("migrazione 012: luoghi dei fuochi", () => {
+describe("migrazioni 012 e 013: luoghi dei fuochi", () => {
   let db: PoolConnection;
   let statements: string[];
 
@@ -26,10 +32,7 @@ describe("migrazione 012: luoghi dei fuochi", () => {
   };
 
   beforeAll(async () => {
-    statements = (await readFile(MIGRAZIONE, "utf8"))
-      .split(/;\s*(?:\r?\n|$)/)
-      .map((s) => s.replace(/^\s*--.*$/gm, "").trim())
-      .filter(Boolean);
+    statements = [...(await leggi("012_correzione_luoghi.sql")), ...(await leggi("013_chiavi_santo_spirito.sql"))];
     db = await pool.getConnection();
     for (const t of ["t_serie", "t_quartieri", "t_pivieri", "t_struttura_catastale", "fuochi", "luoghi_geo"]) {
       await db.query(`CREATE TEMPORARY TABLE ${t}_prova LIKE ${t}`);
@@ -50,6 +53,12 @@ describe("migrazione 012: luoghi dei fuochi", () => {
       (6, 17, 2, 4, 0, NULL), (7, 17, 2, 1, 2, NULL), (8, 1354, 18, 5, NULL, NULL), (9, 1354, 18, 3, NULL, 9),
       (10, 1380, 19, 1, 3, 10), (11, 1380, 18, 4, NULL, 15), (12, 1397, 19, 1, 3, 1), (13, 1646, 30, 1, NULL, NULL),
       (14, 1646, 25, NULL, 2, 2)`);
+    // Come le lascia la 007: quartiere vuoto per i tre gonfaloni di Santo Spirito.
+    await db.query(`INSERT INTO luoghi_geo (id_registrazione, certezza, chiave_nomi, note) VALUES
+      (1, 'non_trovata', 'Firenze 1427 (primi ufficiali)||Gonf. Nicchio|', 'gonfalone_firenze'),
+      (2, 'non_trovata', 'Firenze 1427 (primi ufficiali)||Gonf. Ferza|', 'gonfalone_firenze'),
+      (3, 'non_trovata', 'Firenze 1427 (primi ufficiali)||Gonf. Drago verde|', 'gonfalone_firenze'),
+      (4, 'non_trovata', 'Firenze 1427 (primi ufficiali)|Quart. di Santa Croce|Gonf. Carro|', 'gonfalone_firenze')`);
     await applica();
   });
 
@@ -88,10 +97,43 @@ describe("migrazione 012: luoghi dei fuochi", () => {
     expect(righe.map((r: { id: number }) => r.id)).toEqual([1, 2, 3, 1754]);
   });
 
-  it("ripetere lo spostamento non cambia nulla", async () => {
-    const spostamento = statements.find((s) => s.startsWith("UPDATE fuochi"))!;
-    const [esito]: any = await db.query(spostamento);
-    expect(esito.affectedRows).toBe(0);
+  it("i luoghi nuovi hanno la loro riga in luoghi_geo", async () => {
+    const [righe]: any = await db.query(
+      `SELECT id_registrazione AS id, lat, lng, certezza, fonte, chiave_nomi AS chiave, note, revisionato
+       FROM luoghi_geo WHERE id_registrazione > 4 ORDER BY id`,
+    );
+    expect(righe.map((r: any) => ({ ...r, lat: r.lat && Number(r.lat), lng: r.lng && Number(r.lng) }))).toEqual([
+      { id: 1754, lat: null, lng: null, certezza: "non_trovata", fonte: null, chiave: "Firenze 1427 (primi ufficiali)|Quartiere di Santo Spirito|Gonfalone Scala|", note: "gonfalone_firenze", revisionato: 0 },
+      { id: 1755, lat: 43.716667, lng: 10.4, certezza: "solo_piviere", fonte: "Repetti (pieve): PISA", chiave: "Città di Pisa|Cittadini salvatici||", note: "citta", revisionato: 0 },
+      { id: 1756, lat: null, lng: null, certezza: "non_trovata", fonte: null, chiave: "Firenze 1428-1429 (Secondi Ufficiali)|Quart. di San Giovanni||", note: "gonfalone_firenze", revisionato: 0 },
+    ]);
+  });
+
+  it("chiave_nomi segue i nomi dei luoghi", async () => {
+    const [righe]: any = await db.query(
+      `SELECT g.id_registrazione AS id, g.chiave_nomi AS chiave,
+         CONCAT_WS('|', s.nome_serie, COALESCE(q.nome_quartiere, ''), COALESCE(p.nome_piviere, ''), '') AS attesa
+       FROM luoghi_geo g
+       JOIN t_struttura_catastale ts ON ts.id_registrazione = g.id_registrazione
+       JOIN t_serie s ON s.id_serie = ts.id_serie
+       LEFT JOIN t_quartieri q ON q.id_quartiere = ts.id_quartiere
+       LEFT JOIN t_pivieri p ON p.id_piviere = ts.id_piviere`,
+    );
+    expect(righe).toHaveLength(7);
+    for (const r of righe) expect(r.chiave, `luogo ${r.id}`).toBe(r.attesa);
+  });
+
+  it("rieseguire le migrazioni per intero non dà errori e non cambia nulla", async () => {
+    const stato = async () => {
+      const tabelle = [];
+      for (const [t, id] of [["fuochi", "ID_Fuochi"], ["t_struttura_catastale", "id_registrazione"], ["t_quartieri", "id_quartiere"], ["luoghi_geo", "id_registrazione"]]) {
+        tabelle.push((await db.query(`SELECT * FROM ${t} ORDER BY ${id}`))[0]);
+      }
+      return tabelle;
+    };
+    const prima = await stato();
+    await applica();
+    expect(await stato()).toEqual(prima);
   });
 
   it("non tocca una copia con altri dati: il dump di prova resta com'era", async () => {

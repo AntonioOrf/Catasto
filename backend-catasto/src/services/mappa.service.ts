@@ -137,7 +137,7 @@ export class MappaService {
     return this.run(buildQueryFromAst(ast));
   }
 
-  /** Per i test. */
+  /** Usata da cache-sync.service.ts (invalidazione) e dai test. */
   static clearCache(): void {
     cache.clear();
     geoCache = null;
