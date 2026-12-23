@@ -5,8 +5,8 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-03` |
-| Versione | 2.4 |
-| Data | 2026-11-01 |
+| Versione | 2.7 |
+| Data | 2026-12-23 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
 | Responsabili | Antonio Orfitelli, Pasquale Ruotolo |
@@ -52,7 +52,8 @@ backend-catasto/
 │   ├── 006_luoghi_geo.sql        # coordinate dei luoghi per la mappa
 │   ├── 007_luoghi_geo_automatici.sql # abbinamenti automatici con il Repetti (da db:import-luoghi --sql)
 │   ├── 008_segnalazioni_luoghi.sql # segnalazioni sui luoghi: tipo `localizzazione`, colonna `id_registrazione`
-│   └── 009_archivio_nazionale.sql # volumi sul Portale Archivi Nazionali: id ICAR → scheda e manifest IIIF
+│   ├── 009_archivio_nazionale.sql # volumi sul Portale Archivi Nazionali: id ICAR → scheda e manifest IIIF
+│   └── 014_eta_codici_speciali.sql # codici della fonte che non sono età (79, 89) e refusi nelle etichette (§ 8.1)
 └── src/
     ├── server.ts                  # bootstrap Express: helmet, CORS, rate limit, rotte, /health
     ├── config/db.ts               # pool mysql2 (connectionLimit 50, TLS opzionale)
@@ -330,7 +331,7 @@ Aggregati (dati derivati) sugli **stessi fuochi della tabella**: accetta gli ste
 - **Valori assenti**: per ogni misura economica `assenti` conta i fuochi senza valore; somma, media, minimo, massimo e quantili usano solo i presenti (coerente con R-13: assente non è 0). Senza valori presenti le misure sono `null`. Tutte le misure economiche sono in fiorini.
 - **Mediana e quartili**: definizione "tipo 7" (interpolazione lineare, come R, numpy ed Excel `QUARTILE.INC`), calcolati in MySQL 8 con `ROW_NUMBER()` e `COUNT(*) OVER ()`: per ogni misura il DB restituisce al più sei righe, mai l'intera colonna.
 - **Distribuzioni**: `mestieri` riporta le prime 10 voci, le altre sommate in `altro`; `quartieri` e `serie` (serie territoriali) uniscono le partizioni omonime come i filtri; `assenti` = etichetta non indicata.
-- **Composizione**: `membri` = numero di fuochi per numero di parenti registrati (0 compreso); `eta` = parenti per fascia di 5 anni (`da`; 90 = 90 e oltre) e sesso, con le età assenti a parte; `statoCivile` = parenti per stato civile.
+- **Composizione**: `membri` = numero di fuochi per numero di parenti registrati (0 compreso); `eta` = parenti per fascia di 5 anni (`da`; 90 = 90 e oltre) e sesso, con le età assenti a parte (0 = meno di un anno, codici della fonte al § 8.1); `statoCivile` = parenti per stato civile.
 - **Fasce dell'imponibile**: fuochi per fascia (`da` = estremo inferiore, fasce `IMPONIBILE_BANDS` di `@catasto/shared`: 0, 1–50, 51–200, 201–500, 501–1.000, oltre, in fiorini), sempre tutte anche se vuote, con gli imponibili assenti a parte. Servono al grafico del Banco di lavoro.
 - **Lingua**: con `lang=en` sono tradotte le etichette di mestieri, sesso e stato civile (luoghi esclusi, come nel resto dell'API).
 - **Cache**: 60 secondi, chiave = SQL compilato + parametri + lingua (due ricerche equivalenti condividono il risultato), al massimo 200 voci; richieste contemporanee per la stessa chiave condividono il calcolo. Sull'intero dataset (61.000 fuochi, 270.000 parenti, MySQL 8 locale) una richiesta a freddo richiede circa un secondo.
@@ -355,7 +356,7 @@ Restituisce **tutte** le righe della ricerca come file, nello stesso ordine dell
 **Contenuto.**
 
 - **Fuochi**: una riga per fuoco con id, nome, mestiere, rapporto di lavoro, bestiame, immigrazione, casa, particolarità, serie (territoriale), quartiere, piviere, popolo, fortune, credito, credito ai monti, imponibile, deduzioni (in fiorini), volume, carta, segnatura della portata e codice d'archivio del volume (IIIF).
-- **Parenti** (formato lungo): id e nome del fuoco, parentela, sesso, età, stato civile, particolarità; una riga per parente.
+- **Parenti** (formato lungo): id e nome del fuoco, parentela, sesso, età, stato civile, particolarità; una riga per parente. Le età restano numeri; una riga dei metadati spiega i codici 0, 81, 91 e 99 (§ 8.1).
 - I valori assenti sono **celle vuote**, mai `0`; gli zeri restano zeri. I numeri sono numeri (anche nell'XLSX), le etichette di lookup sono tradotte con `lang=en`.
 - **Metadati**: fonte (Klapisch-Zuber / ACRH), data dell'export, descrizione leggibile della query (la stessa dell'anteprima della ricerca avanzata), ordinamento, numero di fuochi. Nel CSV sono righe iniziali che cominciano con `#` (R: `comment.char = "#"`, pandas: `comment="#"`); nell'XLSX stanno nel foglio "Info".
 - **CSV**: UTF-8 **con BOM** (Excel riconosce gli accenti), RFC 4180, righe terminate da CRLF.
@@ -502,7 +503,7 @@ classDiagram
 | `mestiere`, `bestiame`, `immigrazione`, `rapporto`, `casa` | Attributi | enum | id di lookup |
 | `serie`, `quartiere`, `piviere`, `popolo` | Geografia | enum | join su `t_struttura_catastale`; `serie` = serie territoriale |
 | `particolarita_parente` | Particolarità parente | enum | `EXISTS` sui parenti |
-| `eta_parente` | Età parente | number | `EXISTS`: "almeno un parente con…" |
+| `eta_parente` | Età parente | number | `EXISTS`: "almeno un parente con…"; 0 = meno di un anno (§ 8.1) |
 | `segnatura_portata` | Segnatura della portata | text | dato redazionale (dato contribuito) |
 
 ### 5.3 Operatori
@@ -733,6 +734,22 @@ npm run db:migrate -w catasto-backend
 docker compose exec app node backend-catasto/dist/scripts/migrate.js
 ```
 
+### 8.1 Codici speciali delle età
+
+La fonte ([ACRH 7458](https://journals.openedition.org/acrh/7458), colonna `A1`) dà le età in anni compiuti, con cinque codici. La migrazione `014` traduce i due che non sono età; gli altri restano nel database e li spiega il frontend:
+
+| Codice | Significato | Persone | Nel database dopo la `014` | Nel portale |
+|---|---|---|---|---|
+| 89 | meno di un anno | 8.783 | `0` | «meno di 1 anno» |
+| 79 | età non dichiarata o ignota | 5.250 | `NULL` | «-», contata fra le età non indicate |
+| 81 | 79 o 81 anni | 97 | `81` | «79 o 81» |
+| 91 | 89 o 91 anni | 16 | `91` | «89 o 91» |
+| 99 | 99 anni o più | 88 | `99` | «99 o più» |
+
+Nella ricerca, nelle medie e nella piramide 81, 91 e 99 valgono come numeri. La `014` corregge anche refusi in dodici etichette di lookup e aggiunge le traduzioni con le nuove chiavi.
+
+> **Attenzione** — La `014` modifica tabelle del dump. Se si reimporta il dump conservando `schema_migrations`, i codici tornano e il runner la salta: va cancellata la sua riga (`DELETE FROM schema_migrations WHERE name = '014_eta_codici_speciali.sql';`) e rilanciato `db:migrate`. Rieseguirla è sicuro.
+
 ---
 
 ## 9. Variabili d'ambiente
@@ -803,6 +820,8 @@ npm run test:integration -w catasto-backend
 ```
 
 I test di `segnalazioni.test.ts` creano una segnalazione di localizzazione su un luogo del dump di prova, controllano la posizione attuale salvata e che accettarla non cambi `luoghi_geo`, e che un luogo inesistente dia `400`.
+
+`eta-codici.test.ts` esegue la migrazione `014`, anche due volte di seguito, su tabelle temporanee con i codici e le etichette del dump reale.
 
 In CI girano in un job dedicato con il servizio `mysql:8.0` di GitHub Actions.
 
@@ -918,3 +937,4 @@ L'import è transazionale e rifiuta il file intero se una riga è incoerente (ce
 | 2.2 | 2026-11-01 | Pasquale Ruotolo | Più istanze: `SHARED_STATE`, rate limit e invalidazione delle cache su MySQL, lock delle migrazioni, `/health/live` e `/health/ready` |
 | 2.3 | 2026-11-01 | Pasquale Ruotolo | Luoghi per la mappa: `db:export-luoghi`, anomalie dei dati geografici (§ 11.1), luoghi del Repetti (§ 11.2) e abbinamento (§ 11.3), tabella `luoghi_geo` e API della mappa (§ 4.18, § 11.4) |
 | 2.4 | 2026-11-01 | Pasquale Ruotolo | Segnalazioni di localizzazione sui luoghi della mappa: tipo `localizzazione` e campo `id_registrazione` (§ 6.1, § 6.5), migrazione `008`, moderazione e flusso di correzione con `db:import-luoghi`, `id_registrazione` nella vista tabella (§ 4.5), test (§ 10) |
+| 2.7 | 2026-12-23 | Antonio Orfitelli | Codici speciali delle età (§ 8.1): migrazione `014`, note negli export, refusi nelle etichette di lookup, test (§ 10) |

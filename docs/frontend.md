@@ -5,8 +5,8 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-04` |
-| Versione | 2.3 |
-| Data | 2026-11-01 |
+| Versione | 2.5 |
+| Data | 2026-12-23 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
 | Responsabili | Antonio Orfitelli, Pasquale Ruotolo |
@@ -206,7 +206,7 @@ Elenco virtualizzato (nome + mestiere) dei fuochi della ricerca corrente. Clicca
   - **Portata**: compare quando la redazione ha pubblicato la segnatura (dato contribuito); apre il visore se anche quel volume è digitalizzato.
 - **Riga aperta**:
   - *Dettagli economici*: credito, credito ai monti, fortune, deduzioni, imponibile in fiorini; bestiame, immigrazione, rapporto di mestiere, particolarità;
-  - *Composizione familiare*: parentela, sesso, età, stato civile, particolarità di ogni membro;
+  - *Composizione familiare*: parentela, sesso, età, stato civile, particolarità di ogni membro. `eta()` in `formato.ts` scrive per esteso le età codificate nella fonte: 0 «meno di 1 anno», 81 «79 o 81», 91 «89 o 91», 99 «99 o più» (anche nel confronto);
   - azioni **Segnala un errore** e, se manca la portata, **contribuisci** con la segnatura.
 
 ### 6.5 Glossario e aiuto contestuale (`features/glossary`, `features/tour`)
@@ -402,3 +402,4 @@ I problemi emersi dalla revisione di settembre 2026 sono stati corretti (storico
 | 2.1 | 2026-11-01 | Pasquale Ruotolo | nginx sostituito dal backend nell'immagine Docker; API su Vercel nello stesso progetto |
 | 2.2 | 2026-11-01 | Pasquale Ruotolo | Vercel Function: backend compilato in `server/app.mjs` (`build:api`) |
 | 2.3 | 2026-11-01 | Pasquale Ruotolo | Pagina Mappa nel menu, ricerca avanzata e luogo dall'URL, collegamenti dalla Consultazione e dalla scheda del fuoco, segnalazione di localizzazione errata |
+| 2.5 | 2026-12-23 | Antonio Orfitelli | Età codificate nella fonte scritte per esteso nella scheda e nel confronto, voce «Età» nel glossario |

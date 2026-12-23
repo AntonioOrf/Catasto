@@ -1,4 +1,6 @@
 import type { Parenti } from "@catasto/shared";
+import type { Lang } from "../../../i18n/language";
+import { eta } from "../../catasto/lib/formato";
 
 /**
  * Differenza rispetto al primo fuoco del confronto. Null se manca uno dei due
@@ -10,10 +12,10 @@ export function diffFromFirst(value: number | null | undefined, first: number | 
 }
 
 /** Età dei parenti, dalla più alta; le assenti in fondo come "?". */
-export function etaList(parenti: Parenti[]): string {
+export function etaList(parenti: Parenti[], lang?: Lang): string {
   const known = parenti.filter((p) => p.eta !== null && p.eta !== undefined).map((p) => Number(p.eta)).sort((a, b) => b - a);
   const unknown = parenti.length - known.length;
-  return [...known.map(String), ...Array<string>(unknown).fill("?")].join(", ");
+  return [...known.map((n) => eta(n, lang)), ...Array<string>(unknown).fill("?")].join(", ");
 }
 
 /** Conteggio per stato civile: "Sposato 2 · Celibe 1"; gli assenti con l'etichetta data. */
