@@ -47,7 +47,7 @@ export type StatoSfondo = "caricamento" | "pronto" | "errore";
 /** Pixel dentro il riquadro della mappa. */
 export type PuntoMappa = { x: number; y: number };
 
-/** Gonfalone, quartiere o contrada, già con il suo colore. */
+/** Gonfalone, quartiere, contrada o terziere, già con il suo colore. */
 export interface ZonaSullaMappa {
   id: number;
   nome: string;
@@ -56,6 +56,8 @@ export interface ZonaSullaMappa {
   confine: Punto[];
   /** Dove scrivere il nome. */
   etichetta: Punto;
+  /** Il catasto non registra la zona: è rigata, e al posto del numero c'è questo testo. */
+  senzaDati?: string;
 }
 
 /** Una città: simbolo unico da lontano, le sue zone da vicino. */
@@ -118,6 +120,8 @@ export const ZOOM_LUOGO = 12;
 const ZOOM_NOMI = 14.5;
 /** La carta è chiara in entrambi i temi: il bordo della zona scelta resta scuro. */
 const INCHIOSTRO = "#1c1b18";
+/** Rigatura delle zone senza dati, disegnata una volta accanto alla mappa. */
+const RIGATURA = "zona-senza-dati";
 const senzaAnimazione = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 const cittaInVista = (m: L.Map): Citta | null =>
@@ -285,7 +289,7 @@ export default function MappaLeaflet({ luoghi, colore, sfondo, selezionato, onSe
       const stile = { pane: "zone", renderer: L.svg({ pane: "zone", padding: 0.5 }) };
       for (const z of c.zone) {
         const pieno = z.id === c.scelto ? 0.85 : c.scelto === null ? 0.55 : 0.4;
-        L.polygon(z.confine, { ...stile, color: "#ffffff", weight: 1.5, fillColor: z.colore, fillOpacity: pieno })
+        L.polygon(z.confine, { ...stile, color: "#ffffff", weight: 1.5, fillColor: z.senzaDati ? `url(#${RIGATURA})` : z.colore, fillOpacity: pieno })
           .on("click", () => c.onScegli(z.id))
           .on("contextmenu", (e) => {
             L.DomEvent.preventDefault(e.originalEvent);
@@ -295,7 +299,7 @@ export default function MappaLeaflet({ luoghi, colore, sfondo, selezionato, onSe
           })
           .on("mouseover", (e) => (e.target as L.Polygon).setStyle({ fillOpacity: Math.min(0.9, pieno + 0.18) }))
           .on("mouseout", (e) => (e.target as L.Polygon).setStyle({ fillOpacity: pieno }))
-          .bindTooltip(() => targhetta(`${z.nome} · ${c.fmt(z.fuochi)}`, z.fuochi > 0 ? suggerimento : undefined), { sticky: true, direction: "top" })
+          .bindTooltip(() => targhetta(`${z.nome} · ${z.senzaDati ?? c.fmt(z.fuochi)}`, z.fuochi > 0 ? suggerimento : undefined), { sticky: true, direction: "top" })
           .addTo(strato);
       }
       if (c.bordi) L.polyline(c.bordi, { ...stile, color: "#ffffff", weight: 4, interactive: false }).addTo(strato);
@@ -342,5 +346,15 @@ export default function MappaLeaflet({ luoghi, colore, sfondo, selezionato, onSe
     }
   }, [luoghi, colore, selezionato, coloreSelezione, suggerimento]);
 
-  return <div ref={contenitore} className="h-full w-full" role="region" aria-label={etichetta} />;
+  return (
+    <>
+      <svg width="0" height="0" className="absolute" aria-hidden="true">
+        <pattern id={RIGATURA} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="8" height="8" fill="#d8d4c9" />
+          <rect width="3" height="8" fill="#737068" />
+        </pattern>
+      </svg>
+      <div ref={contenitore} className="h-full w-full" role="region" aria-label={etichetta} />
+    </>
+  );
 }

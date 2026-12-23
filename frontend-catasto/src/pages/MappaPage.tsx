@@ -14,7 +14,7 @@ import type { Soggetto } from "../features/mappa/lib/soggetto";
 import { DESKTOP_QUERY } from "../hooks/useMediaQuery";
 import PannelloFirenze from "../features/mappa/PannelloFirenze";
 import PannelloPisa from "../features/mappa/PannelloPisa";
-import PannelloVolterra from "../features/mappa/PannelloVolterra";
+import PannelloZone from "../features/mappa/PannelloZone";
 import SegnalazioneLuogoModal from "../features/segnalazioni/components/SegnalazioneLuogoModal";
 import {
   CERTEZZE_MAPPA,
@@ -50,15 +50,15 @@ import {
   type QuartiereConDati,
 } from "../features/mappa/lib/pisa";
 import {
-  CONFINI_APPROSSIMATI_VOLTERRA,
-  CONFINI_VOLTERRA,
-  CONTRADE_VOLTERRA,
-  LUOGO_SENZA_CONTRADA,
-  contradaDelLuogo,
-  contradeConDati,
-  luogoDiVolterra,
-  type ContradaConDati,
-} from "../features/mappa/lib/volterra";
+  CITTA_A_LUOGHI,
+  NOMI_CITTA_A_LUOGHI,
+  cittaDelLuogo,
+  contadoSullaCitta,
+  nonRegistrata,
+  zoneConDati,
+  type CittaALuoghi,
+  type ZonaConDati,
+} from "../features/mappa/lib/zone";
 import { astDelLuogo, conGonfalone, conLuogo, conQuartierePisa, filtriDelLuogo, ricercaDaUrl } from "../features/mappa/lib/ricerca";
 import { mappaPageMessages } from "./MappaPage.messages";
 
@@ -78,7 +78,7 @@ function useColoriTema() {
       sfumato: v("--chart-8"),
       quartieri: Object.fromEntries(QUARTIERI.map((q) => [q, v(COLORE_QUARTIERE[q])])) as Record<Quartiere, string>,
       quartieriPisa: Object.fromEntries(QUARTIERI_PISA.map((q) => [q.id, v(q.colore)])) as Record<number, string>,
-      contrade: Object.fromEntries(CONTRADE_VOLTERRA.map((c) => [c.id, v(c.colore)])) as Record<number, string>,
+      zone: Object.fromEntries(NOMI_CITTA_A_LUOGHI.flatMap((c) => CITTA_A_LUOGHI[c].zone.map((z) => [z.id, v(z.colore)]))) as Record<number, string>,
     };
   };
   const [colori, setColori] = useState(leggi);
@@ -108,9 +108,15 @@ const soggettoQuartiere = (q: QuartiereConDati): Soggetto => ({
   livelli: { serie: SERIE_PISA, quartiere: q.id },
 });
 
-const soggettoContrada = (c: ContradaConDati): Soggetto => ({ tipo: "contrada", id: c.id, nome: c.nome, fuochi: c.fuochi, livelli: c.filtro });
+const soggettoZona = (citta: CittaALuoghi, z: ZonaConDati): Soggetto => ({
+  tipo: CITTA_A_LUOGHI[citta].tipo,
+  id: z.id,
+  nome: z.nome,
+  fuochi: z.fuochi,
+  livelli: z.filtro,
+});
 
-const NOME_CITTA = { firenze: "cityOfFlorence", pisa: "cityOfPisa", volterra: "cityOfVolterra" } as const;
+const NOME_CITTA = { firenze: "cityOfFlorence", pisa: "cityOfPisa", volterra: "cityOfVolterra", sanMiniato: "cityOfSanMiniato" } as const;
 
 const BORDI_FIRENZE = confiniQuartieri();
 const QUARTIERI_FIRENZE = QUARTIERI.map((q) => ({ nome: NOME_QUARTIERE[q], dove: ETICHETTA_QUARTIERE[q] }));
@@ -161,32 +167,45 @@ export default function MappaPage() {
   const pisa = dati?.pisa ?? null;
   const luoghiPisa = useMemo(() => (pisa ? (dati?.luoghi ?? []).filter((l) => luogoDiPisa(l.id)) : []), [dati, pisa]);
   const quartieriPisa = useMemo(() => (pisa ? quartieriConDati(pisa, luoghiPisa) : []), [pisa, luoghiPisa]);
-  const luoghiVolterra = useMemo(() => (dati?.luoghi ?? []).filter((l) => luogoDiVolterra(l.id)), [dati]);
-  const contrade = useMemo(() => contradeConDati(luoghiVolterra), [luoghiVolterra]);
-  const fuochiVolterra = luoghiVolterra.reduce((s, l) => s + l.fuochi, 0);
-  // I luoghi di Pisa e di Volterra stanno quasi tutti sullo stesso punto, il centro: al loro posto c'è la città.
+  /** Città le cui zone sono luoghi, se la ricerca vi trova fuochi. */
+  const cittaALuoghi = useMemo(
+    () =>
+      NOMI_CITTA_A_LUOGHI.map((citta) => {
+        const luoghi = (dati?.luoghi ?? []).filter((l) => cittaDelLuogo(l.id) === citta);
+        return {
+          citta,
+          zone: zoneConDati(citta, luoghi),
+          fuochi: luoghi.reduce((s, l) => s + l.fuochi, 0),
+          senzaZona: luoghi.find((l) => l.id === CITTA_A_LUOGHI[citta].senzaZona)?.fuochi ?? 0,
+        };
+      }).filter((c) => c.fuochi > 0),
+    [dati],
+  );
+  // I luoghi di queste città e di Pisa stanno quasi tutti sullo stesso punto, il centro: al loro posto c'è la città.
   const tutti = useMemo(
-    () => (dati?.luoghi ?? []).filter((l) => !luogoDiVolterra(l.id) && (!pisa || !luogoDiPisa(l.id) || conPosizionePropria(l))),
+    () => (dati?.luoghi ?? []).filter((l) => !cittaDelLuogo(l.id) && (!pisa || !luogoDiPisa(l.id) || conPosizionePropria(l))),
     [dati, pisa],
   );
   const gonfaloni = useMemo(() => (firenze ? gonfaloniConDati(firenze) : []), [firenze]);
   // In città il pannello è quello dei gonfaloni, finché non si sceglie un luogo del contado.
   const inCitta = dentro === "firenze" && !!firenze && selezionato === null;
   const inPisa = dentro === "pisa" && !!pisa && selezionato === null;
-  const inVolterra = dentro === "volterra" && fuochiVolterra > 0 && selezionato === null;
+  const vistaZone = cittaALuoghi.find((c) => c.citta === dentro) ?? null;
+  const inZone = selezionato === null ? vistaZone : null;
   const popoliDentro = useMemo(() => (firenze ? tutti.filter((l) => dentroFirenze([l.lat, l.lng])) : []), [firenze, tutti]);
+  const contadoDentro = useMemo(() => (vistaZone ? contadoSullaCitta(vistaZone.citta, tutti) : []), [vistaZone, tutti]);
   const visibili = useMemo(() => {
-    const nascosti = new Set(dentro === "firenze" ? popoliDentro.map((l) => l.id) : []);
+    const nascosti = new Set((dentro === "firenze" ? popoliDentro : contadoDentro).map((l) => l.id));
     return tutti.filter((l) => certezze.has(l.certezza) && l.fuochi >= soglia && !nascosti.has(l.id));
-  }, [tutti, certezze, soglia, dentro, popoliDentro]);
+  }, [tutti, certezze, soglia, dentro, popoliDentro, contadoDentro]);
 
   // In città le classi si calcolano sulle sue zone: con quelle del contado finirebbero quasi tutti nella più alta.
   const soglie = useMemo(
     () =>
       indicatore === "certezza"
         ? []
-        : soglieQuantili((inCitta ? gonfaloni : inPisa ? quartieriPisa : inVolterra ? contrade : visibili).map((l) => l[indicatore]).filter((v): v is number => v !== null)),
-    [visibili, gonfaloni, quartieriPisa, contrade, inCitta, inPisa, inVolterra, indicatore],
+        : soglieQuantili((inCitta ? gonfaloni : inPisa ? quartieriPisa : (inZone?.zone ?? visibili)).map((l) => l[indicatore]).filter((v): v is number => v !== null)),
+    [visibili, gonfaloni, quartieriPisa, inCitta, inPisa, inZone, indicatore],
   );
 
   const coloreValore = useCallback(
@@ -199,10 +218,10 @@ export default function MappaPage() {
   const colore = useCallback(
     (l: LuogoMappa) => {
       // Intorno alla città i cerchi del contado si smorzano: i loro colori vorrebbero dire altro da quelli delle zone.
-      if (inCitta || inPisa || inVolterra) return colori.sfumato;
+      if (inCitta || inPisa || inZone) return colori.sfumato;
       return indicatore === "certezza" ? colori[l.certezza] : coloreValore(l[indicatore]);
     },
-    [inCitta, inPisa, inVolterra, indicatore, colori, coloreValore],
+    [inCitta, inPisa, inZone, indicatore, colori, coloreValore],
   );
   const coloreGonfalone = useCallback(
     (g: GonfaloneConDati) => (indicatore === "certezza" ? colori.quartieri[g.quartiere] : coloreValore(g[indicatore])),
@@ -214,8 +233,8 @@ export default function MappaPage() {
     [indicatore, colori, coloreValore],
   );
 
-  const coloreContrada = useCallback(
-    (c: ContradaConDati) => (indicatore === "certezza" ? colori.contrade[c.id] : coloreValore(c[indicatore])),
+  const coloreZona = useCallback(
+    (z: ZonaConDati) => (indicatore === "certezza" ? colori.zone[z.id] : coloreValore(z[indicatore])),
     [indicatore, colori, coloreValore],
   );
 
@@ -246,18 +265,20 @@ export default function MappaPage() {
   // `?gonfalone=`: all'arrivo si inquadra la città; poi l'URL segue la scelta, così «indietro» la ritrova.
   const gonfaloneScelto = ricerca.gonfalone;
   const quartiereScelto = ricerca.quartierePisa;
-  const contradaScelta = contradaDelLuogo(luogoRichiesto)?.id ?? null;
+  /** Zona che il catasto non registra: non è un luogo, e nell'URL non c'è. */
+  const [zonaVuota, setZonaVuota] = useState<number | null>(null);
+  const zonaScelta = zonaVuota ?? luogoRichiesto;
   const arrivo = useRef<Citta | null>(
-    gonfaloneScelto !== null ? "firenze" : quartiereScelto !== null || luogoDiPisa(luogoRichiesto) ? "pisa" : luogoDiVolterra(luogoRichiesto) ? "volterra" : null,
+    gonfaloneScelto !== null ? "firenze" : quartiereScelto !== null || luogoDiPisa(luogoRichiesto) ? "pisa" : cittaDelLuogo(luogoRichiesto),
   );
   useEffect(() => {
     const citta = arrivo.current;
-    if (!citta || !{ firenze, pisa, volterra: fuochiVolterra > 0 }[citta]) return;
+    if (!citta || !(citta === "firenze" ? firenze : citta === "pisa" ? pisa : cittaALuoghi.some((c) => c.citta === citta))) return;
     arrivo.current = null;
     // Una cappella con una posizione sua si apre come gli altri luoghi, senza inquadrare la città.
     if (tutti.some((l) => l.id === luogoRichiesto)) return;
     setInquadra({ cosa: citta });
-  }, [firenze, pisa, fuochiVolterra, tutti, luogoRichiesto]);
+  }, [firenze, pisa, cittaALuoghi, tutti, luogoRichiesto]);
   const scegliGonfalone = useCallback(
     (id: number | null) => {
       setSelezionato(null);
@@ -273,10 +294,13 @@ export default function MappaPage() {
     },
     [navigate, location.search, location.hash],
   );
-  const scegliContrada = useCallback(
+  const scegliZona = useCallback(
     (id: number | null) => {
+      const vuota = id !== null && nonRegistrata({ id });
       setSelezionato(null);
-      navigate({ search: conLuogo(location.search, id), hash: location.hash }, { replace: true });
+      setZonaVuota(vuota ? id : null);
+      if (vuota) setElenco(false);
+      navigate({ search: conLuogo(location.search, vuota ? null : id), hash: location.hash }, { replace: true });
     },
     [navigate, location.search, location.hash],
   );
@@ -293,6 +317,7 @@ export default function MappaPage() {
   const tornaToscana = () => {
     setElenco(false);
     setCappella(null);
+    setZonaVuota(null);
     // Toglie dall'URL la scheda aperta, di qualunque città sia.
     scegliGonfalone(null);
     setInquadra({ cosa: "toscana" });
@@ -309,14 +334,14 @@ export default function MappaPage() {
   );
   const consultazione = (x: Soggetto) => {
     if (!x.livelli) return;
-    const conScheda = { luogo: conLuogo, gonfalone: conGonfalone, quartiere: conQuartierePisa, contrada: conLuogo }[x.tipo];
+    const conScheda = { luogo: conLuogo, gonfalone: conGonfalone, quartiere: conQuartierePisa, contrada: conLuogo, terziere: conLuogo }[x.tipo];
     apriFuochi(x.livelli, conScheda(location.search, x.id));
   };
   const scegliSoggetto = (x: Soggetto) => {
     if (x.tipo === "luogo") setSelezionato(x.id);
     else if (x.tipo === "gonfalone") scegliGonfalone(x.id);
     else if (x.tipo === "quartiere") scegliQuartiere(x.id);
-    else scegliContrada(x.id);
+    else scegliZona(x.id);
   };
   const apriMenu = useCallback((soggetto: Soggetto, { x, y }: PuntoMappa) => setMenu({ soggetto, punto: { x, y } }), []);
   const chiudiMenu = useCallback(() => setMenu(null), []);
@@ -366,35 +391,38 @@ export default function MappaPage() {
         fmt: formato,
       });
     }
-    if (fuochiVolterra > 0) {
+    for (const { citta: chiave, zone, fuochi } of cittaALuoghi) {
+      const { confini, approssimati, nomiLontani } = CITTA_A_LUOGHI[chiave];
       citta.push({
-        citta: "volterra",
-        zone: contrade.map((c) => ({
-          id: c.id,
-          nome: c.nome,
-          fuochi: c.fuochi,
-          colore: coloreContrada(c),
-          confine: CONFINI_VOLTERRA.get(c.id) ?? [],
-          etichetta: c.etichetta,
+        citta: chiave,
+        zone: zone.map((z) => ({
+          id: z.id,
+          nome: z.nome,
+          fuochi: z.fuochi,
+          colore: coloreZona(z),
+          confine: confini.get(z.id) ?? [],
+          etichetta: z.etichetta,
+          senzaDati: nonRegistrata(z) ? t("notRecorded") : undefined,
         })),
-        approssimati: CONFINI_APPROSSIMATI_VOLTERRA,
-        scelto: contradaScelta,
-        onScegli: scegliContrada,
+        approssimati,
+        nomiLontani,
+        scelto: zone.some((z) => z.id === zonaScelta) ? zonaScelta : null,
+        onScegli: scegliZona,
         onMenu: (id, punto) => {
-          const c = contrade.find((x) => x.id === id);
-          if (c) apriMenu(soggettoContrada(c), punto);
+          const z = zone.find((x) => x.id === id);
+          if (z) apriMenu(soggettoZona(chiave, z), punto);
         },
-        numero: fmt(fuochiVolterra),
-        etichettaSimbolo: t("openVolterra", { n: fmt(fuochiVolterra) }),
+        numero: fmt(fuochi),
+        etichettaSimbolo: t(`open_${chiave}`, { n: fmt(fuochi) }),
         fmt: formato,
       });
     }
     return citta;
-  }, [firenze, gonfaloni, coloreGonfalone, gonfaloneScelto, scegliGonfalone, pisa, quartieriPisa, coloreQuartierePisa, quartiereScelto, scegliQuartiere, fuochiVolterra, contrade, coloreContrada, contradaScelta, scegliContrada, apriMenu, fmt, t]);
+  }, [firenze, gonfaloni, coloreGonfalone, gonfaloneScelto, scegliGonfalone, pisa, quartieriPisa, coloreQuartierePisa, quartiereScelto, scegliQuartiere, cittaALuoghi, coloreZona, zonaScelta, scegliZona, apriMenu, fmt, t]);
   const inUnaCitta =
     (gonfaloneScelto !== null && !!firenze) ||
     luoghiPisa.some((l) => l.id === luogoRichiesto) ||
-    (luogoDiVolterra(luogoRichiesto) && fuochiVolterra > 0);
+    cittaALuoghi.some((c) => c.citta === cittaDelLuogo(luogoRichiesto));
   const luogoMancante = !!dati && luogoRichiesto !== null && !inUnaCitta && !tutti.some((l) => l.id === luogoRichiesto);
 
   const scelto = tutti.find((l) => l.id === selezionato) ?? null;
@@ -406,7 +434,7 @@ export default function MappaPage() {
   const gonfaloneMostrato = inCitta ? (gonfaloni.find((g) => g.id === gonfaloneScelto) ?? null) : null;
   const cappellaMostrata = inPisa ? (luoghiPisa.find((l) => l.id === cappella) ?? null) : null;
   const quartiereMostrato = inPisa ? (quartieriPisa.find((q) => q.id === quartiereScelto) ?? null) : null;
-  const contradaMostrata = inVolterra ? (contrade.find((c) => c.id === contradaScelta) ?? null) : null;
+  const zonaMostrata = inZone?.zone.find((z) => z.id === zonaScelta) ?? null;
   const luogoMostrato = scelto ?? cappellaMostrata;
   const soggetto = luogoMostrato
     ? soggettoLuogo(luogoMostrato)
@@ -414,8 +442,8 @@ export default function MappaPage() {
       ? soggettoGonfalone(gonfaloneMostrato)
       : quartiereMostrato
         ? soggettoQuartiere(quartiereMostrato)
-        : contradaMostrata
-          ? soggettoContrada(contradaMostrata)
+        : inZone && zonaMostrata
+          ? soggettoZona(inZone.citta, zonaMostrata)
           : null;
   const conElenco = elenco && soggetto?.livelli ? soggetto : null;
   // L'elenco si legge dall'inizio: il pannello torna su, e sul telefono, dove sta sotto la mappa, viene in vista.
@@ -471,7 +499,7 @@ export default function MappaPage() {
       >
         {INDICATORI.map((i) => (
           <option key={i} value={i}>
-            {t(i !== "certezza" ? `ind_${i}` : inCitta || inPisa ? "ind_quartiere" : inVolterra ? "ind_contrada" : "ind_certezza")}
+            {t(i !== "certezza" ? `ind_${i}` : inCitta || inPisa ? "ind_quartiere" : inZone ? `ind_${CITTA_A_LUOGHI[inZone.citta].tipo}` : "ind_certezza")}
           </option>
         ))}
       </select>
@@ -576,17 +604,20 @@ export default function MappaPage() {
               {legenda}
               {fondo}
             </PannelloPisa>
-          ) : inVolterra ? (
-            <PannelloVolterra
-              fuochi={fuochiVolterra}
-              senzaContrada={luoghiVolterra.find((l) => l.id === LUOGO_SENZA_CONTRADA)?.fuochi ?? 0}
-              contrade={contrade}
-              scelta={contradaScelta}
-              onScegli={scegliContrada}
+          ) : inZone ? (
+            <PannelloZone
+              citta={inZone.citta}
+              fuochi={inZone.fuochi}
+              senzaZona={inZone.senzaZona}
+              zone={inZone.zone}
+              contado={contadoDentro}
+              scelta={zonaScelta}
+              onScegli={scegliZona}
+              onApriLuogo={setSelezionato}
               onToscana={tornaToscana}
               onMostraFuochi={() => setElenco(true)}
-              colore={coloreContrada}
-              coloreContrada={colori.contrade}
+              colore={coloreZona}
+              coloreZona={colori.zone}
               fmt={fmt}
               fmtIndicatore={fmtIndicatore}
               nomeIndicatore={(ind) => t(`ind_${ind}`)}
@@ -595,7 +626,7 @@ export default function MappaPage() {
               {coloraPer}
               {legenda}
               {fondo}
-            </PannelloVolterra>
+            </PannelloZone>
           ) : (
             <>
               <div className="flex flex-col gap-2">

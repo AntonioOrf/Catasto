@@ -17,13 +17,14 @@ const ricevuti = vi.hoisted(() => ({
   inquadra: null as unknown,
   pisa: null as null | { numero: string; scelto: number | null; zone: { nome: string; fuochi: number }[]; onMenu: (id: number, punto: { x: number; y: number }) => void },
   volterra: null as null | { numero: string; scelto: number | null; zone: { nome: string; fuochi: number }[]; onMenu: (id: number, punto: { x: number; y: number }) => void },
-  onDentro: (() => {}) as (dentro: "firenze" | "pisa" | "volterra" | null) => void,
+  sanMiniato: null as null | { numero: string; scelto: number | null; zone: { id: number; nome: string; fuochi: number; senzaDati?: string }[]; onScegli: (id: number) => void },
+  onDentro: (() => {}) as (dentro: "firenze" | "pisa" | "volterra" | "sanMiniato" | null) => void,
   destro: (() => {}) as (id: number) => void,
 }));
 vi.mock("../features/mappa/MappaLeaflet", () => ({
   default: ({ luoghi, centraSu, selezionato, citta, inquadra, onDentro, onMenu }: { luoghi: { id: number }[]; onMenu: (l: unknown, punto: { x: number; y: number }) => void; centraSu?: unknown; selezionato: number | null; citta: { citta: string }[] } & Pick<typeof ricevuti, "inquadra" | "onDentro">) => {
     const vista = (nome: string) => citta.find((c) => c.citta === nome) ?? null;
-    Object.assign(ricevuti, { firenze: vista("firenze"), pisa: vista("pisa"), volterra: vista("volterra"), inquadra, onDentro, destro: (id: number) => onMenu(luoghi.find((l) => l.id === id), { x: 100, y: 50 }) });
+    Object.assign(ricevuti, { firenze: vista("firenze"), pisa: vista("pisa"), volterra: vista("volterra"), sanMiniato: vista("sanMiniato"), inquadra, onDentro, destro: (id: number) => onMenu(luoghi.find((l) => l.id === id), { x: 100, y: 50 }) });
     ricevuti.ids = luoghi.map((l) => l.id);
     ricevuti.centraSu = centraSu ?? null;
     ricevuti.selezionato = selezionato;
@@ -512,5 +513,79 @@ describe("Volterra per contrada", () => {
     risposta.dati = DATI;
     renderPagina();
     expect(ricevuti.volterra).toBeNull();
+  });
+});
+
+describe("San Miniato per terziere", () => {
+  const luogo = (id: number, nome: string, fuochi: number, extra = {}): MappaLuoghi["luoghi"][number] => ({
+    id, nome, fuochi, lat: 43.67965, lng: 10.85171, certezza: "sicura", piviere: "Città e contado di San Miniato", serie: "Contado Fiorentino", nome_moderno: null,
+    imponibile_medio: 100, quota_mestiere: 0, quota_migrazione: 0, ampiezza_media: 4, filtro: { serie: 3, popolo: id }, ...extra,
+  });
+  const SAN_MINIATO: MappaLuoghi = {
+    ...DATI,
+    fuochi: 170,
+    luoghi: [
+      ...DATI.luoghi,
+      luogo(115, "Com. S. Miniato, Terziere di Poggiguisi", 30),
+      luogo(116, "Com. S. Miniato, Terziere di fuori porta", 20),
+      luogo(117, "Vil. Selva", 4, { certezza: "solo_piviere" }),
+    ],
+  };
+
+  beforeEach(() => {
+    risposta.dati = SAN_MINIATO;
+    ricevuti.inquadra = null;
+    naviga.mockClear();
+    url.search = "";
+    url.hash = "";
+  });
+
+  it("al posto dei due terzieri c'è il simbolo; Castelvecchio è disegnato senza numeri", () => {
+    renderPagina();
+    expect(ricevuti.ids).toEqual([1, 2, 3, 117]);
+    expect(ricevuti.sanMiniato?.numero).toBe("50");
+    expect(ricevuti.sanMiniato?.zone.map((z) => [z.nome, z.fuochi, z.senzaDati])).toEqual([
+      ["Poggighisi", 30, undefined],
+      ["Fuoriporta", 20, undefined],
+      ["Castelvecchio", 0, "non registrato"],
+    ]);
+    expect(ricevuti.volterra).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Città di San Miniato/ }));
+    expect(ricevuti.inquadra).toEqual({ cosa: "sanMiniato" });
+  });
+
+  it("?luogo= di un terziere apre la città con la sua scheda", () => {
+    url.search = "?luogo=115";
+    renderPagina();
+    expect(ricevuti.inquadra).toEqual({ cosa: "sanMiniato" });
+    expect(ricevuti.sanMiniato?.scelto).toBe(115);
+    act(() => ricevuti.onDentro("sanMiniato"));
+    expect(screen.getByText(/fuochi, 60% della città/)).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Senza contrada" })).toBeNull();
+    expect((screen.getByLabelText("Colora per") as HTMLSelectElement).selectedOptions[0].textContent).toBe("Terziere");
+  });
+
+  it("Castelvecchio si sceglie dalla mappa e dall'elenco: spiega perché è vuoto e non entra nell'URL", () => {
+    url.search = "?luogo=115";
+    renderPagina();
+    act(() => ricevuti.onDentro("sanMiniato"));
+    act(() => ricevuti.sanMiniato!.onScegli(-1));
+    expect(naviga).toHaveBeenLastCalledWith({ search: "", hash: "" }, { replace: true });
+    expect(ricevuti.sanMiniato?.scelto).toBe(-1);
+    expect(screen.getByText(/^Il catasto non ha una voce per questo terziere/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Mostra i fuochi/ })).toBeNull();
+    const riga = screen.getByRole("button", { name: /^Castelvecchio/ });
+    expect(riga.textContent).toContain("non registrato");
+    fireEvent.click(riga);
+    expect(ricevuti.sanMiniato?.scelto).toBe(115);
+  });
+
+  it("in città i luoghi del contado senza posizione non si disegnano, ma si aprono dal pannello", () => {
+    renderPagina();
+    act(() => ricevuti.onDentro("sanMiniato"));
+    expect(ricevuti.ids).toEqual([1, 2, 3]);
+    fireEvent.click(screen.getByRole("button", { name: "Vil. Selva (4)" }));
+    expect(ricevuti.selezionato).toBe(117);
+    expect(screen.getByRole("button", { name: "Mostra i fuochi (4)" })).toBeTruthy();
   });
 });

@@ -11,7 +11,7 @@ import { quartiereDelLuogo } from "./pisa";
  * - ricerca avanzata nel fragment (`/mappa#q=…`), con la stessa codifica dei
  *   link condivisi, così non finisce nei log del server;
  * - `?luogo=<id_registrazione>` apre la scheda di un luogo e non filtra; una
- *   contrada di Volterra è un luogo, e apre la città;
+ *   contrada di Volterra o un terziere di San Miniato è un luogo, e apre la città;
  * - `?gonfalone=<id_piviere>` apre Firenze con la scheda di quel gonfalone e non filtra;
  * - `?pisa=<id_quartiere>` apre Pisa con la scheda di quel quartiere e non filtra
  *   (`quartiere` è già un filtro della ricerca).
