@@ -36,6 +36,9 @@ export type ZonaConDati = ZonaLuogo & ZonaMappa & Pick<LuogoMappa, "filtro">;
 export const CITTA_A_LUOGHI: Record<CittaALuoghi, DatiCitta> = { volterra: VOLTERRA, sanMiniato: SAN_MINIATO };
 export const NOMI_CITTA_A_LUOGHI = Object.keys(CITTA_A_LUOGHI) as CittaALuoghi[];
 
+/** `id` del motivo SVG a righe delle zone non registrate, definito in `MappaLeaflet`. */
+export const RIGATURA = "zona-senza-dati";
+
 /** Zona della città che il catasto non registra: si disegna, senza numeri. */
 export const nonRegistrata = (z: Pick<ZonaLuogo, "id">): boolean => z.id < 0;
 

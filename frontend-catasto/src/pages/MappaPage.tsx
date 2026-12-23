@@ -9,6 +9,7 @@ import { useMappaLuoghi } from "../hooks/useMappaLuoghi";
 import { useFilters } from "../context/FilterContext";
 import MappaLeaflet, { type CittaSullaMappa, type Inquadra, type PuntoMappa, type Sfondo, type StatoSfondo } from "../features/mappa/MappaLeaflet";
 import ElencoFuochi from "../features/mappa/ElencoFuochi";
+import LegendaConfini from "../features/mappa/LegendaConfini";
 import MenuMappa from "../features/mappa/MenuMappa";
 import type { Soggetto } from "../features/mappa/lib/soggetto";
 import { DESKTOP_QUERY } from "../hooks/useMediaQuery";
@@ -832,6 +833,7 @@ export default function MappaPage() {
               }}
             />
           )}
+          {vistaZone && <LegendaConfini citta={vistaZone.citta} />}
           <div className="absolute inset-0">
             <MappaLeaflet
               luoghi={visibili}

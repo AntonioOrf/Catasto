@@ -5,6 +5,7 @@ import type { LuogoMappa } from "@catasto/shared";
 import { raggio } from "./lib/mappa";
 import { CITTA, ZOOM_CITTA, type Citta } from "./lib/citta";
 import type { Punto } from "./lib/gonfaloni";
+import { RIGATURA } from "./lib/zone";
 
 /**
  * Fondo storico: Carta geometrica della Toscana di G. Inghirami (1830), WMS CASTORE
@@ -121,7 +122,6 @@ const ZOOM_NOMI = 14.5;
 /** La carta è chiara in entrambi i temi: il bordo della zona scelta resta scuro. */
 const INCHIOSTRO = "#1c1b18";
 /** Rigatura delle zone senza dati, disegnata una volta accanto alla mappa. */
-const RIGATURA = "zona-senza-dati";
 const senzaAnimazione = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 const cittaInVista = (m: L.Map): Citta | null =>
