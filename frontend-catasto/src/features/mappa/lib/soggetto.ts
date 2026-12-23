@@ -2,9 +2,9 @@ import { emptyGroup, type FiltroLuogo } from "@catasto/shared";
 import { DEFAULT_SORT_BY, type SearchParams } from "../../catasto/lib/simple-filters";
 import { astDelLuogo, filtriDelLuogo, type RicercaMappa } from "./ricerca";
 
-/** Ciò di cui si vedono i fuochi: un luogo, un gonfalone di Firenze o un quartiere di Pisa. */
+/** Ciò di cui si vedono i fuochi: un luogo, un gonfalone di Firenze, un quartiere di Pisa o una contrada di Volterra. */
 export interface Soggetto {
-  tipo: "luogo" | "gonfalone" | "quartiere";
+  tipo: "luogo" | "gonfalone" | "quartiere" | "contrada";
   id: number;
   nome: string;
   fuochi: number;

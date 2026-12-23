@@ -1,9 +1,10 @@
 import croce from "../../../assets/croce-pisana.svg";
 import giglio from "../../../assets/giglio-fiorentino.svg";
+import grifone from "../../../assets/grifone-volterrano.svg";
 import { CENTRO_FIRENZE, RIQUADRO_FIRENZE, type Punto } from "./gonfaloni";
 
 /** Città con una vista propria: da lontano un simbolo, da vicino le sue zone. */
-export type Citta = "firenze" | "pisa";
+export type Citta = "firenze" | "pisa" | "volterra";
 
 export const CITTA: Record<Citta, { nome: string; simbolo: string; centro: Punto; riquadro: [Punto, Punto] }> = {
   firenze: { nome: "Firenze", simbolo: giglio, centro: CENTRO_FIRENZE, riquadro: RIQUADRO_FIRENZE },
@@ -14,6 +15,15 @@ export const CITTA: Record<Citta, { nome: string; simbolo: string; centro: Punto
     riquadro: [
       [43.7091, 10.3869],
       [43.7255, 10.4131],
+    ],
+  },
+  volterra: {
+    nome: "Volterra",
+    simbolo: grifone,
+    centro: [43.4018, 10.8605],
+    riquadro: [
+      [43.3985, 10.844],
+      [43.419, 10.869],
     ],
   },
 };

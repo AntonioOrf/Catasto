@@ -5,7 +5,7 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-04` |
-| Versione | 2.8 |
+| Versione | 2.9 |
 | Data | 2026-12-23 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -293,7 +293,11 @@ I confini stanno in `features/mappa/data/confini-gonfaloni.json` (GeoJSON, un po
 
 I confini stanno in `features/mappa/data/confini-quartieri-pisa.json` (GeoJSON, `id` è `id_quartiere`). La divisione viene da «I quartieri storici pisani» della Compagnia dello StilePisano, citata nel pannello; il bordo esterno segue soprattutto le mura e i lungarni di OpenStreetMap. Il confine di Mezzo è adattato, senza una fonte storica, perché San Frediano, San Salvatore, Santa Cecilia e San Michele in Borgo cadano nel quartiere del catasto: `pisa.test.ts` controlla 21 chiese. Le divisioni interne possono scostarsi di circa 75 metri, e di oltre 200 verso la Cittadella.
 
-**Fuochi di un luogo** (`MenuMappa`, `ElencoFuochi`, `hooks/useFuochiSoggetto.ts`). Il clic destro, o la pressione lunga, su un cerchio, un gonfalone o un quartiere di Pisa apre un menu con due voci: **Mostra i fuochi qui** e **Apri nella Consultazione**. La prima elenca le famiglie nel pannello senza lasciare la mappa, 20 alla volta (`fetchFuochi`), con ricerca per nome, ordine per nome o imponibile e la stessa scheda della tabella (`SchedaFuoco`). La seconda apre la Consultazione con i filtri del luogo già impostati; «indietro» riporta alla scheda. Da tastiera si parte dal pulsante **Mostra i fuochi** della scheda. I filtri attivi della mappa restano validi (`ricercaDelSoggetto`). Se il luogo non ha `filtro`, il menu offre solo la scheda.
+**Volterra per contrada** (`PannelloVolterra.tsx`, `lib/volterra.ts`). Da lontano il simbolo, il grifone con la serpe, da vicino le otto contrade del catasto. Ogni contrada è già un luogo del database (serie 32), quindi indicatori e filtri vengono da `luoghi` e l'API non cambia. `?luogo=` con una contrada apre la città con la sua scheda. I fuochi registrati solo come «Città di Volterra» contano nel totale e sono a parte nel pannello. Nessun luogo di Volterra si disegna come cerchio.
+
+I confini stanno in `features/mappa/data/confini-contrade-volterra.json` (GeoJSON, `id` è `id_registrazione`). Non esiste una carta del Quattrocento: le contrade sono ricostruite dalle strade, porte e case descritte da P. Ircani Menichini, *Il quotidiano e i luoghi di Volterra nel catasto del 1429-30* (2007), con l'aiuto delle pagine di volterracity.com, su mura e strade di OpenStreetMap. I tratti senza una fonte sono nell'elenco `approssimati` dello stesso file e sulla carta sono tratteggiati, come spiega la legenda in basso a sinistra (`LegendaConfini.tsx`); San Giusto è quasi tutta un'indicazione, perché il terreno è franato nelle Balze. `volterra.test.ts` controlla 11 luoghi noti. Nello stemma il grifone è attestato nel Quattrocento (Giovanni Santi, per l'elmo donato a Federico da Montefeltro nel 1472), la serpe viene dallo stemma del 1278 e i colori da quello attuale.
+
+**Fuochi di un luogo** (`MenuMappa`, `ElencoFuochi`, `hooks/useFuochiSoggetto.ts`). Il clic destro, o la pressione lunga, su un cerchio, un gonfalone, un quartiere di Pisa o una contrada di Volterra apre un menu con due voci: **Mostra i fuochi qui** e **Apri nella Consultazione**. La prima elenca le famiglie nel pannello senza lasciare la mappa, 20 alla volta (`fetchFuochi`), con ricerca per nome, ordine per nome o imponibile e la stessa scheda della tabella (`SchedaFuoco`). La seconda apre la Consultazione con i filtri del luogo già impostati; «indietro» riporta alla scheda. Da tastiera si parte dal pulsante **Mostra i fuochi** della scheda. I filtri attivi della mappa restano validi (`ricercaDelSoggetto`). Se il luogo non ha `filtro`, il menu offre solo la scheda.
 
 ---
 
@@ -416,3 +420,4 @@ I problemi emersi dalla revisione di settembre 2026 sono stati corretti (storico
 | 2.6 | 2026-12-23 | Antonio Orfitelli | Mappa: Firenze per gonfalone, menu del luogo ed elenco dei fuochi nel pannello (§ 6.11) |
 | 2.7 | 2026-12-23 | Antonio Orfitelli | Mappa: confini dei gonfaloni di Firenze (§ 6.11) |
 | 2.8 | 2026-12-23 | Antonio Orfitelli | Mappa: Pisa per quartiere (§ 6.11) |
+| 2.9 | 2026-12-23 | Pasquale Ruotolo | Mappa: Volterra per contrada (§ 6.11) |

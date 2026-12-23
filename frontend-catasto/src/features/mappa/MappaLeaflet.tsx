@@ -47,7 +47,7 @@ export type StatoSfondo = "caricamento" | "pronto" | "errore";
 /** Pixel dentro il riquadro della mappa. */
 export type PuntoMappa = { x: number; y: number };
 
-/** Gonfalone o quartiere, già con il suo colore. */
+/** Gonfalone, quartiere o contrada, già con il suo colore. */
 export interface ZonaSullaMappa {
   id: number;
   nome: string;
@@ -65,6 +65,8 @@ export interface CittaSullaMappa {
   zone: ZonaSullaMappa[];
   /** Tratti di confine da disegnare più spessi. */
   bordi?: [Punto, Punto][];
+  /** Tratti di confine incerti, da tratteggiare. */
+  approssimati?: Punto[][];
   /** Nomi da scrivere finché quelli delle zone non ci stanno. */
   nomiLontani?: { nome: string; dove: Punto }[];
   scelto: number | null;
@@ -297,6 +299,7 @@ export default function MappaLeaflet({ luoghi, colore, sfondo, selezionato, onSe
           .addTo(strato);
       }
       if (c.bordi) L.polyline(c.bordi, { ...stile, color: "#ffffff", weight: 4, interactive: false }).addTo(strato);
+      if (c.approssimati) L.polyline(c.approssimati, { ...stile, color: INCHIOSTRO, weight: 1.5, dashArray: "4 5", interactive: false }).addTo(strato);
       const scelta = c.zone.find((z) => z.id === c.scelto);
       if (scelta) L.polygon(scelta.confine, { ...stile, color: INCHIOSTRO, weight: 3, fill: false, interactive: false }).addTo(strato);
 
