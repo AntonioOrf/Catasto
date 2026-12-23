@@ -17,8 +17,9 @@ import { leggiCsvLuoghi, migrazioneSeedSql, parametriUpsert, upsertLuoghiSql } f
 
 const INTESTAZIONE_SEED = `
 -- Coordinate proposte automaticamente per i luoghi del catasto: abbinamento
--- con il Dizionario del Repetti (repetti:abbina, docs/backend.md § 11.3) sul
--- dump di febbraio 2026, non ancora rivisto. Generata con
+-- con il Dizionario del Repetti e, per i popoli, con i toponimi di RETORE
+-- (Regione Toscana, CC BY) e di Wikidata (repetti:abbina, docs/backend.md
+-- § 11.3) sul dump di febbraio 2026, non ancora rivisto. Generata con
 -- \`db:import-luoghi -- abbinamenti.csv --sql\`.
 --
 -- Le righe gia' revisionate a mano (revisionato = 1) non vengono toccate:

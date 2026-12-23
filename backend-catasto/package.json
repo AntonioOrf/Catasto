@@ -15,6 +15,8 @@
     "db:import-luoghi": "tsx src/scripts/import-luoghi.ts",
     "repetti:luoghi": "tsx src/scripts/repetti-luoghi.ts",
     "repetti:abbina": "tsx src/scripts/repetti-abbina.ts",
+    "repetti:differenze": "tsx src/scripts/repetti-differenze.ts",
+    "toponimi:punti": "tsx src/scripts/toponimi-punti.ts",
     "test": "vitest run",
     "lint": "eslint . --report-unused-disable-directives --max-warnings 0",
     "test:integration": "vitest run --config vitest.integration.config.ts"
