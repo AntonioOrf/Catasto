@@ -8,11 +8,12 @@ import { SIMPLE_FILTER_PARAMS } from "../../catasto/lib/simple-filters";
  */
 
 export type CertezzaMappa = Exclude<CertezzaLuogo, "non_trovata">;
-export const CERTEZZE_MAPPA: CertezzaMappa[] = ["sicura", "approssimata", "solo_piviere"];
+export const CERTEZZE_MAPPA: CertezzaMappa[] = ["sicura", "localita", "approssimata", "solo_piviere"];
 
 /** Variabili CSS del tema (index.css) per ogni certezza. */
 export const COLORE_CERTEZZA: Record<CertezzaMappa, string> = {
   sicura: "--chart-3",
+  localita: "--chart-1",
   approssimata: "--chart-5",
   solo_piviere: "--chart-4",
 };

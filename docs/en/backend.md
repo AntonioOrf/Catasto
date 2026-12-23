@@ -53,6 +53,8 @@ backend-catasto/
 │   ├── 007_luoghi_geo_automatici.sql # automatic matches with Repetti (from db:import-luoghi --sql)
 │   ├── 008_segnalazioni_luoghi.sql # reports on places: `localizzazione` type, `id_registrazione` column
 │   ├── 009_archivio_nazionale.sql # volumes on the Portale Archivi Nazionali: ICAR id → volume page and IIIF manifest
+│   ├── 010_luoghi_geo_localita.sql # `localita` certainty
+│   ├── 011_luoghi_geo_popoli.sql # parishes and pivieri of the Florentine countryside with RETORE and Wikidata place names
 │   ├── 012_correzione_luoghi.sql # households assigned to the wrong place: Santo Spirito, Lari, Pisa (§ 11.1)
 │   ├── 013_chiavi_santo_spirito.sql # chiave_nomi of the Santo Spirito gonfaloni, after 012
 │   └── 014_eta_codici_speciali.sql # source codes that are not ages (79, 89) and typos in labels (§ 8.1)
@@ -98,7 +100,11 @@ backend-catasto/
     │   ├── csv.ts, traduzioni-csv.ts # CSV (results export, translations export/import)
     │   ├── luoghi-csv.ts          # query and CSV of places for the map (db:export-luoghi)
     │   ├── repetti.ts             # extraction of places from Repetti's Dictionary
-    │   ├── abbina-luoghi.ts       # matching of catasto places with Repetti entries
+    │   ├── nomi-luoghi.ts         # catasto names: comparison key, dedication and locality
+    │   ├── toponimi.ts, dbf.ts    # georeferenced place names (RETORE, Wikidata)
+    │   ├── pivieri.ts             # centre of a piviere derived from its parishes
+    │   ├── abbina-luoghi.ts       # matching of catasto places with Repetti entries and place names
+    │   ├── differenze-luoghi.ts   # places that change between two matchings
     │   ├── export-columns.ts      # columns and cells of exported files
     │   ├── export-writers.ts      # streaming writers for CSV and XLSX
     │   ├── describe-filters.ts    # human-readable description of a simple search
@@ -112,7 +118,9 @@ backend-catasto/
         ├── import-traduzioni.ts   # import of the CSV filled in by the editors
         ├── export-luoghi.ts       # CSV of places (id_registrazione) with the number of households
         ├── repetti-luoghi.ts      # places from Repetti's Dictionary (repetti:luoghi)
-        └── repetti-abbina.ts      # catasto-Repetti matching (repetti:abbina)
+        ├── toponimi-punti.ts      # CSV of georeferenced place names (toponimi:punti)
+        ├── repetti-abbina.ts      # matching of places (repetti:abbina)
+        └── repetti-differenze.ts  # comparison of two matchings (repetti:differenze)
 ```
 
 ### 2.2 Shared package
@@ -661,7 +669,7 @@ The `localizzazione` type ("Localizzazione errata", wrong location) reports that
 
 **Validation.** For `localizzazione`, `id_registrazione` and at least one of `valore_proposto` and `note` are required; `id_fuoco` and `campo` are forbidden. For the other types `id_registrazione` is forbidden. A place that does not exist gives `400` and nothing is written.
 
-**Current position.** The server writes it in `valore_attuale`, reading it from `luoghi_geo`: the client cannot supply it. The format is `43.770100, 11.105200 (approssimata; Lastra a Signa)`: latitude and longitude with six decimals, then certainty (`sicura`, `approssimata`, `solo piviere`, `non trovata`) and modern name, when present. A place without coordinates gives `non localizzato`, with the same details in brackets. If the `luoghi_geo` table does not exist (migrations `006`–`007` not applied) the place counts as not located and the report does not fail. `valore_proposto` is the user's free text.
+**Current position.** The server writes it in `valore_attuale`, reading it from `luoghi_geo`: the client cannot supply it. The format is `43.770100, 11.105200 (approssimata; Lastra a Signa)`: latitude and longitude with six decimals, then certainty (`sicura`, `località`, `approssimata`, `solo piviere`, `non trovata`) and modern name, when present. A place without coordinates gives `non localizzato`, with the same details in brackets. If the `luoghi_geo` table does not exist (migrations `006`–`007` not applied) the place counts as not located and the report does not fail. `valore_proposto` is the user's free text.
 
 **Moderation.** The email to the editors and the confirmation page show **Luogo** (name and `id_registrazione`), **Posizione attuale** and **Posizione proposta** instead of Fuoco and Campo. Accepting or rejecting changes only the state. When accepting, the page warns that the coordinates do not change on their own.
 
@@ -801,7 +809,9 @@ Full production example, with fictitious values: [`.env.prod.example`](../../.en
 | `npm run db:export-luoghi [-- file.csv]` | CSV of places (`id_registrazione`) with unmerged names, original codes from `t_mappa_conversione` number of households and anomaly warnings (§ 11.1), for locating them on the map |
 | `npm run db:import-luoghi -- file.csv [--automatico] [--sql]` | Imports place coordinates into `luoghi_geo` (§ 11.4) |
 | `npm run repetti:luoghi -- <repetti_data folder> [file.csv]` | CSV of places from Repetti's Dictionary with attributes and coordinates, known or computed from the distance (§ 11.2); does not use the database |
-| `npm run repetti:abbina -- luoghi.csv repetti-luoghi.csv [file.csv]` | Matching of catasto places with Repetti entries, with proposed coordinates and certainty (§ 11.3); does not use the database |
+| `npm run toponimi:punti -- RETORE.dbf punti.csv [wikidata.csv]` | CSV of georeferenced place names from RETORE and of Wikidata churches (§ 11.3); does not use the database |
+| `npm run repetti:abbina -- luoghi.csv repetti-luoghi.csv [file.csv] [--punti=punti.csv]` | Matching of catasto places with Repetti entries and place names, with proposed coordinates and certainty (§ 11.3); does not use the database |
+| `npm run repetti:differenze -- before.csv after.csv [file.csv]` | Places that change between two matchings, most displaced first (§ 11.3); does not use the database |
 | `npm run lint` | ESLint, with the shared `eslint.config.base.mjs` configuration at the root |
 | `npm test` | unit tests (`vitest run`, mocked database) |
 | `npm run test:integration` | integration tests on a real MySQL (see below) |
@@ -889,38 +899,75 @@ Results on the 2026 data (5,663 place entries out of 9,370):
 
 **Accuracy.** Where coordinates are known, the position computed from the text is off by a median 2.4 km (75th percentile 4.8 km, 90th percentile 12 km). `coordinate_incoerenti` entries have an error in the starting coordinates (wrong homonym, badly converted longitude from the text) or in the text: review them before use. Computed positions are approximate to about a kilometre and must be shown as such on the map.
 
-### 11.3 Matching the catasto with Repetti
+### 11.3 Matching the catasto with Repetti and place names
 
 ```bash
 npm run db:export-luoghi -w catasto-backend -- luoghi.csv
-npm run repetti:abbina -w catasto-backend -- luoghi.csv repetti-luoghi.csv abbinamenti.csv
+npm run toponimi:punti -w catasto-backend -- RETORE.dbf punti.csv wikidata.csv
+npm run repetti:abbina -w catasto-backend -- luoghi.csv repetti-luoghi.csv abbinamenti.csv --punti=punti.csv
+npm run repetti:differenze -w catasto-backend -- previous-matches.csv abbinamenti.csv differenze.csv
 ```
 
-The script (`utils/abbina-luoghi.ts`, with tests; it does not use the database) proposes for each catasto place a Repetti entry and its coordinates, with a **certainty** level:
+`repetti:abbina` (`utils/abbina-luoghi.ts`, `utils/pivieri.ts`; it does not use the database) proposes coordinates for each catasto place, with a **certainty** level:
 
 | Certainty | Meaning |
 |---|---|
-| `sicura` | Entry with known coordinates (`coordinates.json`), confirmed by the piviere or by proximity to the pieve (15 km; 30 km for communes and podesterie), with no tied candidates |
-| `approssimata` | Entry found but with coordinates computed from the distance, no piviere confirmation, tied with others, inconsistent coordinates or far from the pieve (up to 40 km) |
-| `solo_piviere` | Place not located: coordinates of the pieve, of the higher unit or of the town (urban chapels and contrade) |
+| `sicura` | Parish (popolo): saint and locality in the same place name, within the piviere, or a Repetti entry with known coordinates and the same dedication. Other places: Repetti entry with known coordinates (`coordinates.json`), confirmed by the piviere or by proximity to the pieve (15 km; 30 km for communes and podesterie), with no tied candidates |
+| `localita` | Parish: the village was found but not the church. The Repetti entry has another dedication or none, or only the locality's place name exists |
+| `approssimata` | Entry found but with coordinates computed from the distance, no piviere confirmation, tied with others, inconsistent coordinates, far from the pieve (up to 40 km) or in disagreement with the church found (`fonti_discordi`) |
+| `solo_piviere` | Place not located: coordinates of the pieve, of the higher unit, of the town (urban chapels and contrade) or of the centre of the piviere's parishes |
 | `non_trovata` | Neither the place nor the higher unit; Florence's gonfaloni (`gonfalone_firenze`) wait for the polygons |
 
-**Method.** The parish name is split into dedication and locality ("Pop. S. Donato a Legnone e Bagnolo" → S. Donato; Legnone, Bagnolo); candidates are entries carrying that name in the title, its variants, cross-references or as a cited parish. Comparison ignores case, accents, `J`/`I`, inner spaces and articulated prepositions, and treats saints' spellings as equal (Piero/Pietro, Agnolo/Angelo, Iacopo/Giacomo...). The catasto pieve acts as a constraint; ties are broken by piviere, dedication, series name (e.g. "Val di Nievole") and known coordinates. Urban chapels are searched only within 4 km of the town.
+**Names.** The parish name is split into dedication and locality ("Pop. S. Donato a Legnone e Bagnolo" → S. Donato; Legnone, Bagnolo); Repetti candidates are entries carrying that name in the title, its variants, cross-references or as a cited parish. Comparison ignores case, accents, `J`/`I`, inner spaces and articulated prepositions, and treats saints' spellings as equal (Piero/Pietro, Agnolo/Angelo, Iacopo/Giacomo...). The pieve acts as a constraint; ties are broken by piviere, dedication, series name (e.g. "Val di Nievole") and known coordinates. Urban chapels are searched only within 4 km of the town.
 
-Results on the February 2026 dump (60,976 households):
+**Place names.** With `--punti` parishes are also searched among the georeferenced place names prepared by `toponimi:punti`:
 
-| Certainty | Places | Households | Households excluding the city of Florence |
-|---|---|---|---|
-| `sicura` | 467 | 20,484 | 40% |
-| `approssimata` | 546 | 12,427 | 24% |
-| `solo_piviere` | 524 | 14,531 | 29% |
-| `non_trovata` | 216 (47 gonfaloni) | 13,534 (10,004 in Florence) | 7% |
+- **RETORE**, the Regione Toscana's regional place-name repertory, CC BY licence: `RETORE.dbf` in the [shapefile](http://www502.regione.toscana.it/geoscopio/download/tematici/repertorio_toponomastico_regionale/REpertorioTOponomasticoREgionale.zip) (85 MB). It gathers names from the historical cadastres, the IGM maps, the technical map and the modern cadastre; many labels from the historical cadastres are literally "Popolo di S. ...". Its field pointing to Repetti (`repetti_id`) is not used: it contains wrong matches.
+- **Wikidata** (CC0, optional): places of worship, as CSV from <https://query.wikidata.org> with this query.
 
-In the Florentine countryside (series 3–6) `sicura` covers 44% of households and `non_trovata` 2%. The CSV lists for each place the chosen entry, the pieve, the distance from the pieve, alternative candidates with scores and the reason for the certainty: it must be reviewed by hand (step 5) before import.
+```sparql
+SELECT ?i ?l ?c WHERE {
+  SERVICE wikibase:box { ?i wdt:P625 ?c .
+    bd:serviceParam wikibase:cornerSouthWest "Point(10.2 42.9)"^^geo:wktLiteral ;
+                    wikibase:cornerNorthEast "Point(12.2 44.25)"^^geo:wktLiteral . }
+  VALUES ?k { wd:Q16970 wd:Q317557 wd:Q1509716 wd:Q44613 wd:Q160742 wd:Q3575878 wd:Q108325 }
+  ?i wdt:P31 ?k ; rdfs:label ?l . FILTER(lang(?l) = "it")
+}
+```
+
+Source and licence are cited in the map's note: CC BY requires attribution.
+
+**Centre of the piviere.** The name of the pieve is not enough: "Decimo", "Sesto", "Ripoli", "Sillano" have homonyms all over Tuscany, and a wrong pieve moves all its parishes. In the pivieri of the Florentine countryside the parishes choose: each votes for the points carrying its name (a church counts twice as much as a bare locality, common names count less) and the centre is where they cluster within 8 km. The centre is valid only with at least 3 agreeing parishes, half of the voters and a clear lead over the best distant alternative; then the homonymous pieve near the centre is taken, if there is one. On the February 2026 dump 84 pivieri out of 91 have a centre, and in 19 the pieve changes. Vicariates, leagues and communes do not vote: they carry the name of a known town.
+
+Results on the February 2026 dump with the corrections of `012` (60,976 households, 1,756 places), in places:
+
+| Certainty | Repetti only (`007`) | With place names (`011`) | of which parishes, before | of which parishes, after |
+|---|---|---|---|---|
+| `sicura` | 467 | 597 | 244 | 374 |
+| `localita` | — | 256 | — | 256 |
+| `approssimata` | 546 | 314 | 317 | 83 |
+| `solo_piviere` | 525 | 400 | 263 | 140 |
+| `non_trovata` | 218 | 189 | 31 | 2 |
+
+In households, before (`007`) and after (`011`):
+
+| Certainty | Excluding Florence (50,972 households), before | After | Parishes of the Florentine countryside (19,340 households), before | After |
+|---|---|---|---|---|
+| `sicura` | 39.9% | 45.1% | 35.9% | 50.0% |
+| `localita` | — | 9.1% | — | 24.0% |
+| `approssimata` | 24.9% | 16.1% | 31.1% | 7.1% |
+| `solo_piviere` | 28.0% | 23.6% | 29.7% | 18.7% |
+| `non_trovata` | 7.2% | 6.0% | 3.3% | 0.2% |
+
+The 189 `non_trovata` include Florence's 49 places (10,004 households). Parishes sharing their point with another parish drop from 205 to 68.
+
+**Accuracy.** For parishes whose Repetti entry has known coordinates and the same dedication, the place name found without using that entry is a median 0.3 km away for saint and locality (76 parishes, 96% within 2 km) and 0.2 km for the locality alone (31 parishes, 90% within 2 km). These are the easiest parishes: the error may be larger for the others.
+
+For each place the CSV lists the source, the chosen entry, the pieve, the distance from the pieve, alternative candidates with scores and the reason for the certainty: it must be reviewed by hand before import. `repetti:differenze` compares two matchings and keeps only the places that change, most displaced first, with the previous values; its CSV is imported like the matching one.
 
 ### 11.4 Coordinates in the database: `luoghi_geo`
 
-Migration `006` creates `luoghi_geo` (outside the dump, like the other application tables): one row per `id_registrazione` with `lat`, `lng`, `certezza`, `nome_moderno`, `fonte`, `chiave_nomi` (series|quarter|piviere|parish at matching time, to detect renumbering after a reimport), `note` and `revisionato`. Migration `007` fills it with the automatic matches of § 11.3, not reviewed: the map prototype works as soon as the migrations are applied.
+Migration `006` creates `luoghi_geo` (outside the dump, like the other application tables): one row per `id_registrazione` with `lat`, `lng`, `certezza`, `nome_moderno`, `fonte`, `chiave_nomi` (series|quarter|piviere|parish at matching time, to detect renumbering after a reimport), `note` and `revisionato`. Migration `007` fills it with the automatic matches of § 11.3, not reviewed: the map prototype works as soon as the migrations are applied. Migration `010` adds the `localita` certainty and `011` updates only the places that change with the place names and the centres of the pivieri (§ 11.3).
 
 Coordinates are also corrected starting from accepted location reports (§ 6.5): the editors check them and import them with the same command.
 
@@ -954,5 +1001,6 @@ The import is transactional and rejects the whole file if a row is inconsistent 
 | 2.2 | 2026-11-01 | Pasquale Ruotolo | Several instances: `SHARED_STATE`, rate limiting and cache invalidation on MySQL, migration lock, `/health/live` and `/health/ready` |
 | 2.3 | 2026-11-01 | Pasquale Ruotolo | Places for the map: `db:export-luoghi`, geographic data anomalies (§ 11.1), places from Repetti (§ 11.2) and matching (§ 11.3), `luoghi_geo` table and map API (§ 4.18, § 11.4) |
 | 2.4 | 2026-11-01 | Pasquale Ruotolo | Location reports on map places: `localizzazione` type and `id_registrazione` field (§ 6.1, § 6.5), migration `008`, moderation and correction flow with `db:import-luoghi`, `id_registrazione` in the table view (§ 4.5), tests (§ 10) |
+| 2.5 | 2026-12-23 | Antonio Orfitelli | Parishes and pivieri: RETORE and Wikidata place names, centre of the piviere from its parishes, `localita` certainty, `toponimi:punti` and `repetti:differenze` commands (§ 11.3), migrations `010` and `011` (§ 11.4) |
 | 2.6 | 2026-12-23 | Antonio Orfitelli | Households moved back to the place of their original codes: Santo Spirito gonfaloni, podesteria of Lari and Crespina, Pisa's Cittadini salvatici (§ 11.1), migrations `012` and `013`, tests (§ 10); invalidation also clears the statistics and map caches (§ 4.15) |
 | 2.7 | 2026-12-23 | Antonio Orfitelli | Special age codes (§ 8.1): migration `014`, notes in exports, typos in lookup labels, tests (§ 10) |

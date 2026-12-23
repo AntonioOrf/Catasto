@@ -65,6 +65,13 @@ describe("pagina della mappa", () => {
     expect(screen.getByText(/Non in mappa: 20 fuochi in 2 luoghi/)).toBeTruthy();
   });
 
+  it("elenca le certezze dalla più alla meno precisa e cita le fonti delle coordinate", () => {
+    renderPagina();
+    const nomi = screen.getAllByRole("checkbox").map((c) => c.closest("label")?.querySelector(".font-semibold")?.textContent);
+    expect(nomi).toEqual(["Sicura", "Località", "Approssimata", "Solo piviere"]);
+    expect(screen.getByText(/RETORE, Regione Toscana \(CC BY\)/)).toBeTruthy();
+  });
+
   it("filtra per certezza e per numero minimo di fuochi", () => {
     renderPagina();
     fireEvent.click(screen.getByLabelText(/Approssimata/));
