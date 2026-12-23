@@ -19,17 +19,17 @@
 -- se ha i codici originali e il luogo di partenza attesi: la migrazione non ha
 -- effetto su copie del dump già corrette o con altri dati.
 
-INSERT INTO t_quartieri (id_quartiere, nome_quartiere)
+INSERT IGNORE INTO t_quartieri (id_quartiere, nome_quartiere)
 SELECT 35, 'Cittadini salvatici' FROM t_serie WHERE id_serie = 18 AND nome_serie = 'Città di Pisa';
 
 -- Luoghi mancanti: Scala nel 1427, i Cittadini salvatici, San Giovanni senza gonfalone.
-INSERT INTO t_struttura_catastale (id_registrazione, id_serie, id_quartiere, id_piviere, id_popolo)
+INSERT IGNORE INTO t_struttura_catastale (id_registrazione, id_serie, id_quartiere, id_piviere, id_popolo)
 SELECT 1754, 1, 4, id_piviere, NULL FROM t_pivieri WHERE id_piviere = 16 AND nome_piviere = 'Gonfalone Scala';
 
-INSERT INTO t_struttura_catastale (id_registrazione, id_serie, id_quartiere, id_piviere, id_popolo)
+INSERT IGNORE INTO t_struttura_catastale (id_registrazione, id_serie, id_quartiere, id_piviere, id_popolo)
 SELECT 1755, 18, id_quartiere, NULL, NULL FROM t_quartieri WHERE id_quartiere = 35 AND nome_quartiere = 'Cittadini salvatici';
 
-INSERT INTO t_struttura_catastale (id_registrazione, id_serie, id_quartiere, id_piviere, id_popolo)
+INSERT IGNORE INTO t_struttura_catastale (id_registrazione, id_serie, id_quartiere, id_piviere, id_popolo)
 SELECT 1756, id_serie, 3, NULL, NULL FROM t_serie WHERE id_serie = 2 AND nome_serie = 'Firenze 1428-1429 (Secondi Ufficiali)';
 
 -- Nicchio, Ferza e Drago verde del 1427 sono di Santo Spirito.

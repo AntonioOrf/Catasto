@@ -53,7 +53,8 @@ backend-catasto/
 │   ├── 007_luoghi_geo_automatici.sql # automatic matches with Repetti (from db:import-luoghi --sql)
 │   ├── 008_segnalazioni_luoghi.sql # reports on places: `localizzazione` type, `id_registrazione` column
 │   ├── 009_archivio_nazionale.sql # volumes on the Portale Archivi Nazionali: ICAR id → volume page and IIIF manifest
-│   └── 012_correzione_luoghi.sql # households assigned to the wrong place: Santo Spirito, Lari, Pisa (§ 11.1)
+│   ├── 012_correzione_luoghi.sql # households assigned to the wrong place: Santo Spirito, Lari, Pisa (§ 11.1)
+│   └── 013_chiavi_santo_spirito.sql # chiave_nomi of the Santo Spirito gonfaloni, after 012
 └── src/
     ├── server.ts                  # Express bootstrap: helmet, CORS, rate limit, routes, /health
     ├── config/db.ts               # mysql2 pool (connectionLimit 50, optional TLS)
@@ -185,7 +186,7 @@ Economic values (*fortune* (property), credit, credit in the Monte, taxable asse
 | GET | `/api/catasto/manifest/:id` | public, 30 req/15 min | Pages of the digitised volume (IIIF) |
 | GET | `/api/catasto/scheda/:id` | public, 30 req/15 min | Redirect (302) to the volume page on the Portale Archivi Nazionali |
 | GET | `/api/filters` | public | Filter options |
-| POST | `/api/filters/cache/invalidate` | admin | Clears the filter options cache and the translations cache |
+| POST | `/api/filters/cache/invalidate` | admin | Clears the filter, translation, manifest, statistics and map caches |
 | GET | `/api/parenti/:id` | public | Members of the household |
 | GET | `/api/mestieri` | public (API) | Raw list of occupations, for API users |
 | GET | `/api/mappa/luoghi` | public, 150 req/15 min | Map places with aggregates of the simple search |
@@ -420,7 +421,7 @@ A non-existent household returns `[]`.
 
 ### 4.15 Cache invalidation: `POST /api/filters/cache/invalidate`
 
-Admin route (header `Authorization: Bearer <ADMIN_TOKEN>`, same `adminLimiter` as the others). Clears the filter options cache, the translations cache and the IIIF manifest cache: the next request reloads them from the DB. Use it after re-importing the dump or importing translations, so as not to wait for expiry (`FILTERS_CACHE_TTL`, one hour by default) or restart the backend.
+Admin route (header `Authorization: Bearer <ADMIN_TOKEN>`, same `adminLimiter` as the others). Clears the filter options, translations, IIIF manifest, statistics and map caches: the next request reloads them from the DB. Use it after re-importing the dump or importing translations, so as not to wait for expiry (`FILTERS_CACHE_TTL`, one hour by default) or restart the backend.
 
 With `SHARED_STATE=mysql` the request reaches a single instance, which increments the generation in `cache_generazioni`; the others re-read it at most every 30 seconds, on the first `/api` request, and clear their own caches if it has changed (`src/services/cache-sync.service.ts`). The check is driven by requests rather than a timer, so it also works on Vercel.
 
@@ -806,7 +807,7 @@ TEST_DB_NAME=catasto_test
 npm run test:integration -w catasto-backend
 ```
 
-The tests in `segnalazioni.test.ts` create a location report on a place of the test dump, check the stored current position and that accepting it leaves `luoghi_geo` unchanged, and that a non-existent place gives `400`. `correzione-luoghi.test.ts` runs migration `012` on temporary tables holding the dump rows it concerns.
+The tests in `segnalazioni.test.ts` create a location report on a place of the test dump, check the stored current position and that accepting it leaves `luoghi_geo` unchanged, and that a non-existent place gives `400`. `correzione-luoghi.test.ts` runs migrations `012` and `013`, also twice in a row, on temporary tables holding the dump rows they concern.
 
 In CI they run in a dedicated job with the GitHub Actions `mysql:8.0` service.
 
@@ -844,7 +845,7 @@ Another known anomaly, without a per-row warning: `t_quartieri` contains duplica
 | 1 | San Gimignano under Santa Croce | City of San Gimignano (1647) |
 | 1 | Florence 1428-1429, San Giovanni without a gonfalone, under Nicchio | Place 1756 |
 
-`t_mappa_conversione` stays as in the dump. There are now 1,756 places.
+`t_mappa_conversione` stays as in the dump. There are now 1,756 places. Migration `013` brings `luoghi_geo.chiave_nomi` of Nicchio, Ferza and Drago verde in line with the added quarter. Both can be run again with no effect.
 
 ### 11.2 Places from Repetti's Dictionary
 
@@ -934,4 +935,4 @@ The import is transactional and rejects the whole file if a row is inconsistent 
 | 2.2 | 2026-11-01 | Pasquale Ruotolo | Several instances: `SHARED_STATE`, rate limiting and cache invalidation on MySQL, migration lock, `/health/live` and `/health/ready` |
 | 2.3 | 2026-11-01 | Pasquale Ruotolo | Places for the map: `db:export-luoghi`, geographic data anomalies (§ 11.1), places from Repetti (§ 11.2) and matching (§ 11.3), `luoghi_geo` table and map API (§ 4.18, § 11.4) |
 | 2.4 | 2026-11-01 | Pasquale Ruotolo | Location reports on map places: `localizzazione` type and `id_registrazione` field (§ 6.1, § 6.5), migration `008`, moderation and correction flow with `db:import-luoghi`, `id_registrazione` in the table view (§ 4.5), tests (§ 10) |
-| 2.6 | 2026-12-23 | Antonio Orfitelli | Households moved back to the place of their original codes: Santo Spirito gonfaloni, podesteria of Lari and Crespina, Pisa's Cittadini salvatici (§ 11.1), migration `012`, tests (§ 10) |
+| 2.6 | 2026-12-23 | Antonio Orfitelli | Households moved back to the place of their original codes: Santo Spirito gonfaloni, podesteria of Lari and Crespina, Pisa's Cittadini salvatici (§ 11.1), migrations `012` and `013`, tests (§ 10); invalidation also clears the statistics and map caches (§ 4.15) |

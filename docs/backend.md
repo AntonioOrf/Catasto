@@ -53,7 +53,8 @@ backend-catasto/
 │   ├── 007_luoghi_geo_automatici.sql # abbinamenti automatici con il Repetti (da db:import-luoghi --sql)
 │   ├── 008_segnalazioni_luoghi.sql # segnalazioni sui luoghi: tipo `localizzazione`, colonna `id_registrazione`
 │   ├── 009_archivio_nazionale.sql # volumi sul Portale Archivi Nazionali: id ICAR → scheda e manifest IIIF
-│   └── 012_correzione_luoghi.sql # fuochi attribuiti al luogo sbagliato: Santo Spirito, Lari, Pisa (§ 11.1)
+│   ├── 012_correzione_luoghi.sql # fuochi attribuiti al luogo sbagliato: Santo Spirito, Lari, Pisa (§ 11.1)
+│   └── 013_chiavi_santo_spirito.sql # chiave_nomi dei gonfaloni di Santo Spirito, dopo la 012
 └── src/
     ├── server.ts                  # bootstrap Express: helmet, CORS, rate limit, rotte, /health
     ├── config/db.ts               # pool mysql2 (connectionLimit 50, TLS opzionale)
@@ -185,7 +186,7 @@ I valori economici (fortune, credito, credito ai Monti, imponibile, deduzioni) s
 | GET | `/api/catasto/manifest/:id` | pubblico, 30 req/15 min | Pagine del volume digitalizzato (IIIF) |
 | GET | `/api/catasto/scheda/:id` | pubblico, 30 req/15 min | Rinvio (302) alla scheda del volume sul Portale Archivi Nazionali |
 | GET | `/api/filters` | pubblico | Opzioni per i filtri |
-| POST | `/api/filters/cache/invalidate` | admin | Svuota la cache delle opzioni dei filtri e delle traduzioni |
+| POST | `/api/filters/cache/invalidate` | admin | Svuota le cache di filtri, traduzioni, manifest, statistiche e mappa |
 | GET | `/api/parenti/:id` | pubblico | Membri del fuoco |
 | GET | `/api/mestieri` | pubblico (API) | Elenco grezzo dei mestieri, per chi usa l'API |
 | GET | `/api/mappa/luoghi` | pubblico, 150 req/15 min | Luoghi della mappa con gli aggregati della ricerca semplice |
@@ -420,7 +421,7 @@ Un fuoco inesistente restituisce `[]`.
 
 ### 4.15 Invalidazione della cache: `POST /api/filters/cache/invalidate`
 
-Rotta admin (header `Authorization: Bearer <ADMIN_TOKEN>`, stesso `adminLimiter` delle altre). Svuota la cache delle opzioni dei filtri, quella delle traduzioni e quella dei manifest IIIF: la richiesta successiva le rilegge dal DB. Serve dopo un reimport del dump o un import di traduzioni, per non aspettare la scadenza (`FILTERS_CACHE_TTL`, di default un'ora) né riavviare il backend.
+Rotta admin (header `Authorization: Bearer <ADMIN_TOKEN>`, stesso `adminLimiter` delle altre). Svuota le cache delle opzioni dei filtri, delle traduzioni, dei manifest IIIF, delle statistiche e della mappa: la richiesta successiva le rilegge dal DB. Serve dopo un reimport del dump o un import di traduzioni, per non aspettare la scadenza (`FILTERS_CACHE_TTL`, di default un'ora) né riavviare il backend.
 
 Con `SHARED_STATE=mysql` la richiesta arriva a una sola istanza, che incrementa la generazione in `cache_generazioni`; le altre la rileggono al più ogni 30 secondi, alla prima richiesta `/api`, e svuotano le proprie cache se è cambiata (`src/services/cache-sync.service.ts`). Il controllo è legato alle richieste e non a un timer, quindi funziona anche su Vercel.
 
@@ -803,7 +804,7 @@ TEST_DB_NAME=catasto_test
 npm run test:integration -w catasto-backend
 ```
 
-I test di `segnalazioni.test.ts` creano una segnalazione di localizzazione su un luogo del dump di prova, controllano la posizione attuale salvata e che accettarla non cambi `luoghi_geo`, e che un luogo inesistente dia `400`. `correzione-luoghi.test.ts` esegue la migrazione `012` su tabelle temporanee con le righe del dump che la riguardano.
+I test di `segnalazioni.test.ts` creano una segnalazione di localizzazione su un luogo del dump di prova, controllano la posizione attuale salvata e che accettarla non cambi `luoghi_geo`, e che un luogo inesistente dia `400`. `correzione-luoghi.test.ts` esegue le migrazioni `012` e `013`, anche due volte di seguito, su tabelle temporanee con le righe del dump che le riguardano.
 
 In CI girano in un job dedicato con il servizio `mysql:8.0` di GitHub Actions.
 
@@ -841,7 +842,7 @@ Altra anomalia nota, senza avviso per riga: `t_quartieri` contiene doppioni (4 e
 | 1 | San Gimignano sotto Santa Croce | Città di San Gimignano (1647) |
 | 1 | Firenze 1428-1429, San Giovanni senza gonfalone, sotto il Nicchio | Luogo 1756 |
 
-`t_mappa_conversione` resta com'è nel dump. I luoghi diventano 1.756.
+`t_mappa_conversione` resta com'è nel dump. I luoghi diventano 1.756. La `013` allinea `luoghi_geo.chiave_nomi` di Nicchio, Ferza e Drago verde al quartiere aggiunto. Entrambe si possono rieseguire senza effetti.
 
 ### 11.2 Luoghi del Dizionario del Repetti
 
@@ -931,4 +932,4 @@ L'import è transazionale e rifiuta il file intero se una riga è incoerente (ce
 | 2.2 | 2026-11-01 | Pasquale Ruotolo | Più istanze: `SHARED_STATE`, rate limit e invalidazione delle cache su MySQL, lock delle migrazioni, `/health/live` e `/health/ready` |
 | 2.3 | 2026-11-01 | Pasquale Ruotolo | Luoghi per la mappa: `db:export-luoghi`, anomalie dei dati geografici (§ 11.1), luoghi del Repetti (§ 11.2) e abbinamento (§ 11.3), tabella `luoghi_geo` e API della mappa (§ 4.18, § 11.4) |
 | 2.4 | 2026-11-01 | Pasquale Ruotolo | Segnalazioni di localizzazione sui luoghi della mappa: tipo `localizzazione` e campo `id_registrazione` (§ 6.1, § 6.5), migrazione `008`, moderazione e flusso di correzione con `db:import-luoghi`, `id_registrazione` nella vista tabella (§ 4.5), test (§ 10) |
-| 2.6 | 2026-12-23 | Antonio Orfitelli | Fuochi riportati al luogo dei codici originali: gonfaloni di Santo Spirito, podesteria di Lari e Crespina, Cittadini salvatici di Pisa (§ 11.1), migrazione `012`, test (§ 10) |
+| 2.6 | 2026-12-23 | Antonio Orfitelli | Fuochi riportati al luogo dei codici originali: gonfaloni di Santo Spirito, podesteria di Lari e Crespina, Cittadini salvatici di Pisa (§ 11.1), migrazioni `012` e `013`, test (§ 10); l'invalidazione svuota anche le cache di statistiche e mappa (§ 4.15) |

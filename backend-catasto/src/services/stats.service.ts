@@ -136,7 +136,7 @@ export class StatsService {
     return this.run(buildQueryFromAst(ast), lang);
   }
 
-  /** Per i test. */
+  /** Usata da cache-sync.service.ts (invalidazione) e dai test. */
   static clearCache(): void {
     cache.clear();
   }
