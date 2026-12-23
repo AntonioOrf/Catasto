@@ -1,4 +1,4 @@
-import { countConditions, type QueryGroup, type QueryNode } from "@catasto/shared";
+import { countConditions, type FiltroLuogo, type QueryGroup, type QueryNode } from "@catasto/shared";
 import { decodeAst, encodeAst } from "../../catasto/lib/query-share";
 import { SIMPLE_FILTER_PARAMS, buildParams, type SearchParams, type SimpleFilters } from "../../catasto/lib/simple-filters";
 import { gonfaloneDelLuogo } from "./gonfaloni";
@@ -61,24 +61,35 @@ export function conGonfalone(search: string, id: number | null): string {
   return query ? `?${query}` : "";
 }
 
+/** La stessa ricerca con la scheda di un luogo aperta: ci si ritorna con «indietro». */
+export function conLuogo(search: string, id: number): string {
+  const params = new URLSearchParams(search);
+  params.delete(GONFALONE);
+  params.set(LUOGO, String(id));
+  return `?${params}`;
+}
+
 /**
- * I filtri della mappa ristretti a un gonfalone, per la Consultazione.
- * Basta `piviere`: l'id del gonfalone è lo stesso nelle tre serie, quindi il
- * numero di fuochi coincide con quello della scheda.
+ * I filtri della mappa ristretti a un luogo, per la Consultazione: il numero
+ * di fuochi coincide con quello della scheda. Per un gonfalone basta
+ * `piviere`, il cui id è lo stesso nelle tre serie.
  */
-export function filtriDelGonfalone(filtri: Record<string, string>, id: number): SimpleFilters {
-  const parametri = { ...filtri, piviere: String(id) } as Record<string, string>;
+export function filtriDelLuogo(filtri: Record<string, string>, livelli: FiltroLuogo): SimpleFilters {
+  const parametri: Record<string, string> = { ...filtri };
+  for (const [nome, id] of Object.entries(livelli)) parametri[nome] = String(id);
   return Object.fromEntries(
     Object.entries(SIMPLE_FILTER_PARAMS).map(([chiave, nome]) => [chiave, parametri[nome] ?? ""]),
   ) as SimpleFilters;
 }
 
-/** Come `filtriDelGonfalone`, per la ricerca avanzata: la condizione si aggiunge a quelle attive. */
-export function astDelGonfalone(ast: QueryGroup, id: number): QueryGroup {
-  const condizione: QueryNode = { kind: "condition", field: "piviere", operator: "eq", value: String(id) };
+/** Come `filtriDelLuogo`, per la ricerca avanzata: le condizioni si aggiungono a quelle attive. */
+export function astDelLuogo(ast: QueryGroup, livelli: FiltroLuogo): QueryGroup {
+  const condizioni = Object.entries(livelli).map(
+    ([field, id]): QueryNode => ({ kind: "condition", field, operator: "eq", value: String(id) }),
+  );
   // Un gruppo in più solo se serve: la profondità dell'AST è limitata.
-  if (ast.op === "AND" && !ast.not) return { ...ast, children: [...ast.children, condizione] };
-  return { kind: "group", op: "AND", children: [ast, condizione] };
+  if (ast.op === "AND" && !ast.not) return { ...ast, children: [...ast.children, ...condizioni] };
+  return { kind: "group", op: "AND", children: [ast, ...condizioni] };
 }
 
 /** Link alla mappa con i fuochi della ricerca corrente (ordinamento e raccolta esclusi). */

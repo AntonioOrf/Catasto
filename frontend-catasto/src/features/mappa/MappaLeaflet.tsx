@@ -60,6 +60,8 @@ export interface FirenzeSullaMappa {
   colore: (g: GonfaloneConDati) => string;
   scelto: number | null;
   onScegli: (id: number) => void;
+  /** Clic destro su una zona: i suoi fuochi. */
+  onVediFuochi: (g: GonfaloneConDati) => void;
   /** Numero già formattato e nome accessibile del simbolo. */
   numero: string;
   etichettaSimbolo: string;
@@ -83,6 +85,10 @@ interface Props {
   centraSu?: { lat: number; lng: number; zoom?: number } | null;
   /** Avanzamento del fondo Inghirami (solo quando è attivo). */
   onStatoSfondo?: (stato: StatoSfondo) => void;
+  /** Clic destro (o pressione lunga) su un luogo: i suoi fuochi. */
+  onVediFuochi?: (l: LuogoMappa) => void;
+  /** Riga del suggerimento che spiega il clic destro. */
+  suggerimento?: string;
   firenze?: FirenzeSullaMappa | null;
   inquadra?: Inquadra | null;
   /** La vista è entrata in città o ne è uscita (zoom e posizione). */
@@ -107,6 +113,21 @@ function vai(m: L.Map, riquadro: L.LatLngBoundsExpression) {
   else m.flyToBounds(riquadro, { duration: 1.1 });
 }
 
+/** Il clic destro si suggerisce solo a chi ha un mouse. */
+const colMouse = () => window.matchMedia?.("(hover: hover)").matches ?? false;
+
+function targhetta(testo: string, suggerimento?: string): HTMLElement {
+  const nodo = document.createElement("div");
+  nodo.textContent = testo;
+  if (suggerimento && colMouse()) {
+    const riga = document.createElement("div");
+    riga.textContent = suggerimento;
+    riga.style.opacity = "0.75";
+    nodo.append(riga);
+  }
+  return nodo;
+}
+
 const scritta = (testo: string, classe: string) => {
   const nodo = document.createElement("span");
   nodo.textContent = testo;
@@ -119,7 +140,7 @@ const scritta = (testo: string, classe: string) => {
  * OpenStreetMap o Inghirami. La mappa si crea una volta; luoghi, colori e
  * fondo si aggiornano senza ricrearla.
  */
-export default function MappaLeaflet({ luoghi, colore, sfondo, selezionato, onSeleziona, coloreSelezione, etichetta, centraSu, onStatoSfondo, firenze, inquadra, onDentro, onApriFirenze }: Props) {
+export default function MappaLeaflet({ luoghi, colore, sfondo, selezionato, onSeleziona, coloreSelezione, etichetta, centraSu, onStatoSfondo, onVediFuochi, suggerimento, firenze, inquadra, onDentro, onApriFirenze }: Props) {
   const contenitore = useRef<HTMLDivElement>(null);
   const mappa = useRef<L.Map | null>(null);
   const strati = useRef<{ osm: L.TileLayer; inghirami: L.TileLayer.WMS; cerchi: L.LayerGroup; citta: L.LayerGroup } | null>(null);
@@ -129,6 +150,10 @@ export default function MappaLeaflet({ luoghi, colore, sfondo, selezionato, onSe
   onDentroRef.current = onDentro;
   const onApriRef = useRef(onApriFirenze);
   onApriRef.current = onApriFirenze;
+  const onVediRef = useRef(onVediFuochi);
+  onVediRef.current = onVediFuochi;
+  const onVediGonfaloneRef = useRef(firenze?.onVediFuochi);
+  onVediGonfaloneRef.current = firenze?.onVediFuochi;
   const onScegliRef = useRef(firenze?.onScegli);
   onScegliRef.current = firenze?.onScegli;
   const onSelezionaRef = useRef(onSeleziona);
@@ -241,9 +266,13 @@ export default function MappaLeaflet({ luoghi, colore, sfondo, selezionato, onSe
       const pieno = g.id === firenze.scelto ? 0.85 : firenze.scelto === null ? 0.55 : 0.4;
       L.polygon(poligono, { ...stile, color: "#ffffff", weight: 1.5, fillColor: c, fillOpacity: pieno })
         .on("click", () => onScegliRef.current?.(g.id))
+        .on("contextmenu", (e) => {
+          L.DomEvent.preventDefault(e.originalEvent);
+          if (g.fuochi > 0) onVediGonfaloneRef.current?.(g);
+        })
         .on("mouseover", (e) => (e.target as L.Polygon).setStyle({ fillOpacity: Math.min(0.9, pieno + 0.18) }))
         .on("mouseout", (e) => (e.target as L.Polygon).setStyle({ fillOpacity: pieno }))
-        .bindTooltip(`${g.nome} · ${firenze.fmt(g.fuochi)}`, { sticky: true, direction: "top" })
+        .bindTooltip(() => targhetta(`${g.nome} · ${firenze.fmt(g.fuochi)}`, g.fuochi > 0 ? suggerimento : undefined), { sticky: true, direction: "top" })
         .addTo(s.citta);
     }
     L.polyline(confiniQuartieri(), { ...stile, color: "#ffffff", weight: 4, interactive: false }).addTo(s.citta);
@@ -258,7 +287,7 @@ export default function MappaLeaflet({ luoghi, colore, sfondo, selezionato, onSe
         L.marker(g.etichetta, { ...nomi, icon: scritta(g.nome, g.id === firenze.scelto ? "scelto" : "") }).addTo(s.citta);
       }
     }
-  }, [firenze, dentro, vista]);
+  }, [firenze, dentro, vista, suggerimento]);
 
   useEffect(() => {
     if (centraSu) mappa.current?.setView([centraSu.lat, centraSu.lng], centraSu.zoom ?? ZOOM_LUOGO);
@@ -280,10 +309,15 @@ export default function MappaLeaflet({ luoghi, colore, sfondo, selezionato, onSe
         fillOpacity: scelto ? 0.75 : 0.45,
       })
         .on("click", () => onSelezionaRef.current(l.id))
-        .bindTooltip(`${l.nome} · ${l.fuochi}`, { direction: "top" })
+        .on("contextmenu", (e) => {
+          L.DomEvent.preventDefault(e.originalEvent);
+          if (l.filtro) onVediRef.current?.(l);
+          else onSelezionaRef.current(l.id);
+        })
+        .bindTooltip(() => targhetta(`${l.nome} · ${l.fuochi}`, l.filtro ? suggerimento : undefined), { direction: "top" })
         .addTo(s.cerchi);
     }
-  }, [luoghi, colore, selezionato, coloreSelezione]);
+  }, [luoghi, colore, selezionato, coloreSelezione, suggerimento]);
 
   return <div ref={contenitore} className="h-full w-full" role="region" aria-label={etichetta} />;
 }

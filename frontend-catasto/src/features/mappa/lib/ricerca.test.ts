@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { emptyGroup, type QueryGroup } from "@catasto/shared";
 import { encodeAst } from "../../catasto/lib/query-share";
 import { EMPTY_SIMPLE_FILTERS, type SearchParams } from "../../catasto/lib/simple-filters";
-import { astDelGonfalone, conGonfalone, filtriDelGonfalone, ricercaDaUrl, urlLuogo, urlMappa } from "./ricerca";
+import { astDelLuogo, conGonfalone, conLuogo, filtriDelLuogo, ricercaDaUrl, urlLuogo, urlMappa } from "./ricerca";
 
 const ast: QueryGroup = {
   kind: "group",
@@ -80,7 +80,7 @@ describe("gonfalone", () => {
   });
 
   it("la Consultazione riceve i filtri della mappa più il gonfalone", () => {
-    expect(filtriDelGonfalone({ mestiere: "3", creditoM_min: "10" }, 14)).toEqual({
+    expect(filtriDelLuogo({ mestiere: "3", creditoM_min: "10" }, { piviere: 14 })).toEqual({
       ...EMPTY_SIMPLE_FILTERS,
       filterMestiere: "3",
       filterCreditoMMin: "10",
@@ -88,10 +88,21 @@ describe("gonfalone", () => {
     });
   });
 
+  it("un luogo del contado porta tutti i suoi livelli, che vincono su quelli attivi", () => {
+    expect(filtriDelLuogo({ serie: "1,2", mestiere: "3" }, { serie: 2, piviere: 40, popolo: 512 })).toEqual({
+      ...EMPTY_SIMPLE_FILTERS,
+      filterMestiere: "3",
+      filterSerie: "2",
+      filterPiviere: "40",
+      filterPopolo: "512",
+    });
+    expect(conLuogo("?mestiere=3&gonfalone=14", 9)).toBe("?mestiere=3&luogo=9");
+  });
+
   it("alla ricerca avanzata si aggiunge una condizione, senza cambiare il senso delle altre", () => {
     const condizione = { kind: "condition", field: "piviere", operator: "eq", value: "14" };
-    expect(astDelGonfalone(ast, 14).children).toEqual([...ast.children, condizione]);
+    expect(astDelLuogo(ast, { piviere: 14 }).children).toEqual([...ast.children, condizione]);
     const oppure: QueryGroup = { ...ast, op: "OR" };
-    expect(astDelGonfalone(oppure, 14)).toEqual({ kind: "group", op: "AND", children: [oppure, condizione] });
+    expect(astDelLuogo(oppure, { piviere: 14 })).toEqual({ kind: "group", op: "AND", children: [oppure, condizione] });
   });
 });

@@ -25,7 +25,12 @@ export interface LuogoMappa {
   quota_migrazione: number;
   /** Membri registrati per fuoco, in media. */
   ampiezza_media: number;
+  /** Filtri geografici che danno esattamente i fuochi del luogo; assente se nessuna combinazione lo isola. */
+  filtro?: FiltroLuogo;
 }
+
+/** Id dei livelli che il luogo ha: gli stessi parametri della ricerca. */
+export type FiltroLuogo = Partial<Record<"serie" | "quartiere" | "piviere" | "popolo", number>>;
 
 /** Fuochi di un gonfalone di Firenze nella ricerca, sommati sulle tre serie (1427, 1428-29, 1429-30). */
 export interface GonfaloneMappa {

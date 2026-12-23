@@ -1,3 +1,4 @@
+import type { FiltroLuogo } from "@catasto/shared";
 import pool from "../config/db.js";
 import { buildFrom } from "./fuoco.model.js";
 import { num, type StatsFilters } from "./stats.model.js";
@@ -28,6 +29,8 @@ export interface GeoLuogo {
   piviere: string | null;
   popolo: string | null;
   quartiere: string | null;
+  /** Livelli geografici presenti nel luogo. */
+  livelli: FiltroLuogo;
 }
 
 export class MappaModel {
@@ -58,7 +61,8 @@ export class MappaModel {
   static async luoghi(): Promise<GeoLuogo[]> {
     const [rows]: any = await pool.query(`
       SELECT ts.id_registrazione AS id, lg.lat, lg.lng, lg.certezza, lg.nome_moderno,
-        tser.nome_serie AS serie, tpi.nome_piviere AS piviere, tp.nome_popolo AS popolo, tq.nome_quartiere AS quartiere
+        tser.nome_serie AS serie, tpi.nome_piviere AS piviere, tp.nome_popolo AS popolo, tq.nome_quartiere AS quartiere,
+        ts.id_serie, ts.id_quartiere, ts.id_piviere, ts.id_popolo
       FROM t_struttura_catastale ts
       LEFT JOIN luoghi_geo lg ON lg.id_registrazione = ts.id_registrazione
       LEFT JOIN t_serie tser ON tser.id_serie = ts.id_serie
@@ -75,6 +79,9 @@ export class MappaModel {
       piviere: r.piviere ?? null,
       popolo: r.popolo ?? null,
       quartiere: r.quartiere ?? null,
+      livelli: Object.fromEntries(
+        (["serie", "quartiere", "piviere", "popolo"] as const).flatMap((k) => (Number(r[`id_${k}`]) > 0 ? [[k, Number(r[`id_${k}`])]] : [])),
+      ),
     }));
   }
 }

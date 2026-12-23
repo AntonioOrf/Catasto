@@ -5,7 +5,7 @@ vi.mock("../config/db.js", () => ({ default: {} }));
 const model = vi.hoisted(() => ({ aggregati: vi.fn(), luoghi: vi.fn() }));
 vi.mock("../models/mappa.model.js", () => ({ MappaModel: model }));
 
-const { MappaService, componiMappa, nomeLuogo } = await import("./mappa.service.js");
+const { MappaService, componiMappa, filtriDeiLuoghi, nomeLuogo } = await import("./mappa.service.js");
 
 const geo = (id: number, extra: Record<string, unknown> = {}) => ({
   id,
@@ -17,6 +17,7 @@ const geo = (id: number, extra: Record<string, unknown> = {}) => ({
   piviere: "Piv. di San Piero in Bossolo",
   popolo: "Pop. S. Maria a Marcialla",
   quartiere: "Quart. di Santo Spirito",
+  livelli: { serie: 1, quartiere: 2, piviere: 3, popolo: id },
   ...extra,
 });
 const agg = (id: number, fuochi: number, extra: Record<string, unknown> = {}) => ({
@@ -52,6 +53,22 @@ describe("componiMappa", () => {
   it("ordina per fuochi decrescenti", () => {
     const m = componiMappa([agg(1, 3), agg(2, 9)], [geo(1), geo(2)], true);
     expect(m.luoghi.map((l) => l.id)).toEqual([2, 1]);
+  });
+});
+
+describe("filtriDeiLuoghi", () => {
+  it("dà i livelli che isolano il luogo e tace quando prenderebbero anche altri fuochi", () => {
+    const f = filtriDeiLuoghi([
+      { id: 1, livelli: { serie: 1, piviere: 3, popolo: 10 } },
+      { id: 2, livelli: { serie: 1, piviere: 3, popolo: 11 } },
+      // Senza popolo: serie 1 + piviere 3 comprende anche i luoghi 1 e 2.
+      { id: 3, livelli: { serie: 1, piviere: 3 } },
+      { id: 4, livelli: { serie: 2 } },
+      { id: 5, livelli: {} },
+    ]);
+    expect(f.get(1)).toEqual({ serie: 1, piviere: 3, popolo: 10 });
+    expect(f.get(4)).toEqual({ serie: 2 });
+    expect([3, 5].some((id) => f.has(id))).toBe(false);
   });
 });
 

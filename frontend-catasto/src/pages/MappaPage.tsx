@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import type { LuogoMappa } from "@catasto/shared";
+import { ArrowRight } from "lucide-react";
+import type { FiltroLuogo, LuogoMappa } from "@catasto/shared";
 import Header from "../components/layout/Header";
 import Footer from "../components/layout/Footer";
 import { useLanguage, useT } from "../i18n";
@@ -28,7 +29,7 @@ import {
   type GonfaloneConDati,
   type Quartiere,
 } from "../features/mappa/lib/gonfaloni";
-import { astDelGonfalone, conGonfalone, filtriDelGonfalone, ricercaDaUrl } from "../features/mappa/lib/ricerca";
+import { astDelLuogo, conGonfalone, conLuogo, filtriDelLuogo, ricercaDaUrl } from "../features/mappa/lib/ricerca";
 import { mappaPageMessages } from "./MappaPage.messages";
 
 /** Colori del tema letti dalle variabili CSS; si rileggono quando cambia il tema (classe `dark`). */
@@ -179,10 +180,22 @@ export default function MappaPage() {
     scegliGonfalone(null);
     setInquadra({ cosa: "toscana" });
   };
-  const vediFuochi = (g: GonfaloneConDati) => {
-    if (ricerca.ast) applyQuery(astDelGonfalone(ricerca.ast, g.id));
-    else applyFilters(filtriDelGonfalone(filtri, g.id));
-    navigate("/");
+  // Prima di uscire l'URL ricorda la scheda: «indietro» la riapre.
+  const apriFuochi = useCallback(
+    (livelli: FiltroLuogo, ritorno: string) => {
+      navigate({ search: ritorno, hash: location.hash }, { replace: true });
+      if (ricerca.ast) applyQuery(astDelLuogo(ricerca.ast, livelli));
+      else applyFilters(filtriDelLuogo(filtri, livelli));
+      navigate("/");
+    },
+    [navigate, location.hash, ricerca.ast, filtri, applyQuery, applyFilters],
+  );
+  const vediFuochi = useCallback(
+    (g: GonfaloneConDati) => apriFuochi({ piviere: g.id }, conGonfalone(location.search, g.id)),
+    [apriFuochi, location.search],
+  );
+  const vediFuochiLuogo = (l: LuogoMappa) => {
+    if (l.filtro) apriFuochi(l.filtro, conLuogo(location.search, l.id));
   };
   const firenzeSullaMappa = useMemo(
     () =>
@@ -192,16 +205,22 @@ export default function MappaPage() {
             colore: coloreGonfalone,
             scelto: gonfaloneScelto,
             onScegli: scegliGonfalone,
+            onVediFuochi: vediFuochi,
             numero: fmt(firenze.fuochi),
             etichettaSimbolo: t("openFlorence", { n: fmt(firenze.fuochi) }),
             fmt: (n: number) => fmt(n),
           }
         : null,
-    [firenze, gonfaloni, coloreGonfalone, gonfaloneScelto, scegliGonfalone, fmt, t],
+    [firenze, gonfaloni, coloreGonfalone, gonfaloneScelto, scegliGonfalone, vediFuochi, fmt, t],
   );
   const luogoMancante = !!dati && (gonfaloneScelto === null || !firenze) && luogoRichiesto !== null && !tutti.some((l) => l.id === luogoRichiesto);
 
   const scelto = tutti.find((l) => l.id === selezionato) ?? null;
+  // La scheda sta sotto i controlli: scelto un cerchio, va portata in vista.
+  const scheda = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (selezionato !== null) scheda.current?.scrollIntoView?.({ block: "nearest" });
+  }, [selezionato]);
   const nFiltri = Object.keys(filtri).length;
   const nonInMappa = {
     fuochi: (dati?.non_localizzati.fuochi ?? 0) - (firenze?.fuochi ?? 0),
@@ -381,7 +400,7 @@ export default function MappaPage() {
                 </p>
               )}
 
-              <section className="flex flex-col gap-2.5 bg-bg-card border border-border-base rounded-lg p-3.5 shadow-xs" aria-live="polite">
+              <section ref={scheda} className="scroll-m-5 flex flex-col gap-2.5 bg-bg-card border border-border-base rounded-lg p-3.5 shadow-xs" aria-live="polite">
                 <h3 className="text-xs small-caps font-semibold text-accent-strong">{t("selected")}</h3>
                 {scelto ? (
                   <div className="flex flex-col gap-1.5 text-sm">
@@ -416,10 +435,20 @@ export default function MappaPage() {
                         </span>
                       ))}
                     </dl>
+                    {scelto.filtro && (
+                      <button
+                        type="button"
+                        onClick={() => vediFuochiLuogo(scelto)}
+                        className="mt-2 min-h-11 px-4 inline-flex items-center justify-between gap-2 rounded-ui bg-primary text-on-primary font-semibold hover:bg-primary/90"
+                      >
+                        {t("seeHouseholds", { n: fmt(scelto.fuochi) })}
+                        <ArrowRight size={18} aria-hidden="true" />
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setSegnalaAperta(true)}
-                      className="mt-2 min-h-11 self-start px-3 border border-border-base rounded-ui text-sm hover:bg-item-hover"
+                      className="mt-1 min-h-11 self-start px-3 border border-border-base rounded-ui text-sm hover:bg-item-hover"
                     >
                       {t("reportLocation")}
                     </button>
@@ -489,6 +518,8 @@ export default function MappaPage() {
               sfondo={sfondo}
               selezionato={selezionato}
               onSeleziona={setSelezionato}
+              onVediFuochi={vediFuochiLuogo}
+              suggerimento={t("rightClick")}
               coloreSelezione={colori.testo}
               etichetta={t("mapLabel")}
               centraSu={centra}
