@@ -5,8 +5,8 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-03` |
-| Versione | 2.4 |
-| Data | 2026-11-01 |
+| Versione | 2.6 |
+| Data | 2026-12-23 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
 | Responsabili | Antonio Orfitelli, Pasquale Ruotolo |
@@ -52,7 +52,8 @@ backend-catasto/
 │   ├── 006_luoghi_geo.sql        # coordinate dei luoghi per la mappa
 │   ├── 007_luoghi_geo_automatici.sql # abbinamenti automatici con il Repetti (da db:import-luoghi --sql)
 │   ├── 008_segnalazioni_luoghi.sql # segnalazioni sui luoghi: tipo `localizzazione`, colonna `id_registrazione`
-│   └── 009_archivio_nazionale.sql # volumi sul Portale Archivi Nazionali: id ICAR → scheda e manifest IIIF
+│   ├── 009_archivio_nazionale.sql # volumi sul Portale Archivi Nazionali: id ICAR → scheda e manifest IIIF
+│   └── 012_correzione_luoghi.sql # fuochi attribuiti al luogo sbagliato: Santo Spirito, Lari, Pisa (§ 11.1)
 └── src/
     ├── server.ts                  # bootstrap Express: helmet, CORS, rate limit, rotte, /health
     ├── config/db.ts               # pool mysql2 (connectionLimit 50, TLS opzionale)
@@ -802,7 +803,7 @@ TEST_DB_NAME=catasto_test
 npm run test:integration -w catasto-backend
 ```
 
-I test di `segnalazioni.test.ts` creano una segnalazione di localizzazione su un luogo del dump di prova, controllano la posizione attuale salvata e che accettarla non cambi `luoghi_geo`, e che un luogo inesistente dia `400`.
+I test di `segnalazioni.test.ts` creano una segnalazione di localizzazione su un luogo del dump di prova, controllano la posizione attuale salvata e che accettarla non cambi `luoghi_geo`, e che un luogo inesistente dia `400`. `correzione-luoghi.test.ts` esegue la migrazione `012` su tabelle temporanee con le righe del dump che la riguardano.
 
 In CI girano in un job dedicato con il servizio `mysql:8.0` di GitHub Actions.
 
@@ -818,17 +819,29 @@ I problemi emersi dalla revisione del codice di settembre 2026 sono stati corret
 
 ### 11.1 Luoghi e anomalie dei dati geografici
 
-La mappa usa come luogo l'`id_registrazione` (combinazione completa serie/quartiere/piviere/popolo): in città il gonfalone, che il dump registra in `id_piviere`; nel contado il popolo; nelle città con un solo record la città intera. Le anomalie del dump **non** vengono corrette nei dati storici: le gestisce la mappa, e `db:export-luoghi` le elenca nella colonna `avvisi` (funzione `avvisiLuogo` in `utils/luoghi-csv.ts`, riusabile dall'API). Valori rilevati sul dump di febbraio 2026:
+La mappa usa come luogo l'`id_registrazione` (combinazione completa serie/quartiere/piviere/popolo): in città il gonfalone, che il dump registra in `id_piviere`; nel contado il popolo; nelle città con un solo record la città intera. Le anomalie elencate qui **non** vengono corrette nei dati storici (fanno eccezione i fuochi nel luogo sbagliato, sotto): le gestisce la mappa, e `db:export-luoghi` le elenca nella colonna `avvisi` (funzione `avvisiLuogo` in `utils/luoghi-csv.ts`, riusabile dall'API). Valori rilevati sul dump di febbraio 2026 dopo la migrazione `012`:
 
 | Avviso | Luoghi | Fuochi | Descrizione e trattamento |
 |---|---|---|---|
-| `quartiere_mancante` | 3 | 1.858 | Serie 1: i gonfaloni di Santo Spirito (Nicchio, Ferza, Drago verde) hanno `id_quartiere` NULL. La mappa li colloca tramite il gonfalone, che determina il quartiere. |
-| `codici_originali_incoerenti` | 15 | 1.679 | In `t_mappa_conversione` la serie originale non è quella del luogo: righe slittate ai confini fra serie. I codici originali di questi luoghi non vanno usati per collegare fonti esterne; la localizzazione usa i nomi. |
-| `codici_originali_assenti` | 5 | 1.271 | Luoghi aggiunti dopo la conversione (id 1749–1753, fra cui la Città di Arezzo). Nessun effetto sulla mappa. |
-| `luogo_aggregato` | 13 | 3.069 | Né piviere né popolo (Cortona, Arezzo, Montepulciano, parte di San Gimignano e Colle): tutti i fuochi cadono su un punto unico, da dichiarare nella scheda del luogo. |
-| `senza_fuochi` | 34 | 0 | Luoghi senza fuochi registrati: la mappa non li mostra. |
+| `quartiere_mancante` | 0 | 0 | Serie 1: prima della `012` i gonfaloni di Santo Spirito (Nicchio, Ferza, Drago verde) avevano `id_quartiere` NULL. |
+| `codici_originali_incoerenti` | 15 | 1.651 | In `t_mappa_conversione` la serie originale non è quella del luogo: righe slittate ai confini fra serie. I codici originali di questi luoghi non vanno usati per collegare fonti esterne; la localizzazione usa i nomi. |
+| `codici_originali_assenti` | 8 | 1.881 | Luoghi aggiunti dopo la conversione (id 1749–1756, fra cui la Città di Arezzo e il gonfalone Scala del 1427). Nessun effetto sulla mappa. |
+| `luogo_aggregato` | 15 | 3.125 | Né piviere né popolo (Cortona, Arezzo, Montepulciano, parte di San Gimignano e Colle): tutti i fuochi cadono su un punto unico, da dichiarare nella scheda del luogo. |
+| `senza_fuochi` | 16 | 0 | Luoghi senza fuochi registrati: la mappa non li mostra. |
 
-Altre anomalie note, senza avviso per riga: nella serie 1 manca il gonfalone **Scala** (presente nelle serie 2 e 7), da dichiarare nella nota metodologica; `t_quartieri` contiene doppioni (4 e 5 Santo Spirito, 2 e 6 Santa Maria Novella), irrilevanti per la mappa perché l'unità è `id_registrazione`.
+Altra anomalia nota, senza avviso per riga: `t_quartieri` contiene doppioni (4 e 5 Santo Spirito, 2 e 6 Santa Maria Novella), irrilevanti per la mappa perché l'unità è `id_registrazione`.
+
+**Fuochi nel luogo sbagliato.** Ogni fuoco conserva i codici della fonte (`Serie_Fuoco`, `Quartiere_Fuoco`, `Gonfalone_Fuoco`, `Popolo_Fuoco`), ma nel dump l'`id_registrazione` viene da `t_mappa_conversione`, slittata in alcuni punti. La migrazione `012` riporta 3.351 fuochi al luogo indicato dal [codice delle località](https://journals.openedition.org/acrh/7458) pubblicato con la fonte; cambia solo il luogo, non nomi, volumi, carte o importi:
+
+| Fuochi | Prima | Dopo |
+|---|---|---|
+| 2.820 | Firenze 1427, Santo Spirito: Scala, Nicchio, Ferza e Drago verde sotto Nicchio, Ferza, Drago verde e Carro | Ciascuno nel suo gonfalone; Scala è il luogo 1754 |
+| 469 | 19 comuni della podesteria di Lari e Crespina sotto cappelle di Pisa, comuni di Peccioli e Colleoli | Ciascuno nel suo comune (1398–1416) |
+| 60 | «Cittadini salvatici» di Pisa sotto la cappella di San Chimento | Luogo 1755 |
+| 1 | San Gimignano sotto Santa Croce | Città di San Gimignano (1647) |
+| 1 | Firenze 1428-1429, San Giovanni senza gonfalone, sotto il Nicchio | Luogo 1756 |
+
+`t_mappa_conversione` resta com'è nel dump. I luoghi diventano 1.756.
 
 ### 11.2 Luoghi del Dizionario del Repetti
 
@@ -918,3 +931,4 @@ L'import è transazionale e rifiuta il file intero se una riga è incoerente (ce
 | 2.2 | 2026-11-01 | Pasquale Ruotolo | Più istanze: `SHARED_STATE`, rate limit e invalidazione delle cache su MySQL, lock delle migrazioni, `/health/live` e `/health/ready` |
 | 2.3 | 2026-11-01 | Pasquale Ruotolo | Luoghi per la mappa: `db:export-luoghi`, anomalie dei dati geografici (§ 11.1), luoghi del Repetti (§ 11.2) e abbinamento (§ 11.3), tabella `luoghi_geo` e API della mappa (§ 4.18, § 11.4) |
 | 2.4 | 2026-11-01 | Pasquale Ruotolo | Segnalazioni di localizzazione sui luoghi della mappa: tipo `localizzazione` e campo `id_registrazione` (§ 6.1, § 6.5), migrazione `008`, moderazione e flusso di correzione con `db:import-luoghi`, `id_registrazione` nella vista tabella (§ 4.5), test (§ 10) |
+| 2.6 | 2026-12-23 | Antonio Orfitelli | Fuochi riportati al luogo dei codici originali: gonfaloni di Santo Spirito, podesteria di Lari e Crespina, Cittadini salvatici di Pisa (§ 11.1), migrazione `012`, test (§ 10) |
