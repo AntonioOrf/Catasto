@@ -90,6 +90,12 @@ export function useCatastoFilters() {
     setSortOrder(sort?.sortOrder ?? DEFAULT_SORT_ORDER);
   }, []);
 
+  /** Sostituisce tutti i filtri semplici (dalla mappa: i suoi filtri più il gonfalone). */
+  const applyFilters = useCallback((next: SimpleFilters) => {
+    setFilters(next);
+    setAdvancedMode(false);
+  }, []);
+
   const resetFilters = useCallback(() => {
     setFilters(EMPTY_SIMPLE_FILTERS);
     setSortBy(DEFAULT_SORT_BY);
@@ -116,6 +122,7 @@ export function useCatastoFilters() {
 
     resetFilters,
     applyQuery,
+    applyFilters,
   };
 }
 

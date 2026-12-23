@@ -1,3 +1,4 @@
+import type { FiltroLuogo } from "@catasto/shared";
 import pool from "../config/db.js";
 import { buildFrom } from "./fuoco.model.js";
 import { num, type StatsFilters } from "./stats.model.js";
@@ -13,6 +14,8 @@ export interface AggregatoLuogo {
   id: number;
   fuochi: number;
   imponibile_medio: number | null;
+  /** Fuochi con l'imponibile: il peso di `imponibile_medio` quando si sommano più luoghi. */
+  con_imponibile: number;
   con_mestiere: number;
   con_migrazione: number;
   ampiezza_media: number;
@@ -28,6 +31,8 @@ export interface GeoLuogo {
   piviere: string | null;
   popolo: string | null;
   quartiere: string | null;
+  /** Livelli geografici presenti nel luogo. */
+  livelli: FiltroLuogo;
 }
 
 export class MappaModel {
@@ -35,7 +40,7 @@ export class MappaModel {
     // mestiere 0 = "non specificato", immigrazione 0 = "Non specificato".
     const sql = `
       SELECT ts.id_registrazione AS id, COUNT(*) AS fuochi,
-        AVG(f.Imponibile_Fuoco) AS imponibile_medio,
+        AVG(f.Imponibile_Fuoco) AS imponibile_medio, COUNT(f.Imponibile_Fuoco) AS con_imponibile,
         SUM(f.Mestiere_Fuoco IS NOT NULL AND f.Mestiere_Fuoco <> 0) AS con_mestiere,
         SUM(f.Immigrazione_Fuoco IS NOT NULL AND f.Immigrazione_Fuoco <> 0) AS con_migrazione,
         AVG(COALESCE(pc.n, 0)) AS ampiezza_media
@@ -48,6 +53,7 @@ export class MappaModel {
       id: Number(r.id),
       fuochi: Number(r.fuochi),
       imponibile_medio: num(r.imponibile_medio),
+      con_imponibile: Number(r.con_imponibile ?? 0),
       con_mestiere: Number(r.con_mestiere ?? 0),
       con_migrazione: Number(r.con_migrazione ?? 0),
       ampiezza_media: num(r.ampiezza_media) ?? 0,
@@ -58,7 +64,8 @@ export class MappaModel {
   static async luoghi(): Promise<GeoLuogo[]> {
     const [rows]: any = await pool.query(`
       SELECT ts.id_registrazione AS id, lg.lat, lg.lng, lg.certezza, lg.nome_moderno,
-        tser.nome_serie AS serie, tpi.nome_piviere AS piviere, tp.nome_popolo AS popolo, tq.nome_quartiere AS quartiere
+        tser.nome_serie AS serie, tpi.nome_piviere AS piviere, tp.nome_popolo AS popolo, tq.nome_quartiere AS quartiere,
+        ts.id_serie, ts.id_quartiere, ts.id_piviere, ts.id_popolo
       FROM t_struttura_catastale ts
       LEFT JOIN luoghi_geo lg ON lg.id_registrazione = ts.id_registrazione
       LEFT JOIN t_serie tser ON tser.id_serie = ts.id_serie
@@ -75,6 +82,9 @@ export class MappaModel {
       piviere: r.piviere ?? null,
       popolo: r.popolo ?? null,
       quartiere: r.quartiere ?? null,
+      livelli: Object.fromEntries(
+        (["serie", "quartiere", "piviere", "popolo"] as const).flatMap((k) => (Number(r[`id_${k}`]) > 0 ? [[k, Number(r[`id_${k}`])]] : [])),
+      ),
     }));
   }
 }

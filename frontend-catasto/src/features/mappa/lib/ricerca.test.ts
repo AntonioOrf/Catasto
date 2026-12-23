@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { emptyGroup, type QueryGroup } from "@catasto/shared";
 import { encodeAst } from "../../catasto/lib/query-share";
 import { EMPTY_SIMPLE_FILTERS, type SearchParams } from "../../catasto/lib/simple-filters";
-import { ricercaDaUrl, urlLuogo, urlMappa } from "./ricerca";
+import { astDelLuogo, conGonfalone, conLuogo, filtriDelLuogo, ricercaDaUrl, urlLuogo, urlMappa } from "./ricerca";
 
 const ast: QueryGroup = {
   kind: "group",
@@ -21,7 +21,7 @@ const search = (extra: Partial<SearchParams> = {}): SearchParams => ({
 
 describe("ricercaDaUrl", () => {
   it("legge i filtri semplici e separa il luogo", () => {
-    expect(ricercaDaUrl("?mestiere=3&luogo=12", "")).toEqual({ filtri: { mestiere: "3" }, ast: null, luogo: 12 });
+    expect(ricercaDaUrl("?mestiere=3&luogo=420", "")).toEqual({ filtri: { mestiere: "3" }, ast: null, luogo: 420, gonfalone: null });
   });
 
   it("ignora un luogo non valido", () => {
@@ -64,5 +64,45 @@ describe("urlLuogo", () => {
   it("apre la scheda del luogo", () => {
     expect(urlLuogo(42)).toBe("/mappa?luogo=42");
     expect(ricercaDaUrl("?luogo=42", "").luogo).toBe(42);
+  });
+});
+
+describe("gonfalone", () => {
+  it("si legge dall'URL o dal luogo di una delle tre serie", () => {
+    expect(ricercaDaUrl("?gonfalone=14&serie=1", "")).toMatchObject({ filtri: { serie: "1" }, gonfalone: 14 });
+    for (const luogo of [1754, 16, 1037]) expect(ricercaDaUrl(`?luogo=${luogo}`, "").gonfalone).toBe(16);
+  });
+
+  it("scegliere o lasciare un gonfalone non tocca i filtri", () => {
+    expect(conGonfalone("?mestiere=3&luogo=5", 14)).toBe("?mestiere=3&gonfalone=14");
+    expect(conGonfalone("?mestiere=3&gonfalone=14", null)).toBe("?mestiere=3");
+    expect(conGonfalone("?gonfalone=14", null)).toBe("");
+  });
+
+  it("la Consultazione riceve i filtri della mappa più il gonfalone", () => {
+    expect(filtriDelLuogo({ mestiere: "3", creditoM_min: "10" }, { piviere: 14 })).toEqual({
+      ...EMPTY_SIMPLE_FILTERS,
+      filterMestiere: "3",
+      filterCreditoMMin: "10",
+      filterPiviere: "14",
+    });
+  });
+
+  it("un luogo del contado porta tutti i suoi livelli, che vincono su quelli attivi", () => {
+    expect(filtriDelLuogo({ serie: "1,2", mestiere: "3" }, { serie: 2, piviere: 40, popolo: 512 })).toEqual({
+      ...EMPTY_SIMPLE_FILTERS,
+      filterMestiere: "3",
+      filterSerie: "2",
+      filterPiviere: "40",
+      filterPopolo: "512",
+    });
+    expect(conLuogo("?mestiere=3&gonfalone=14", 9)).toBe("?mestiere=3&luogo=9");
+  });
+
+  it("alla ricerca avanzata si aggiunge una condizione, senza cambiare il senso delle altre", () => {
+    const condizione = { kind: "condition", field: "piviere", operator: "eq", value: "14" };
+    expect(astDelLuogo(ast, { piviere: 14 }).children).toEqual([...ast.children, condizione]);
+    const oppure: QueryGroup = { ...ast, op: "OR" };
+    expect(astDelLuogo(oppure, { piviere: 14 })).toEqual({ kind: "group", op: "AND", children: [oppure, condizione] });
   });
 });

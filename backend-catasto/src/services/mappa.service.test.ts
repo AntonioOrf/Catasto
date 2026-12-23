@@ -5,7 +5,7 @@ vi.mock("../config/db.js", () => ({ default: {} }));
 const model = vi.hoisted(() => ({ aggregati: vi.fn(), luoghi: vi.fn() }));
 vi.mock("../models/mappa.model.js", () => ({ MappaModel: model }));
 
-const { MappaService, componiMappa, nomeLuogo } = await import("./mappa.service.js");
+const { MappaService, componiMappa, filtriDeiLuoghi, nomeLuogo } = await import("./mappa.service.js");
 
 const geo = (id: number, extra: Record<string, unknown> = {}) => ({
   id,
@@ -17,12 +17,14 @@ const geo = (id: number, extra: Record<string, unknown> = {}) => ({
   piviere: "Piv. di San Piero in Bossolo",
   popolo: "Pop. S. Maria a Marcialla",
   quartiere: "Quart. di Santo Spirito",
+  livelli: { serie: 1, quartiere: 2, piviere: 3, popolo: id },
   ...extra,
 });
 const agg = (id: number, fuochi: number, extra: Record<string, unknown> = {}) => ({
   id,
   fuochi,
   imponibile_medio: 100,
+  con_imponibile: fuochi,
   con_mestiere: fuochi / 2,
   con_migrazione: 0,
   ampiezza_media: 4.5,
@@ -52,6 +54,66 @@ describe("componiMappa", () => {
   it("ordina per fuochi decrescenti", () => {
     const m = componiMappa([agg(1, 3), agg(2, 9)], [geo(1), geo(2)], true);
     expect(m.luoghi.map((l) => l.id)).toEqual([2, 1]);
+  });
+});
+
+describe("Firenze per gonfalone", () => {
+  const citta = (id: number, serie: number, piviere?: number, extra: Record<string, unknown> = {}) =>
+    geo(id, { lat: null, lng: null, certezza: "non_trovata", popolo: null, livelli: { serie, ...(piviere && { piviere }) }, ...extra });
+  const scala = citta(1754, 1, 16);
+
+  it("somma le tre serie di un gonfalone con medie pesate", () => {
+    const { firenze } = componiMappa(
+      [
+        agg(1754, 30, { imponibile_medio: 200, con_imponibile: 10, con_mestiere: 3, ampiezza_media: 4 }),
+        agg(16, 10, { imponibile_medio: 50, con_imponibile: 5, con_mestiere: 5, ampiezza_media: 2 }),
+        agg(1037, 10, { imponibile_medio: null, con_imponibile: 0, con_mestiere: 0, ampiezza_media: 2 }),
+      ],
+      [scala, citta(16, 2, 16), citta(1037, 7, 16)],
+      true,
+    );
+    expect(firenze).toEqual({
+      fuochi: 50,
+      senza_gonfalone: 0,
+      luoghi: 3,
+      gonfaloni: [{ id: 16, fuochi: 50, per_serie: [30, 10, 10], imponibile_medio: 150, quota_mestiere: 0.16, quota_migrazione: 0, ampiezza_media: 3.2 }],
+    });
+  });
+
+  it("conta a parte i fuochi senza gonfalone e lascia fuori gli altri luoghi", () => {
+    const m = componiMappa([agg(1754, 4), agg(1756, 1), agg(1, 10)], [scala, citta(1756, 2), geo(1, { livelli: { serie: 3, popolo: 1 } })], true);
+    expect(m.firenze).toMatchObject({ fuochi: 5, senza_gonfalone: 1, luoghi: 2 });
+    expect(m.non_localizzati).toEqual({ fuochi: 5, luoghi: 2 });
+    expect(m.luoghi.map((l) => l.id)).toEqual([1]);
+  });
+
+  it("un luogo della città con coordinate non è contato due volte", () => {
+    const m = componiMappa([agg(1754, 4)], [citta(1754, 1, 16, { lat: 43.7, lng: 11.2, certezza: "sicura" })], true);
+    expect(m).toMatchObject({ luoghi: [], non_localizzati: { fuochi: 4, luoghi: 1 }, firenze: { fuochi: 4 } });
+  });
+
+  it("manca finché i gonfaloni di Santo Spirito non sono corretti (migrazione 012)", () => {
+    expect(componiMappa([agg(1, 4)], [citta(1, 1, 1)], true).firenze).toBeUndefined();
+  });
+
+  it("con una ricerca senza fuochi in città resta, vuota", () => {
+    expect(componiMappa([], [scala], true).firenze).toEqual({ fuochi: 0, senza_gonfalone: 0, luoghi: 0, gonfaloni: [] });
+  });
+});
+
+describe("filtriDeiLuoghi", () => {
+  it("dà i livelli che isolano il luogo e tace quando prenderebbero anche altri fuochi", () => {
+    const f = filtriDeiLuoghi([
+      { id: 1, livelli: { serie: 1, piviere: 3, popolo: 10 } },
+      { id: 2, livelli: { serie: 1, piviere: 3, popolo: 11 } },
+      // Senza popolo: serie 1 + piviere 3 comprende anche i luoghi 1 e 2.
+      { id: 3, livelli: { serie: 1, piviere: 3 } },
+      { id: 4, livelli: { serie: 2 } },
+      { id: 5, livelli: {} },
+    ]);
+    expect(f.get(1)).toEqual({ serie: 1, piviere: 3, popolo: 10 });
+    expect(f.get(4)).toEqual({ serie: 2 });
+    expect([3, 5].some((id) => f.has(id))).toBe(false);
   });
 });
 

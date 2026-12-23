@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-04` |
-| Version | 2.5 |
+| Version | 2.6 |
 | Date | 2026-12-23 |
 | Status | Approved |
 | Classification | Public |
@@ -285,6 +285,12 @@ After sending, the confirmation "checked by the editorial team" appears: nothing
 
 **Links to the map.** In Browse, the **See on the map** link next to the Table and Statistics tabs opens the map with the current search (`urlMappa`: simple filters or AST; sorting and collection excluded). In the household card, the **Place on the map** link opens `/mappa?luogo=<id_registrazione>` (`urlLuogo`) when the household has a place.
 
+**Florence by gonfalone** (`features/mappa/PannelloFirenze.tsx`, `lib/gonfaloni.ts`). On the map of Tuscany the city is a single symbol, the Florentine lily, with its total number of households. A click, or zoom 13 and above, opens the 16 gonfaloni coloured by quarter (blue Santa Croce, red Santa Maria Novella, green San Giovanni, ochre Santo Spirito instead of white, which would not be readable on the map), and the panel lists the same entries, all reachable from the keyboard. The gonfalone card gives households, share of the city, quarter and indicators. `?gonfalone=<id_piviere>` opens it from the URL, and so does `?luogo=` with a place in the city. The data comes from `firenze` in `GET /api/mappa/luoghi`: if it is missing, the city does not appear.
+
+The boundaries are in `features/mappa/data/confini-gonfaloni.json`, which is **not in the repository**: the usage rights of the source (Online Catasto, Brown University) still have to be checked. Without the file, the symbol, the list and the cards remain; with it, the map draws the areas and cites the source. The boundaries are indicative and have not been checked historically, especially in the centre.
+
+**Households of a place** (`MenuMappa`, `ElencoFuochi`, `hooks/useFuochiSoggetto.ts`). A right-click, or a long press, on a circle or a gonfalone opens a menu with two entries: **Show the households here** and **Open in Browse**. The first lists the families in the panel without leaving the map, 20 at a time (`fetchFuochi`), with a name search, sorting by name or taxable assets, and the same card as the table (`SchedaFuoco`). The second opens Browse with the place's filters already set; "back" returns to the card. From the keyboard, start from the card's **Show the households** button. The map's active filters still apply (`ricercaDelSoggetto`). If the place has no `filtro`, the menu only offers the card.
+
 ---
 
 ## 7. Interface language
@@ -403,3 +409,4 @@ The issues raised by the September 2026 review have been fixed (history in [Code
 | 2.2 | 2026-11-01 | Pasquale Ruotolo | Vercel Function: backend compiled into `server/app.mjs` (`build:api`) |
 | 2.3 | 2026-11-01 | Pasquale Ruotolo | Map page in the menu, advanced search and place from the URL, links from Browse and the household card, wrong-location report |
 | 2.5 | 2026-12-23 | Antonio Orfitelli | Ages coded in the source spelled out in the household card and the comparison, "Age" entry in the glossary |
+| 2.6 | 2026-12-23 | Antonio Orfitelli | Map: Florence by gonfalone, place menu and household list in the panel (§ 6.11) |

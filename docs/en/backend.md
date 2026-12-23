@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-03` |
-| Version | 2.7 |
+| Version | 2.8 |
 | Date | 2026-12-23 |
 | Status | Approved |
 | Classification | Public |
@@ -464,7 +464,8 @@ One point per place (`id_registrazione`) with aggregates of the search's househo
       "nome": "Pop. S. Lorenzo a Persignano", "piviere": "Piv. di Gropina (I)",
       "serie": "Contado Fiorentino", "nome_moderno": "PERSIGNANO",
       "fuochi": 21, "imponibile_medio": 18.4286, "quota_mestiere": 0.2381,
-      "quota_migrazione": 0.1429, "ampiezza_media": 4 }
+      "quota_migrazione": 0.1429, "ampiezza_media": 4,
+      "filtro": { "serie": 3, "quartiere": 7, "piviere": 60, "popolo": 512 } }
   ],
   "fuochi": 60976,
   "non_localizzati": { "fuochi": 13534, "luoghi": 208 },
@@ -476,6 +477,28 @@ One point per place (`id_registrazione`) with aggregates of the search's househo
 - Places without coordinates (`non_trovata`, or missing from `luoghi_geo`) are not in `luoghi` but are counted in `non_localizzati`.
 - Without the `luoghi_geo` table the response has `disponibile: false` and no places, instead of an error.
 - Cache: coordinates 10 minutes, per-search aggregates 60 seconds. Limit: 150 requests / 15 min / IP, like the statistics.
+
+For the city of Florence the response also has `firenze`, the households by gonfalone added up over the three series (1, 2 and 7):
+
+```json
+{
+  "firenze": {
+    "fuochi": 10004, "senza_gonfalone": 1, "luoghi": 48,
+    "gonfaloni": [
+      { "id": 16, "fuochi": 570, "per_serie": [549, 10, 11], "imponibile_medio": 512.4,
+        "quota_mestiere": 0.41, "quota_migrazione": 0.02, "ampiezza_media": 3.9 }
+    ]
+  }
+}
+```
+
+(the indicators in the example are made up)
+
+- `id` is `id_piviere`: the dump stores the gonfalone there, the same in all three series. `per_serie` follows the order 1427, 1428-29, 1429-30. Only gonfaloni with at least one household in the search are listed.
+- Averages are weighted by the households of the three series; `imponibile_medio` only by those with a taxable value.
+- The households in `firenze` are included in `non_localizzati`: the city has no point in `luoghi`, even if one of its places has coordinates in `luoghi_geo`.
+- `firenze` is missing if place 1754 (Scala in 1427) does not exist, that is, if migration `012` has not been applied: the Santo Spirito numbers would be wrong (§ 11.1).
+- `filtro`, on each place, holds the search parameters (`serie`, `quartiere`, `piviere`, `popolo`) that return exactly its households (the ids in the example are made up). It is missing if no combination isolates the place: "Città di Pisa", without a parish, would also take in the city's chapels.
 
 ---
 
@@ -916,7 +939,7 @@ npm run repetti:differenze -w catasto-backend -- previous-matches.csv abbinament
 | `localita` | Parish: the village was found but not the church. The Repetti entry has another dedication or none, or only the locality's place name exists |
 | `approssimata` | Entry found but with coordinates computed from the distance, no piviere confirmation, tied with others, inconsistent coordinates, far from the pieve (up to 40 km) or in disagreement with the church found (`fonti_discordi`) |
 | `solo_piviere` | Place not located: coordinates of the pieve, of the higher unit, of the town (urban chapels and contrade) or of the centre of the piviere's parishes |
-| `non_trovata` | Neither the place nor the higher unit; Florence's gonfaloni (`gonfalone_firenze`) wait for the polygons |
+| `non_trovata` | Neither the place nor the higher unit; Florence's gonfaloni (`gonfalone_firenze`), which the map shows separately (`firenze`, § 4.18) |
 
 **Names.** The parish name is split into dedication and locality ("Pop. S. Donato a Legnone e Bagnolo" → S. Donato; Legnone, Bagnolo); Repetti candidates are entries carrying that name in the title, its variants, cross-references or as a cited parish. Comparison ignores case, accents, `J`/`I`, inner spaces and articulated prepositions, and treats saints' spellings as equal (Piero/Pietro, Agnolo/Angelo, Iacopo/Giacomo...). The pieve acts as a constraint; ties are broken by piviere, dedication, series name (e.g. "Val di Nievole") and known coordinates. Urban chapels are searched only within 4 km of the town.
 
@@ -1004,3 +1027,4 @@ The import is transactional and rejects the whole file if a row is inconsistent 
 | 2.5 | 2026-12-23 | Antonio Orfitelli | Parishes and pivieri: RETORE and Wikidata place names, centre of the piviere from its parishes, `localita` certainty, `toponimi:punti` and `repetti:differenze` commands (§ 11.3), migrations `010` and `011` (§ 11.4) |
 | 2.6 | 2026-12-23 | Antonio Orfitelli | Households moved back to the place of their original codes: Santo Spirito gonfaloni, podesteria of Lari and Crespina, Pisa's Cittadini salvatici (§ 11.1), migrations `012` and `013`, tests (§ 10); invalidation also clears the statistics and map caches (§ 4.15) |
 | 2.7 | 2026-12-23 | Antonio Orfitelli | Special age codes (§ 8.1): migration `014`, notes in exports, typos in lookup labels, tests (§ 10) |
+| 2.8 | 2026-12-23 | Antonio Orfitelli | Map: `firenze` block with households by gonfalone, and place `filtro` (§ 4.18) |

@@ -295,3 +295,56 @@ table {
 
 /* Senza alternative contestuali: la coda della Q si ripeterebbe a ogni «Quart.». */
 body { font-weight: 500; font-feature-settings: "calt" 0, "liga" 0, "dlig" 0; }
+
+/* ==========================================================================
+   Mappa: simbolo di Firenze e scritte sulle zone (nodi creati da Leaflet)
+   ========================================================================== */
+.mappa-giglio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: var(--font-sans);
+}
+.mappa-giglio img {
+  width: 46px;
+  height: 55px;
+  filter: drop-shadow(0 2px 4px rgba(28, 27, 24, 0.35));
+  transition: transform 0.15s ease-out;
+}
+.leaflet-marker-icon:hover .mappa-giglio img {
+  transform: scale(1.08);
+}
+.mappa-giglio span {
+  margin-top: -3px;
+  padding: 0 7px;
+  background: #ffffff;
+  border: 1px solid #c20e25;
+  border-radius: var(--radius);
+  color: #1c1b18;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 19px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+/* Sempre inchiostro su alone chiaro: la carta sotto è chiara in entrambi i temi. */
+.mappa-scritta span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  color: #1c1b18;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff, 0 0 5px #fff;
+}
+.mappa-scritta .scelto {
+  font-size: 16px;
+  font-weight: 750;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mappa-giglio img {
+    transition: none;
+  }
+}

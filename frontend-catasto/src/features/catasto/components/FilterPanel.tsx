@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Search, MapPin, BookMarked, RefreshCw, SlidersHorizontal, RotateCcw, X, type LucideIcon } from "lucide-react";
-import type { FilterOptions } from "@catasto/shared";
+import type { FilterOption, FilterOptions } from "@catasto/shared";
 
 import CustomAutocomplete from "../../../components/common/CustomAutocomplete";
 import CustomNumberInput from "../../../components/common/CustomNumberInput";
@@ -51,6 +51,10 @@ const ATTRIBUTE_FILTERS: SelectFilter[] = [
   { key: "filterParticolaritaParente", label: "particolaritaParente", options: "particolaritaParente" },
   { key: "filterCasa", label: "casa", options: "casa" },
 ];
+
+/** I luoghi omonimi sono un'opzione sola («3,7»); dalla mappa può arrivare uno solo dei suoi id. */
+const opzioneHaId = (o: FilterOption, valore: string) =>
+  valore !== "" && (o.id.toString() === valore || o.id.toString().split(",").includes(valore));
 
 /** In ordine gerarchico: cambiare un livello azzera i successivi (vedi GEO_CASCADE). */
 const GEO_FILTERS: SelectFilter[] = [
@@ -110,7 +114,7 @@ export default function FilterPanel({ loading, onRefresh, filterOptions }: Filte
     for (const f of [...ATTRIBUTE_FILTERS, ...GEO_FILTERS]) {
       const val = filters[f.key]?.trim();
       if (val) {
-        const opt = filterOptions[f.options]?.find((o) => o.id.toString() === val);
+        const opt = filterOptions[f.options]?.find((o) => opzioneHaId(o, val));
         chips.push({ key: f.key, label: t(f.label), value: opt?.label ?? val });
       }
     }
@@ -144,7 +148,7 @@ export default function FilterPanel({ loading, onRefresh, filterOptions }: Filte
       {labelWithTerm(fieldId(key), t(label), labelClassName, term)}
       <CustomAutocomplete
         id={fieldId(key)}
-        value={filters[key]}
+        value={(filterOptions[options]?.find((o) => opzioneHaId(o, filters[key]))?.id ?? filters[key]).toString()}
         onChange={(value) => setFilter(key, value)}
         options={filterOptions[options]}
         placeholder={t(placeholder)}
