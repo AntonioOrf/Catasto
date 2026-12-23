@@ -14,6 +14,8 @@ export interface AggregatoLuogo {
   id: number;
   fuochi: number;
   imponibile_medio: number | null;
+  /** Fuochi con l'imponibile: il peso di `imponibile_medio` quando si sommano più luoghi. */
+  con_imponibile: number;
   con_mestiere: number;
   con_migrazione: number;
   ampiezza_media: number;
@@ -38,7 +40,7 @@ export class MappaModel {
     // mestiere 0 = "non specificato", immigrazione 0 = "Non specificato".
     const sql = `
       SELECT ts.id_registrazione AS id, COUNT(*) AS fuochi,
-        AVG(f.Imponibile_Fuoco) AS imponibile_medio,
+        AVG(f.Imponibile_Fuoco) AS imponibile_medio, COUNT(f.Imponibile_Fuoco) AS con_imponibile,
         SUM(f.Mestiere_Fuoco IS NOT NULL AND f.Mestiere_Fuoco <> 0) AS con_mestiere,
         SUM(f.Immigrazione_Fuoco IS NOT NULL AND f.Immigrazione_Fuoco <> 0) AS con_migrazione,
         AVG(COALESCE(pc.n, 0)) AS ampiezza_media
@@ -51,6 +53,7 @@ export class MappaModel {
       id: Number(r.id),
       fuochi: Number(r.fuochi),
       imponibile_medio: num(r.imponibile_medio),
+      con_imponibile: Number(r.con_imponibile ?? 0),
       con_mestiere: Number(r.con_mestiere ?? 0),
       con_migrazione: Number(r.con_migrazione ?? 0),
       ampiezza_media: num(r.ampiezza_media) ?? 0,

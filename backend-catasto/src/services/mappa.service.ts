@@ -1,4 +1,4 @@
-import type { FiltroLuogo, LuogoMappa, MappaLuoghi, QueryGroup } from "@catasto/shared";
+import type { FirenzeMappa, FiltroLuogo, LuogoMappa, MappaLuoghi, QueryGroup } from "@catasto/shared";
 import { MappaModel, type AggregatoLuogo, type GeoLuogo } from "../models/mappa.model.js";
 import type { StatsFilters } from "../models/stats.model.js";
 import { buildQuery } from "../utils/query-builder.js";
@@ -73,16 +73,71 @@ export function filtriDeiLuoghi(luoghi: Pick<GeoLuogo, "id" | "livelli">[]): Map
   return filtri;
 }
 
+/** Le tre serie della città di Firenze: 1427, 1428-29, 1429-30. */
+const SERIE_FIRENZE = [1, 2, 7];
+/** Luogo del gonfalone Scala nel 1427: lo crea la migrazione 012, che rimette al loro posto i fuochi di Santo Spirito. */
+const SCALA_1427 = { id: 1754, serie: 1, piviere: 16 };
+
+const serieFirenze = (g: GeoLuogo | undefined) => SERIE_FIRENZE.indexOf(g?.livelli.serie ?? -1);
+
+/** Senza la correzione della 012 i numeri dei gonfaloni sono sbagliati: meglio non darli. */
+const gonfaloniCorretti = (perId: Map<number, GeoLuogo>) => {
+  const { serie, piviere } = perId.get(SCALA_1427.id)?.livelli ?? {};
+  return serie === SCALA_1427.serie && piviere === SCALA_1427.piviere;
+};
+
+/** Fuochi della città sommati per gonfalone (`id_piviere`, uguale nelle tre serie). */
+export function componiFirenze(aggregati: AggregatoLuogo[], perId: Map<number, GeoLuogo>): FirenzeMappa {
+  const gruppi = new Map<number, { righe: AggregatoLuogo[]; perSerie: [number, number, number] }>();
+  const totale = { fuochi: 0, senza_gonfalone: 0, luoghi: 0 };
+  for (const a of aggregati) {
+    const g = perId.get(a.id);
+    const serie = serieFirenze(g);
+    if (serie < 0) continue;
+    totale.fuochi += a.fuochi;
+    totale.luoghi += 1;
+    const gonfalone = g?.livelli.piviere;
+    if (gonfalone === undefined) {
+      totale.senza_gonfalone += a.fuochi;
+      continue;
+    }
+    const gruppo = gruppi.get(gonfalone) ?? { righe: [], perSerie: [0, 0, 0] };
+    gruppo.righe.push(a);
+    gruppo.perSerie[serie] += a.fuochi;
+    gruppi.set(gonfalone, gruppo);
+  }
+  const gonfaloni = [...gruppi].map(([id, { righe, perSerie }]) => {
+    const somma = (valore: (a: AggregatoLuogo) => number) => righe.reduce((s, a) => s + valore(a), 0);
+    const fuochi = somma((a) => a.fuochi);
+    const conImponibile = somma((a) => a.con_imponibile);
+    return {
+      id,
+      fuochi,
+      per_serie: perSerie,
+      // Medie pesate: le tre serie hanno numeri di fuochi molto diversi.
+      imponibile_medio: conImponibile > 0 ? somma((a) => (a.imponibile_medio ?? 0) * a.con_imponibile) / conImponibile : null,
+      quota_mestiere: somma((a) => a.con_mestiere) / fuochi,
+      quota_migrazione: somma((a) => a.con_migrazione) / fuochi,
+      ampiezza_media: somma((a) => a.ampiezza_media * a.fuochi) / fuochi,
+    };
+  });
+  gonfaloni.sort((x, y) => y.fuochi - x.fuochi || x.id - y.id);
+  return { ...totale, gonfaloni };
+}
+
 /** Unisce aggregati e coordinate: i luoghi senza coordinate finiscono nel conteggio dei non localizzati. */
 export function componiMappa(aggregati: AggregatoLuogo[], luoghi: GeoLuogo[], disponibile: boolean, filtri = filtriDeiLuoghi(luoghi)): MappaLuoghi {
   const perId = new Map(luoghi.map((l) => [l.id, l]));
+  const conFirenze = gonfaloniCorretti(perId);
   const risultato: LuogoMappa[] = [];
   let fuochi = 0;
   const nonLocalizzati = { fuochi: 0, luoghi: 0 };
   for (const a of aggregati) {
     fuochi += a.fuochi;
     const g = perId.get(a.id);
-    if (!g || g.lat === null || g.lng === null || g.certezza === "non_trovata") {
+    // La città sta tutta in `firenze`: un suo luogo con coordinate sarebbe contato due volte.
+    const inFirenze = conFirenze && serieFirenze(g) >= 0;
+    if (!g || inFirenze || g.lat === null || g.lng === null || g.certezza === "non_trovata") {
       nonLocalizzati.fuochi += a.fuochi;
       nonLocalizzati.luoghi += 1;
       continue;
@@ -105,7 +160,7 @@ export function componiMappa(aggregati: AggregatoLuogo[], luoghi: GeoLuogo[], di
     });
   }
   risultato.sort((x, y) => y.fuochi - x.fuochi || x.id - y.id);
-  return { luoghi: risultato, fuochi, non_localizzati: nonLocalizzati, disponibile };
+  return { luoghi: risultato, fuochi, non_localizzati: nonLocalizzati, firenze: conFirenze ? componiFirenze(aggregati, perId) : undefined, disponibile };
 }
 
 export class MappaService {

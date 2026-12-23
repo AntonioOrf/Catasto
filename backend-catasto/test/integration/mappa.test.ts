@@ -40,4 +40,30 @@ describe("mappa su MySQL", () => {
     const filtrata = await MappaService.searchLuoghi({ mestiere: "99999" });
     expect(filtrata).toMatchObject({ luoghi: [], fuochi: 0 });
   });
+
+  it("Firenze per gonfalone c'è solo dopo la correzione dei luoghi, e somma ai fuochi della sua serie", async () => {
+    expect((await MappaService.searchLuoghi({})).firenze).toBeUndefined();
+    // Il luogo che nel dump vero aggiunge la migrazione 012, con tre fuochi di cui uno senza imponibile.
+    await pool.query("INSERT INTO t_pivieri (id_piviere, nome_piviere) VALUES (16, 'Gonfalone Scala')");
+    await pool.query("INSERT INTO t_struttura_catastale VALUES (1754, 1, NULL, 16, NULL)");
+    await pool.query(`INSERT INTO fuochi (ID_Fuochi, Nome_Fuoco, id_registrazione, Imponibile_Fuoco, Mestiere_Fuoco) VALUES
+      (990001, 'Prova uno', 1754, 100, 1), (990002, 'Prova due', 1754, 300, 0), (990003, 'Prova tre', 1754, NULL, NULL)`);
+    try {
+      MappaService.clearCache();
+      const { firenze, non_localizzati, luoghi } = await MappaService.searchLuoghi({});
+      const scala = firenze!.gonfaloni.find((g) => g.id === 16);
+      expect(scala).toMatchObject({ fuochi: 3, per_serie: [3, 0, 0], imponibile_medio: 200, quota_migrazione: 0, ampiezza_media: 0 });
+      expect(scala!.quota_mestiere).toBeCloseTo(1 / 3);
+      const somma = firenze!.gonfaloni.reduce((s, g) => s + g.fuochi, firenze!.senza_gonfalone);
+      expect(somma).toBe(firenze!.fuochi);
+      expect(firenze!.fuochi).toBeLessThanOrEqual(non_localizzati.fuochi);
+      expect(luoghi.some((l) => l.id === 1754)).toBe(false);
+      // I filtri del gonfalone danno nella tabella lo stesso numero della mappa.
+      expect(await totale({ piviere: "16" })).toBe(3);
+    } finally {
+      await pool.query("DELETE FROM fuochi WHERE ID_Fuochi IN (990001, 990002, 990003)");
+      await pool.query("DELETE FROM t_struttura_catastale WHERE id_registrazione = 1754");
+      await pool.query("DELETE FROM t_pivieri WHERE id_piviere = 16");
+    }
+  });
 });

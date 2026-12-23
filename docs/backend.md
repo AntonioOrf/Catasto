@@ -5,7 +5,7 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-03` |
-| Versione | 2.7 |
+| Versione | 2.8 |
 | Data | 2026-12-23 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -463,7 +463,8 @@ Un punto per luogo (`id_registrazione`) con gli aggregati dei fuochi della ricer
       "nome": "Pop. S. Lorenzo a Persignano", "piviere": "Piv. di Gropina (I)",
       "serie": "Contado Fiorentino", "nome_moderno": "PERSIGNANO",
       "fuochi": 21, "imponibile_medio": 18.4286, "quota_mestiere": 0.2381,
-      "quota_migrazione": 0.1429, "ampiezza_media": 4 }
+      "quota_migrazione": 0.1429, "ampiezza_media": 4,
+      "filtro": { "serie": 3, "quartiere": 7, "piviere": 60, "popolo": 512 } }
   ],
   "fuochi": 60976,
   "non_localizzati": { "fuochi": 13534, "luoghi": 208 },
@@ -475,6 +476,28 @@ Un punto per luogo (`id_registrazione`) con gli aggregati dei fuochi della ricer
 - I luoghi senza coordinate (`non_trovata`, o assenti da `luoghi_geo`) non compaiono in `luoghi` ma sono contati in `non_localizzati`.
 - Senza la tabella `luoghi_geo` la risposta ha `disponibile: false` e nessun luogo, invece di un errore.
 - Cache: coordinate 10 minuti, aggregati per ricerca 60 secondi. Limite: 150 richieste / 15 min / IP, come le statistiche.
+
+Con la città di Firenze la risposta ha anche `firenze`, i fuochi per gonfalone sommati sulle tre serie (1, 2 e 7):
+
+```json
+{
+  "firenze": {
+    "fuochi": 10004, "senza_gonfalone": 1, "luoghi": 48,
+    "gonfaloni": [
+      { "id": 16, "fuochi": 570, "per_serie": [549, 10, 11], "imponibile_medio": 512.4,
+        "quota_mestiere": 0.41, "quota_migrazione": 0.02, "ampiezza_media": 3.9 }
+    ]
+  }
+}
+```
+
+(gli indicatori dell'esempio sono inventati)
+
+- `id` è `id_piviere`: nel dump il gonfalone sta lì, uguale nelle tre serie. `per_serie` segue l'ordine 1427, 1428-29, 1429-30. Sono elencati solo i gonfaloni con almeno un fuoco nella ricerca.
+- Le medie sono pesate sui fuochi delle tre serie; `imponibile_medio` solo su quelli che hanno l'imponibile.
+- I fuochi di `firenze` sono compresi in `non_localizzati`: la città non ha un punto in `luoghi`, nemmeno se un suo luogo ha coordinate in `luoghi_geo`.
+- `firenze` manca se il luogo 1754 (Scala nel 1427) non c'è, cioè se la migrazione `012` non è applicata: i numeri di Santo Spirito sarebbero sbagliati (§ 11.1).
+- `filtro`, in ogni luogo, sono i parametri di ricerca (`serie`, `quartiere`, `piviere`, `popolo`) che ne danno esattamente i fuochi (nell'esempio gli id sono inventati). Manca se nessuna combinazione isola il luogo: «Città di Pisa», senza popolo, prenderebbe anche le cappelle della città.
 
 ---
 
@@ -913,7 +936,7 @@ npm run repetti:differenze -w catasto-backend -- abbinamenti-prima.csv abbinamen
 | `localita` | Popolo: trovato il paese ma non la chiesa. La voce del Repetti ha un'altra dedicazione o nessuna, oppure c'è solo il toponimo della località |
 | `approssimata` | Voce trovata ma con coordinate calcolate dalla distanza, senza conferma del piviere, a pari merito con altre, con coordinate incoerenti, lontana dalla pieve (fino a 40 km) o in disaccordo con la chiesa trovata (`fonti_discordi`) |
 | `solo_piviere` | Luogo non localizzato: coordinate della pieve, dell'unità superiore, della città (cappelle e contrade) o del centro dei popoli del piviere |
-| `non_trovata` | Né il luogo né l'unità superiore; i gonfaloni di Firenze (`gonfalone_firenze`) aspettano i poligoni |
+| `non_trovata` | Né il luogo né l'unità superiore; i gonfaloni di Firenze (`gonfalone_firenze`), che la mappa mostra a parte (`firenze`, § 4.18) |
 
 **Nomi.** Il nome del popolo si scompone in dedicazione e località ("Pop. S. Donato a Legnone e Bagnolo" → S. Donato; Legnone, Bagnolo); i candidati del Repetti sono le voci con quel nome nel titolo, nelle varianti, nei rinvii o come popolo citato. Il confronto ignora maiuscole, accenti, `J`/`I`, spazi interni e preposizioni articolate e rende equivalenti le grafie dei santi (Piero/Pietro, Agnolo/Angelo, Iacopo/Giacomo...). La pieve fa da vincolo; a parità contano piviere, dedicazione, nome della serie (es. "Val di Nievole"), coordinate note. Le cappelle delle città si cercano solo entro 4 km dalla città.
 
@@ -1001,3 +1024,4 @@ L'import è transazionale e rifiuta il file intero se una riga è incoerente (ce
 | 2.5 | 2026-12-23 | Antonio Orfitelli | Popoli e pivieri: toponimi di RETORE e Wikidata, centro del piviere dai suoi popoli, certezza `localita`, comandi `toponimi:punti` e `repetti:differenze` (§ 11.3), migrazioni `010` e `011` (§ 11.4) |
 | 2.6 | 2026-12-23 | Antonio Orfitelli | Fuochi riportati al luogo dei codici originali: gonfaloni di Santo Spirito, podesteria di Lari e Crespina, Cittadini salvatici di Pisa (§ 11.1), migrazioni `012` e `013`, test (§ 10); l'invalidazione svuota anche le cache di statistiche e mappa (§ 4.15) |
 | 2.7 | 2026-12-23 | Antonio Orfitelli | Codici speciali delle età (§ 8.1): migrazione `014`, note negli export, refusi nelle etichette di lookup, test (§ 10) |
+| 2.8 | 2026-12-23 | Antonio Orfitelli | Mappa: blocco `firenze` con i fuochi per gonfalone e `filtro` dei luoghi (§ 4.18) |

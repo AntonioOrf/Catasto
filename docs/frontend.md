@@ -5,7 +5,7 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-04` |
-| Versione | 2.5 |
+| Versione | 2.6 |
 | Data | 2026-12-23 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -285,6 +285,12 @@ Dopo l'invio compare la conferma "verificata dalla redazione": nulla viene pubbl
 
 **Collegamenti alla mappa.** Nella Consultazione il link **Vedi sulla mappa**, accanto alle schede Tabella e Statistiche, apre la mappa con la ricerca corrente (`urlMappa`: filtri semplici o AST; ordinamento e raccolta esclusi). Nella scheda del fuoco il link **Luogo sulla mappa** apre `/mappa?luogo=<id_registrazione>` (`urlLuogo`), se il fuoco ha un luogo.
 
+**Firenze per gonfalone** (`features/mappa/PannelloFirenze.tsx`, `lib/gonfaloni.ts`). Nella mappa della Toscana la città è un simbolo unico, il giglio, con il totale dei fuochi. Un clic, o lo zoom da 13 in su, apre i 16 gonfaloni colorati per quartiere (azzurro Santa Croce, rosso Santa Maria Novella, verde San Giovanni, ocra Santo Spirito al posto del bianco, che sulla carta non si leggerebbe) e il pannello elenca le stesse voci, tutte raggiungibili da tastiera. La scheda del gonfalone dà fuochi, quota sulla città, quartiere e indicatori. `?gonfalone=<id_piviere>` la apre dall'URL, e così `?luogo=` con un luogo della città. I dati vengono da `firenze` in `GET /api/mappa/luoghi`: se manca, la città non compare.
+
+I confini stanno in `features/mappa/data/confini-gonfaloni.json`, che **non è nel repository**: i diritti d'uso della fonte (Online Catasto, Brown University) sono da verificare. Senza il file restano il simbolo, l'elenco e le schede; con il file la mappa disegna le zone e cita la fonte. I confini sono indicativi e senza un controllo storico, soprattutto in centro.
+
+**Fuochi di un luogo** (`MenuMappa`, `ElencoFuochi`, `hooks/useFuochiSoggetto.ts`). Il clic destro, o la pressione lunga, su un cerchio o su un gonfalone apre un menu con due voci: **Mostra i fuochi qui** e **Apri nella Consultazione**. La prima elenca le famiglie nel pannello senza lasciare la mappa, 20 alla volta (`fetchFuochi`), con ricerca per nome, ordine per nome o imponibile e la stessa scheda della tabella (`SchedaFuoco`). La seconda apre la Consultazione con i filtri del luogo già impostati; «indietro» riporta alla scheda. Da tastiera si parte dal pulsante **Mostra i fuochi** della scheda. I filtri attivi della mappa restano validi (`ricercaDelSoggetto`). Se il luogo non ha `filtro`, il menu offre solo la scheda.
+
 ---
 
 ## 7. Lingua dell'interfaccia
@@ -403,3 +409,4 @@ I problemi emersi dalla revisione di settembre 2026 sono stati corretti (storico
 | 2.2 | 2026-11-01 | Pasquale Ruotolo | Vercel Function: backend compilato in `server/app.mjs` (`build:api`) |
 | 2.3 | 2026-11-01 | Pasquale Ruotolo | Pagina Mappa nel menu, ricerca avanzata e luogo dall'URL, collegamenti dalla Consultazione e dalla scheda del fuoco, segnalazione di localizzazione errata |
 | 2.5 | 2026-12-23 | Antonio Orfitelli | Età codificate nella fonte scritte per esteso nella scheda e nel confronto, voce «Età» nel glossario |
+| 2.6 | 2026-12-23 | Antonio Orfitelli | Mappa: Firenze per gonfalone, menu del luogo ed elenco dei fuochi nel pannello (§ 6.11) |
