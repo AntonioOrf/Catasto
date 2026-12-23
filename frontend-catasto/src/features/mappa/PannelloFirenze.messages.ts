@@ -1,0 +1,36 @@
+import { defineMessages } from "../../i18n";
+
+export const pannelloFirenzeMessages = defineMessages({
+  it: {
+    back: "Torna alla Toscana",
+    summary: "{fuochi} fuochi, 4 quartieri, 16 gonfaloni",
+    selected: "Gonfalone scelto",
+    quarterOf: "Quartiere di {quartiere}",
+    share: "fuochi, {pct}% della città ({posto}º su 16)",
+    seeHouseholds: "Vedi i fuochi ({n})",
+    hint: "Scegli una zona sulla mappa o un gonfalone dall'elenco.",
+    hintNoBorders: "Scegli un gonfalone dall'elenco. I confini sulla mappa arriveranno più avanti.",
+    list: "Gonfaloni per quartiere",
+    withoutOne: "1 fuoco è contato nella città ma la fonte non ne indica il gonfalone.",
+    without: "{n} fuochi sono contati nella città ma la fonte non ne indica il gonfalone.",
+    outside: "{n} popoli «fuori delle mura» ({fuochi} fuochi) non sono disegnati: la loro posizione è da correggere.",
+    borders: "Confini indicativi, ricalcati da una carta basata sulla veduta del Bonsignori: possono scostarsi di 50 metri in centro e di oltre 200 vicino alle porte.",
+    source: "Fonte: Online Catasto, Brown University",
+  },
+  en: {
+    back: "Back to Tuscany",
+    summary: "{fuochi} households, 4 quarters, 16 gonfaloni",
+    selected: "Selected gonfalone",
+    quarterOf: "Quarter of {quartiere}",
+    share: "households, {pct}% of the city (no. {posto} of 16)",
+    seeHouseholds: "See the households ({n})",
+    hint: "Choose an area on the map or a gonfalone from the list.",
+    hintNoBorders: "Choose a gonfalone from the list. Boundaries on the map will come later.",
+    list: "Gonfaloni by quarter",
+    withoutOne: "1 household is counted in the city, but the source does not give its gonfalone.",
+    without: "{n} households are counted in the city, but the source does not give their gonfalone.",
+    outside: "{n} parishes “outside the walls” ({fuochi} households) are not drawn: their position needs correcting.",
+    borders: "Boundaries are indicative, traced from a map based on Bonsignori's view: they may be off by 50 metres in the centre and by more than 200 near the gates.",
+    source: "Source: Online Catasto, Brown University",
+  },
+});

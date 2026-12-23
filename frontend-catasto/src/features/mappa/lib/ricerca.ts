@@ -1,6 +1,7 @@
-import { countConditions, type QueryGroup } from "@catasto/shared";
+import { countConditions, type QueryGroup, type QueryNode } from "@catasto/shared";
 import { decodeAst, encodeAst } from "../../catasto/lib/query-share";
-import { buildParams, type SearchParams } from "../../catasto/lib/simple-filters";
+import { SIMPLE_FILTER_PARAMS, buildParams, type SearchParams, type SimpleFilters } from "../../catasto/lib/simple-filters";
+import { gonfaloneDelLuogo } from "./gonfaloni";
 import { filtriDaQuery } from "./mappa";
 
 /**
@@ -8,7 +9,8 @@ import { filtriDaQuery } from "./mappa";
  * - ricerca semplice nella query string (`/mappa?mestiere=3&serie=4`);
  * - ricerca avanzata nel fragment (`/mappa#q=…`), con la stessa codifica dei
  *   link condivisi, così non finisce nei log del server;
- * - `?luogo=<id_registrazione>` apre la scheda di un luogo e non filtra.
+ * - `?luogo=<id_registrazione>` apre la scheda di un luogo e non filtra;
+ * - `?gonfalone=<id_piviere>` apre Firenze con la scheda di quel gonfalone e non filtra.
  */
 
 export interface RicercaMappa {
@@ -18,13 +20,22 @@ export interface RicercaMappa {
   ast: QueryGroup | null;
   /** Luogo da mostrare all'apertura. */
   luogo: number | null;
+  /** Gonfalone di Firenze scelto (`id_piviere`). */
+  gonfalone: number | null;
 }
 
 const LUOGO = "luogo";
+const GONFALONE = "gonfalone";
+
+const idPositivo = (params: URLSearchParams, nome: string): number | null => {
+  const n = Number(params.get(nome));
+  return Number.isInteger(n) && n > 0 ? n : null;
+};
 
 export function ricercaDaUrl(search: string, hash: string): RicercaMappa {
   const filtri = filtriDaQuery(search);
-  const luogo = Number(new URLSearchParams(search).get(LUOGO));
+  const params = new URLSearchParams(search);
+  const luogo = idPositivo(params, LUOGO);
 
   const encoded = new URLSearchParams(hash.replace(/^#/, "")).get("q");
   const decoded = encoded ? decodeAst(encoded) : null;
@@ -34,8 +45,40 @@ export function ricercaDaUrl(search: string, hash: string): RicercaMappa {
   return {
     filtri: ast ? {} : filtri,
     ast,
-    luogo: Number.isInteger(luogo) && luogo > 0 ? luogo : null,
+    luogo,
+    // Anche il link «Luogo sulla mappa» di un fuoco di città porta al suo gonfalone.
+    gonfalone: idPositivo(params, GONFALONE) ?? gonfaloneDelLuogo(luogo)?.id ?? null,
   };
+}
+
+/** La stessa ricerca con un altro gonfalone scelto (null = nessuno). */
+export function conGonfalone(search: string, id: number | null): string {
+  const params = new URLSearchParams(search);
+  params.delete(LUOGO);
+  if (id === null) params.delete(GONFALONE);
+  else params.set(GONFALONE, String(id));
+  const query = params.toString();
+  return query ? `?${query}` : "";
+}
+
+/**
+ * I filtri della mappa ristretti a un gonfalone, per la Consultazione.
+ * Basta `piviere`: l'id del gonfalone è lo stesso nelle tre serie, quindi il
+ * numero di fuochi coincide con quello della scheda.
+ */
+export function filtriDelGonfalone(filtri: Record<string, string>, id: number): SimpleFilters {
+  const parametri = { ...filtri, piviere: String(id) } as Record<string, string>;
+  return Object.fromEntries(
+    Object.entries(SIMPLE_FILTER_PARAMS).map(([chiave, nome]) => [chiave, parametri[nome] ?? ""]),
+  ) as SimpleFilters;
+}
+
+/** Come `filtriDelGonfalone`, per la ricerca avanzata: la condizione si aggiunge a quelle attive. */
+export function astDelGonfalone(ast: QueryGroup, id: number): QueryGroup {
+  const condizione: QueryNode = { kind: "condition", field: "piviere", operator: "eq", value: String(id) };
+  // Un gruppo in più solo se serve: la profondità dell'AST è limitata.
+  if (ast.op === "AND" && !ast.not) return { ...ast, children: [...ast.children, condizione] };
+  return { kind: "group", op: "AND", children: [ast, condizione] };
 }
 
 /** Link alla mappa con i fuochi della ricerca corrente (ordinamento e raccolta esclusi). */

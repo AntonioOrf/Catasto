@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { LuogoMappa } from "@catasto/shared";
 import Header from "../components/layout/Header";
 import Footer from "../components/layout/Footer";
 import { useLanguage, useT } from "../i18n";
 import { useMappaLuoghi } from "../hooks/useMappaLuoghi";
-import MappaLeaflet, { type Sfondo, type StatoSfondo } from "../features/mappa/MappaLeaflet";
+import { useFilters } from "../context/FilterContext";
+import MappaLeaflet, { type Inquadra, type Sfondo, type StatoSfondo } from "../features/mappa/MappaLeaflet";
+import PannelloFirenze from "../features/mappa/PannelloFirenze";
 import SegnalazioneLuogoModal from "../features/segnalazioni/components/SegnalazioneLuogoModal";
 import {
   CERTEZZE_MAPPA,
@@ -18,7 +20,15 @@ import {
   type CertezzaMappa,
   type Indicatore,
 } from "../features/mappa/lib/mappa";
-import { ricercaDaUrl } from "../features/mappa/lib/ricerca";
+import {
+  COLORE_QUARTIERE,
+  QUARTIERI,
+  dentroFirenze,
+  gonfaloniConDati,
+  type GonfaloneConDati,
+  type Quartiere,
+} from "../features/mappa/lib/gonfaloni";
+import { astDelGonfalone, conGonfalone, filtriDelGonfalone, ricercaDaUrl } from "../features/mappa/lib/ricerca";
 import { mappaPageMessages } from "./MappaPage.messages";
 
 /** Colori del tema letti dalle variabili CSS; si rileggono quando cambia il tema (classe `dark`). */
@@ -34,6 +44,8 @@ function useColoriTema() {
       scala: v("--chart-1"),
       fondo: v("--color-bg-main"),
       testo: v("--color-text-main"),
+      sfumato: v("--chart-8"),
+      quartieri: Object.fromEntries(QUARTIERI.map((q) => [q, v(COLORE_QUARTIERE[q])])) as Record<Quartiere, string>,
     };
   };
   const [colori, setColori] = useState(leggi);
@@ -61,6 +73,10 @@ export default function MappaPage() {
   const [soglia, setSoglia] = useState(1);
   const [selezionato, setSelezionato] = useState<number | null>(null);
   const [centra, setCentra] = useState<{ lat: number; lng: number } | null>(null);
+  const [dentro, setDentro] = useState(false);
+  const [inquadra, setInquadra] = useState<Inquadra | null>(null);
+  const navigate = useNavigate();
+  const { applyFilters, applyQuery } = useFilters();
   const [segnalaAperta, setSegnalaAperta] = useState(false);
 
   const fmt = useCallback(
@@ -77,27 +93,43 @@ export default function MappaPage() {
   );
 
   const tutti = useMemo(() => dati?.luoghi ?? [], [dati]);
-  const visibili = useMemo(
-    () => tutti.filter((l) => certezze.has(l.certezza) && l.fuochi >= soglia),
-    [tutti, certezze, soglia],
-  );
+  const firenze = dati?.firenze ?? null;
+  const gonfaloni = useMemo(() => (firenze ? gonfaloniConDati(firenze) : []), [firenze]);
+  // In città il pannello è quello dei gonfaloni, finché non si sceglie un luogo del contado.
+  const inCitta = dentro && !!firenze && selezionato === null;
+  const popoliDentro = useMemo(() => (firenze ? tutti.filter((l) => dentroFirenze([l.lat, l.lng])) : []), [firenze, tutti]);
+  const visibili = useMemo(() => {
+    const nascosti = new Set(dentro ? popoliDentro.map((l) => l.id) : []);
+    return tutti.filter((l) => certezze.has(l.certezza) && l.fuochi >= soglia && !nascosti.has(l.id));
+  }, [tutti, certezze, soglia, dentro, popoliDentro]);
 
+  // In città le classi si calcolano sui 16 gonfaloni: con quelle del contado finirebbero quasi tutti nella più alta.
   const soglie = useMemo(
     () =>
       indicatore === "certezza"
         ? []
-        : soglieQuantili(visibili.map((l) => l[indicatore]).filter((v): v is number => v !== null)),
-    [visibili, indicatore],
+        : soglieQuantili((inCitta ? gonfaloni : visibili).map((l) => l[indicatore]).filter((v): v is number => v !== null)),
+    [visibili, gonfaloni, inCitta, indicatore],
   );
 
+  const coloreValore = useCallback(
+    (v: number | null) =>
+      v === null
+        ? mescola(colori.testo, colori.fondo, 30)
+        : mescola(colori.scala, colori.fondo, pesoClasse(classe(v, soglie), soglie.length + 1)),
+    [colori, soglie],
+  );
   const colore = useCallback(
     (l: LuogoMappa) => {
-      if (indicatore === "certezza") return colori[l.certezza];
-      const v = l[indicatore];
-      if (v === null) return mescola(colori.testo, colori.fondo, 30);
-      return mescola(colori.scala, colori.fondo, pesoClasse(classe(v, soglie), soglie.length + 1));
+      // Intorno alla città i cerchi del contado si smorzano: i loro colori vorrebbero dire altro da quelli delle zone.
+      if (inCitta) return colori.sfumato;
+      return indicatore === "certezza" ? colori[l.certezza] : coloreValore(l[indicatore]);
     },
-    [indicatore, colori, soglie],
+    [inCitta, indicatore, colori, coloreValore],
+  );
+  const coloreGonfalone = useCallback(
+    (g: GonfaloneConDati) => (indicatore === "certezza" ? colori.quartieri[g.quartiere] : coloreValore(g[indicatore])),
+    [indicatore, colori, coloreValore],
   );
 
   const perCertezza = useMemo(() => {
@@ -124,11 +156,58 @@ export default function MappaPage() {
     setSelezionato(l.id);
     setCentra({ lat: l.lat, lng: l.lng });
   }, [dati, tutti, luogoRichiesto, chiaveUrl]);
-  const luogoMancante = !!dati && luogoRichiesto !== null && !tutti.some((l) => l.id === luogoRichiesto);
+  // `?gonfalone=`: all'arrivo si inquadra la città; poi l'URL segue la scelta, così «indietro» la ritrova.
+  const gonfaloneScelto = ricerca.gonfalone;
+  const arrivo = useRef(gonfaloneScelto !== null);
+  useEffect(() => {
+    if (!firenze || !arrivo.current) return;
+    arrivo.current = false;
+    setInquadra({ cosa: "firenze" });
+  }, [firenze]);
+  const scegliGonfalone = useCallback(
+    (id: number | null) => {
+      setSelezionato(null);
+      navigate({ search: conGonfalone(location.search, id), hash: location.hash }, { replace: true });
+    },
+    [navigate, location.search, location.hash],
+  );
+  const apriFirenze = useCallback(() => {
+    setSelezionato(null);
+    setInquadra({ cosa: "firenze" });
+  }, []);
+  const tornaToscana = () => {
+    scegliGonfalone(null);
+    setInquadra({ cosa: "toscana" });
+  };
+  const vediFuochi = (g: GonfaloneConDati) => {
+    if (ricerca.ast) applyQuery(astDelGonfalone(ricerca.ast, g.id));
+    else applyFilters(filtriDelGonfalone(filtri, g.id));
+    navigate("/");
+  };
+  const firenzeSullaMappa = useMemo(
+    () =>
+      firenze && firenze.fuochi > 0
+        ? {
+            gonfaloni,
+            colore: coloreGonfalone,
+            scelto: gonfaloneScelto,
+            onScegli: scegliGonfalone,
+            numero: fmt(firenze.fuochi),
+            etichettaSimbolo: t("openFlorence", { n: fmt(firenze.fuochi) }),
+            fmt: (n: number) => fmt(n),
+          }
+        : null,
+    [firenze, gonfaloni, coloreGonfalone, gonfaloneScelto, scegliGonfalone, fmt, t],
+  );
+  const luogoMancante = !!dati && (gonfaloneScelto === null || !firenze) && luogoRichiesto !== null && !tutti.some((l) => l.id === luogoRichiesto);
 
   const scelto = tutti.find((l) => l.id === selezionato) ?? null;
   const nFiltri = Object.keys(filtri).length;
-  const inMappa = dati ? dati.fuochi - dati.non_localizzati.fuochi : 0;
+  const nonInMappa = {
+    fuochi: (dati?.non_localizzati.fuochi ?? 0) - (firenze?.fuochi ?? 0),
+    luoghi: (dati?.non_localizzati.luoghi ?? 0) - (firenze?.luoghi ?? 0),
+  };
+  const inMappa = dati ? dati.fuochi - nonInMappa.fuochi : 0;
   const maxFuochi = Math.max(1, ...tutti.map((l) => l.fuochi));
 
   const toggleCertezza = (c: CertezzaMappa) =>
@@ -139,211 +218,257 @@ export default function MappaPage() {
       return next;
     });
 
+  // Comuni al pannello della Toscana e a quello della città.
+  const avvisoFiltri = (nFiltri > 0 || ricerca.ast) && (
+      <div className="text-sm flex flex-col gap-1">
+        <p>{ricerca.ast ? t("advancedActive") : t("filtersActive", { n: nFiltri })}</p>
+        <Link to="/mappa" className="text-primary underline self-start">
+          {t("filtersClear")}
+        </Link>
+      </div>
+    );
+  const coloraPer = (
+    <div className="flex flex-col gap-1">
+      <label htmlFor="mappa-indicatore" className="text-sm font-semibold">
+        {t("colorBy")}
+      </label>
+      <select
+        id="mappa-indicatore"
+        value={indicatore}
+        onChange={(e) => setIndicatore(e.target.value as Indicatore)}
+        className="min-h-10 bg-bg-card border border-border-strong rounded-ui px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/35 focus:border-primary"
+      >
+        {INDICATORI.map((i) => (
+          <option key={i} value={i}>
+            {t(i === "certezza" && inCitta ? "ind_quartiere" : `ind_${i}`)}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+  const legenda = indicatore !== "certezza" && soglie.length > 0 && (
+      <div className="flex flex-col gap-1" aria-label={t(`ind_${indicatore}`)}>
+        <div className="flex h-3">
+          {Array.from({ length: soglie.length + 1 }, (_, i) => (
+            <span key={i} className="flex-1" style={{ background: mescola(colori.scala, colori.fondo, pesoClasse(i, soglie.length + 1)) }} />
+          ))}
+        </div>
+        <div className="flex justify-between text-xs tabular-nums text-text-accent">
+          <span>
+            {t("legendLow")} (&lt; {fmtIndicatore(indicatore, soglie[0])})
+          </span>
+          <span>
+            {t("legendHigh")} (≥ {fmtIndicatore(indicatore, soglie[soglie.length - 1])})
+          </span>
+        </div>
+      </div>
+    );
+  const fondo = (
+    <fieldset className="flex flex-col gap-1">
+      <legend className="text-sm font-semibold mb-1">{t("background")}</legend>
+      {(["osm", "inghirami"] as const).map((s) => (
+        <label key={s} htmlFor={`mappa-sfondo-${s}`} className="flex gap-2 items-center cursor-pointer">
+          <input id={`mappa-sfondo-${s}`} type="radio" name="mappa-sfondo" checked={sfondo === s} onChange={() => setSfondo(s)} />
+          {t(`bg_${s}`)}
+        </label>
+      ))}
+      {sfondo === "inghirami" && (statoSfondo === "caricamento" || statoSfondo === "errore") && (
+        <p role="status" className="text-xs opacity-80">
+          {t(statoSfondo === "caricamento" ? "bg_loading" : "bg_error")}
+        </p>
+      )}
+    </fieldset>
+  );
+
   return (
     <div className="min-h-screen flex flex-col bg-bg-main text-text-main">
       <Header showHomeLink={true} />
 
       <main className="flex-1 grid grid-cols-1 lg:grid-cols-[22rem_1fr] min-h-0">
         <aside className="order-2 lg:order-1 bg-bg-sidebar border-t lg:border-t-0 lg:border-r border-border-base p-5 flex flex-col gap-5 lg:overflow-y-auto lg:max-h-[calc(100vh-4.5rem)]">
-          <div className="flex flex-col gap-2">
-            <h2 className="text-2xl font-serif font-semibold text-accent-strong">{t("title")}</h2>
-            <p className="text-sm text-text-accent leading-relaxed">{t("lead")}</p>
-            <p className="text-xs bg-bg-subtle/70 border border-border-base rounded-ui px-3 py-2 text-text-accent">{t("prototype")}</p>
-          </div>
-
-          {(nFiltri > 0 || ricerca.ast) && (
-            <div className="text-sm flex flex-col gap-1">
-              <p>{ricerca.ast ? t("advancedActive") : t("filtersActive", { n: nFiltri })}</p>
-              <Link to="/mappa" className="text-primary underline self-start">
-                {t("filtersClear")}
-              </Link>
-            </div>
-          )}
-
-          <div className="flex flex-col gap-1">
-            <label htmlFor="mappa-indicatore" className="text-sm font-semibold">
-              {t("colorBy")}
-            </label>
-            <select
-              id="mappa-indicatore"
-              value={indicatore}
-              onChange={(e) => setIndicatore(e.target.value as Indicatore)}
-              className="min-h-10 bg-bg-card border border-border-strong rounded-ui px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/35 focus:border-primary"
+          {inCitta && firenze ? (
+            <PannelloFirenze
+              firenze={firenze}
+              gonfaloni={gonfaloni}
+              scelto={gonfaloneScelto}
+              onScegli={scegliGonfalone}
+              onToscana={tornaToscana}
+              onVediFuochi={vediFuochi}
+              colore={coloreGonfalone}
+              coloreQuartiere={colori.quartieri}
+              popoliDentro={popoliDentro}
+              fmt={fmt}
+              fmtIndicatore={fmtIndicatore}
+              nomeIndicatore={(ind) => t(`ind_${ind}`)}
             >
-              {INDICATORI.map((i) => (
-                <option key={i} value={i}>
-                  {t(`ind_${i}`)}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <fieldset className="flex flex-col gap-2">
-            <legend className="text-sm font-semibold mb-1">{t("certainty")}</legend>
-            {CERTEZZE_MAPPA.map((c) => (
-              <label key={c} htmlFor={`mappa-cert-${c}`} className="grid grid-cols-[auto_auto_1fr] gap-2 items-start cursor-pointer">
-                <input
-                  id={`mappa-cert-${c}`}
-                  type="checkbox"
-                  checked={certezze.has(c)}
-                  onChange={() => toggleCertezza(c)}
-                  className="mt-1"
-                />
-                <span
-                  aria-hidden="true"
-                  className="inline-block w-3 h-3 mt-1.5 border-2"
-                  style={{ borderColor: colori[c], background: mescola(colori[c], colori.fondo, 45), borderRadius: "50%" }}
-                />
-                <span className="flex flex-col">
-                  <span className="font-semibold">{t(`cert_${c}`)}</span>
-                  <span className="text-xs text-text-accent">{t(`cert_${c}_desc`)}</span>
-                  <span className="text-xs tabular-nums text-text-accent">
-                    {t("countPlaces", { luoghi: fmt(perCertezza[c].luoghi), fuochi: fmt(perCertezza[c].fuochi) })}
-                  </span>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-
-          {indicatore !== "certezza" && soglie.length > 0 && (
-            <div className="flex flex-col gap-1" aria-label={t(`ind_${indicatore}`)}>
-              <div className="flex h-3">
-                {Array.from({ length: soglie.length + 1 }, (_, i) => (
-                  <span key={i} className="flex-1" style={{ background: mescola(colori.scala, colori.fondo, pesoClasse(i, soglie.length + 1)) }} />
-                ))}
+              {avvisoFiltri}
+              {coloraPer}
+              {legenda}
+              {fondo}
+            </PannelloFirenze>
+          ) : (
+            <>
+              <div className="flex flex-col gap-2">
+                <h2 className="text-2xl font-serif font-semibold text-accent-strong">{t("title")}</h2>
+                <p className="text-sm text-text-accent leading-relaxed">{t("lead")}</p>
+                <p className="text-xs bg-bg-subtle/70 border border-border-base rounded-ui px-3 py-2 text-text-accent">{t("prototype")}</p>
               </div>
-              <div className="flex justify-between text-xs tabular-nums text-text-accent">
-                <span>
-                  {t("legendLow")} (&lt; {fmtIndicatore(indicatore, soglie[0])})
-                </span>
-                <span>
-                  {t("legendHigh")} (≥ {fmtIndicatore(indicatore, soglie[soglie.length - 1])})
-                </span>
-              </div>
-            </div>
-          )}
 
-          <fieldset className="flex flex-col gap-1">
-            <legend className="text-sm font-semibold mb-1">{t("background")}</legend>
-            {(["osm", "inghirami"] as const).map((s) => (
-              <label key={s} htmlFor={`mappa-sfondo-${s}`} className="flex gap-2 items-center cursor-pointer">
-                <input id={`mappa-sfondo-${s}`} type="radio" name="mappa-sfondo" checked={sfondo === s} onChange={() => setSfondo(s)} />
-                {t(`bg_${s}`)}
-              </label>
-            ))}
-            {sfondo === "inghirami" && (statoSfondo === "caricamento" || statoSfondo === "errore") && (
-              <p role="status" className="text-xs opacity-80">
-                {t(statoSfondo === "caricamento" ? "bg_loading" : "bg_error")}
-              </p>
-            )}
-          </fieldset>
+              {avvisoFiltri}
 
-          <div className="flex flex-col gap-1">
-            <div className="flex justify-between items-baseline">
-              <label htmlFor="mappa-soglia" className="text-sm font-semibold">
-                {t("threshold")}
-              </label>
-              <span className="tabular-nums text-sm">{fmt(soglia)}</span>
-            </div>
-            <input
-              id="mappa-soglia"
-              type="range"
-              min={1}
-              max={Math.min(200, maxFuochi)}
-              value={soglia}
-              onChange={(e) => setSoglia(Number(e.target.value))}
-            />
-          </div>
+              {coloraPer}
 
-          {dati && (
-            <div className="text-sm flex flex-col gap-1 border-t border-border-base pt-3">
-              <p className="font-semibold">{t("inMap", { pct: fmt(dati.fuochi ? (inMappa / dati.fuochi) * 100 : 0) })}</p>
-              <p className="text-text-accent">
-                {t("notLocated", { fuochi: fmt(dati.non_localizzati.fuochi), luoghi: fmt(dati.non_localizzati.luoghi) })}
-              </p>
-            </div>
-          )}
-
-          {luogoMancante && (
-            <p role="status" className="text-sm border border-border-base rounded-ui px-3 py-2">
-              {t("placeMissing")}
-            </p>
-          )}
-
-          <section className="flex flex-col gap-2.5 bg-bg-card border border-border-base rounded-lg p-3.5 shadow-xs" aria-live="polite">
-            <h3 className="text-xs small-caps font-semibold text-accent-strong">{t("selected")}</h3>
-            {scelto ? (
-              <div className="flex flex-col gap-1.5 text-sm">
-                <p className="text-lg font-serif font-semibold leading-tight text-text-main">{scelto.nome}</p>
-                <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
-                  {scelto.nome_moderno && (
-                    <>
-                      <dt className="text-text-accent">{t("modern")}</dt>
-                      <dd>{scelto.nome_moderno}</dd>
-                    </>
-                  )}
-                  {scelto.piviere && (
-                    <>
-                      <dt className="text-text-accent">{t("piviere")}</dt>
-                      <dd>{scelto.piviere}</dd>
-                    </>
-                  )}
-                  {scelto.serie && (
-                    <>
-                      <dt className="text-text-accent">{t("serie")}</dt>
-                      <dd>{scelto.serie}</dd>
-                    </>
-                  )}
-                  <dt className="text-text-accent">{t("certainty")}</dt>
-                  <dd>{t(`cert_${scelto.certezza}`)}</dd>
-                  <dt className="text-text-accent">{t("fuochi")}</dt>
-                  <dd className="tabular-nums">{fmt(scelto.fuochi)}</dd>
-                  {(["imponibile_medio", "quota_mestiere", "quota_migrazione", "ampiezza_media"] as const).map((ind) => (
-                    <span key={ind} className="contents">
-                      <dt className="text-text-accent">{t(`ind_${ind}`)}</dt>
-                      <dd className="tabular-nums">{fmtIndicatore(ind, scelto[ind])}</dd>
+              <fieldset className="flex flex-col gap-2">
+                <legend className="text-sm font-semibold mb-1">{t("certainty")}</legend>
+                {CERTEZZE_MAPPA.map((c) => (
+                  <label key={c} htmlFor={`mappa-cert-${c}`} className="grid grid-cols-[auto_auto_1fr] gap-2 items-start cursor-pointer">
+                    <input
+                      id={`mappa-cert-${c}`}
+                      type="checkbox"
+                      checked={certezze.has(c)}
+                      onChange={() => toggleCertezza(c)}
+                      className="mt-1"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="inline-block w-3 h-3 mt-1.5 border-2"
+                      style={{ borderColor: colori[c], background: mescola(colori[c], colori.fondo, 45), borderRadius: "50%" }}
+                    />
+                    <span className="flex flex-col">
+                      <span className="font-semibold">{t(`cert_${c}`)}</span>
+                      <span className="text-xs text-text-accent">{t(`cert_${c}_desc`)}</span>
+                      <span className="text-xs tabular-nums text-text-accent">
+                        {t("countPlaces", { luoghi: fmt(perCertezza[c].luoghi), fuochi: fmt(perCertezza[c].fuochi) })}
+                      </span>
                     </span>
-                  ))}
-                </dl>
-                <button
-                  type="button"
-                  onClick={() => setSegnalaAperta(true)}
-                  className="mt-2 min-h-11 self-start px-3 border border-border-base rounded-ui text-sm hover:bg-item-hover"
-                >
-                  {t("reportLocation")}
-                </button>
+                  </label>
+                ))}
+              </fieldset>
+
+              {legenda}
+
+              {fondo}
+
+              <div className="flex flex-col gap-1">
+                <div className="flex justify-between items-baseline">
+                  <label htmlFor="mappa-soglia" className="text-sm font-semibold">
+                    {t("threshold")}
+                  </label>
+                  <span className="tabular-nums text-sm">{fmt(soglia)}</span>
+                </div>
+                <input
+                  id="mappa-soglia"
+                  type="range"
+                  min={1}
+                  max={Math.min(200, maxFuochi)}
+                  value={soglia}
+                  onChange={(e) => setSoglia(Number(e.target.value))}
+                />
               </div>
-            ) : (
-              <p className="text-sm text-text-accent">{t("selectHint")}</p>
-            )}
-          </section>
 
-          {visibili.length > 0 && (
-            <nav className="flex flex-col gap-1 border-t border-border-base pt-3" aria-label={t("top")}>
-              <h3 className="font-semibold">{t("top")}</h3>
-              <ul className="flex flex-col text-sm">
-                {visibili
-                  .slice()
-                  .sort((a, b) => b.fuochi - a.fuochi)
-                  .slice(0, 8)
-                  .map((l) => (
-                    <li key={l.id}>
-                      <button
-                        type="button"
-                        onClick={() => setSelezionato(l.id)}
-                        aria-pressed={l.id === selezionato}
-                        className="w-full flex justify-between gap-2 px-2 py-1 text-left hover:bg-item-hover rounded-ui"
-                      >
-                        <span className="min-w-0 truncate">{l.nome}</span>
-                        <span className="tabular-nums text-text-accent">{fmt(l.fuochi)}</span>
-                      </button>
-                    </li>
-                  ))}
-              </ul>
-            </nav>
+              {dati && (
+                <div className="text-sm flex flex-col gap-1 border-t border-border-base pt-3">
+                  <p className="font-semibold">{t("inMap", { pct: fmt(dati.fuochi ? (inMappa / dati.fuochi) * 100 : 0) })}</p>
+                  <p className="text-text-accent">
+                    {t(firenze ? "notLocated" : "notLocatedFlorence", { fuochi: fmt(nonInMappa.fuochi), luoghi: fmt(nonInMappa.luoghi) })}
+                  </p>
+                </div>
+              )}
+
+              {luogoMancante && (
+                <p role="status" className="text-sm border border-border-base rounded-ui px-3 py-2">
+                  {t("placeMissing")}
+                </p>
+              )}
+
+              <section className="flex flex-col gap-2.5 bg-bg-card border border-border-base rounded-lg p-3.5 shadow-xs" aria-live="polite">
+                <h3 className="text-xs small-caps font-semibold text-accent-strong">{t("selected")}</h3>
+                {scelto ? (
+                  <div className="flex flex-col gap-1.5 text-sm">
+                    <p className="text-lg font-serif font-semibold leading-tight text-text-main">{scelto.nome}</p>
+                    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
+                      {scelto.nome_moderno && (
+                        <>
+                          <dt className="text-text-accent">{t("modern")}</dt>
+                          <dd>{scelto.nome_moderno}</dd>
+                        </>
+                      )}
+                      {scelto.piviere && (
+                        <>
+                          <dt className="text-text-accent">{t("piviere")}</dt>
+                          <dd>{scelto.piviere}</dd>
+                        </>
+                      )}
+                      {scelto.serie && (
+                        <>
+                          <dt className="text-text-accent">{t("serie")}</dt>
+                          <dd>{scelto.serie}</dd>
+                        </>
+                      )}
+                      <dt className="text-text-accent">{t("certainty")}</dt>
+                      <dd>{t(`cert_${scelto.certezza}`)}</dd>
+                      <dt className="text-text-accent">{t("fuochi")}</dt>
+                      <dd className="tabular-nums">{fmt(scelto.fuochi)}</dd>
+                      {(["imponibile_medio", "quota_mestiere", "quota_migrazione", "ampiezza_media"] as const).map((ind) => (
+                        <span key={ind} className="contents">
+                          <dt className="text-text-accent">{t(`ind_${ind}`)}</dt>
+                          <dd className="tabular-nums">{fmtIndicatore(ind, scelto[ind])}</dd>
+                        </span>
+                      ))}
+                    </dl>
+                    <button
+                      type="button"
+                      onClick={() => setSegnalaAperta(true)}
+                      className="mt-2 min-h-11 self-start px-3 border border-border-base rounded-ui text-sm hover:bg-item-hover"
+                    >
+                      {t("reportLocation")}
+                    </button>
+                  </div>
+                ) : (
+                  <p className="text-sm text-text-accent">{t("selectHint")}</p>
+                )}
+              </section>
+
+              {visibili.length > 0 && (
+                <nav className="flex flex-col gap-1 border-t border-border-base pt-3" aria-label={t("top")}>
+                  <h3 className="font-semibold">{t("top")}</h3>
+                  <ul className="flex flex-col text-sm">
+                    {firenzeSullaMappa && (
+                      <li>
+                        <button
+                          type="button"
+                          onClick={apriFirenze}
+                          className="w-full flex justify-between gap-2 px-2 py-1 text-left font-semibold hover:bg-item-hover rounded-ui"
+                        >
+                          <span>{t("cityOfFlorence")}</span>
+                          <span className="tabular-nums">{firenzeSullaMappa.numero}</span>
+                        </button>
+                      </li>
+                    )}
+                    {visibili
+                      .slice()
+                      .sort((a, b) => b.fuochi - a.fuochi)
+                      .slice(0, 8)
+                      .map((l) => (
+                        <li key={l.id}>
+                          <button
+                            type="button"
+                            onClick={() => setSelezionato(l.id)}
+                            aria-pressed={l.id === selezionato}
+                            className="w-full flex justify-between gap-2 px-2 py-1 text-left hover:bg-item-hover rounded-ui"
+                          >
+                            <span className="min-w-0 truncate">{l.nome}</span>
+                            <span className="tabular-nums text-text-accent">{fmt(l.fuochi)}</span>
+                          </button>
+                        </li>
+                      ))}
+                  </ul>
+                </nav>
+              )}
+
+              <p className="text-xs text-text-accent">{t("method")}</p>
+            </>
           )}
-
-          <p className="text-xs text-text-accent">{t("method")}</p>
         </aside>
 
         <div className="order-1 lg:order-2 relative h-[60vh] lg:h-auto min-h-[24rem] min-w-0">
@@ -368,6 +493,10 @@ export default function MappaPage() {
               etichetta={t("mapLabel")}
               centraSu={centra}
               onStatoSfondo={setStatoSfondo}
+              firenze={firenzeSullaMappa}
+              inquadra={inquadra}
+              onDentro={setDentro}
+              onApriFirenze={apriFirenze}
             />
           </div>
         </div>

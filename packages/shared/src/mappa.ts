@@ -27,12 +27,37 @@ export interface LuogoMappa {
   ampiezza_media: number;
 }
 
+/** Fuochi di un gonfalone di Firenze nella ricerca, sommati sulle tre serie (1427, 1428-29, 1429-30). */
+export interface GonfaloneMappa {
+  /** `id_piviere`: nel database il gonfalone sta lì, uguale nelle tre serie. */
+  id: number;
+  fuochi: number;
+  /** Fuochi di ogni serie, nell'ordine 1427, 1428-29, 1429-30. */
+  per_serie: [number, number, number];
+  imponibile_medio: number | null;
+  quota_mestiere: number | null;
+  quota_migrazione: number | null;
+  ampiezza_media: number | null;
+}
+
+export interface FirenzeMappa {
+  /** Tutti i fuochi della città nella ricerca, compresi quelli senza gonfalone. */
+  fuochi: number;
+  senza_gonfalone: number;
+  /** Luoghi (`id_registrazione`) con fuochi: sono compresi in `non_localizzati`. */
+  luoghi: number;
+  /** Solo i gonfaloni con almeno un fuoco nella ricerca. */
+  gonfaloni: GonfaloneMappa[];
+}
+
 export interface MappaLuoghi {
   luoghi: LuogoMappa[];
   /** Tutti i fuochi della ricerca, localizzati e no. */
   fuochi: number;
-  /** Fuochi della ricerca in luoghi senza coordinate (non mostrati). */
+  /** Fuochi della ricerca in luoghi senza coordinate; comprende la città di Firenze, che sta in `firenze`. */
   non_localizzati: { fuochi: number; luoghi: number };
+  /** Città di Firenze per gonfalone; assente se il backend non la offre o i gonfaloni non sono ancora corretti (migrazione 012). */
+  firenze?: FirenzeMappa;
   /** false se la tabella delle coordinate manca (migrazioni 006–007 non applicate). */
   disponibile: boolean;
 }
