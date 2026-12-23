@@ -25,8 +25,20 @@ export const fiorini = (value: number | null | undefined, lang: Lang = getLang()
     ? nonIndicato(lang)
     : translate(messages, "florins", { n: numberFormat(lang).format(value) }, lang);
 
-/** Età del parente: 0 è un neonato, non un dato mancante. */
-export const eta = (value: number | null | undefined) => (assente(value) ? "-" : String(value));
+/**
+ * Codici della fonte che valgono un'età approssimata (ACRH 7458, colonna A1).
+ * Gli altri due, 89 = meno di un anno e 79 = non dichiarata, sono già 0 e NULL
+ * nel database (migrazione 014).
+ */
+const ETA_APPROSSIMATE = { 81: "age81", 91: "age91", 99: "age99" } as const;
+
+/** Età del parente: 0 è un bambino sotto l'anno, non un dato mancante. */
+export const eta = (value: number | null | undefined, lang: Lang = getLang()): string => {
+  if (assente(value)) return "-";
+  if (value === 0) return translate(messages, "ageUnderOne", undefined, lang);
+  const codice = ETA_APPROSSIMATE[value as keyof typeof ETA_APPROSSIMATE];
+  return codice ? translate(messages, codice, undefined, lang) : String(value);
+};
 
 /** Piviere e popolo, solo le parti presenti. Stringa vuota se mancano entrambi. */
 export const piviereEPopolo = (piviere?: string | null, popolo?: string | null) =>

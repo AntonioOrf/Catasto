@@ -50,6 +50,7 @@ const TEXT = {
     contentFuochi: "Un fuoco per riga",
     contentParenti: "Parenti dei fuochi della ricerca, una riga per parente",
     missing: "Le celle vuote sono dati assenti nella fonte, non zeri",
+    ages: "Età in anni compiuti: 0 = meno di un anno; 81 = 79 o 81 anni; 91 = 89 o 91; 99 = 99 o più; vuota = non dichiarata",
     notes: "Note",
     asc: "crescente",
     desc: "decrescente",
@@ -71,6 +72,7 @@ const TEXT = {
     contentFuochi: "One household per row",
     contentParenti: "Relatives of the households in the search, one relative per row",
     missing: "Empty cells are data missing from the source, not zeros",
+    ages: "Ages in completed years: 0 = under one; 81 = 79 or 81; 91 = 89 or 91; 99 = 99 or over; empty = not declared",
     notes: "Notes",
     asc: "ascending",
     desc: "descending",
@@ -143,6 +145,7 @@ export class ExportService {
       [text.households, String(total)],
       [text.content, parentiOnly ? text.contentParenti : text.contentFuochi],
       [text.notes, text.missing],
+      ...(options.parenti ? ([[text.notes, text.ages]] as Metadata) : []),
     ];
 
     const fuochiSheet = (): Sheet => ({
