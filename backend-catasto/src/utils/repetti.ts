@@ -535,13 +535,22 @@ function percentile(valori: number[], p: number): number | null {
   return ordinati[Math.min(ordinati.length - 1, Math.floor((p / 100) * ordinati.length))];
 }
 
+/**
+ * Punti sbagliati in `coordinates.json`. Si correggono prima di ogni calcolo:
+ * da un luogo si ricavano anche quelli che il testo misura da lì.
+ */
+const CORREZIONI: Record<string, { latitude: number; longitude: number }> = {
+  // Era 43.566667, 10.85, circa 12,5 km a sud: piazza del Duomo, da OpenStreetMap (migrazione 015).
+  "SAN MINIATO, SANMINIATO e SAMMINIATO AL  TEDESCO": { latitude: 43.67965, longitude: 10.85171 },
+};
+
 /** Tabella dei luoghi del Repetti, con coordinate note o calcolate dalla distanza. */
 export function costruisciLuoghi(
   volumi: { volume: string; articoli: ArticoloRepetti[] }[],
   coordinate: CoordinataRepetti[],
 ): RisultatoRepetti {
   const perTitolo = new Map<string, CoordinataRepetti>();
-  for (const c of coordinate) perTitolo.set(c.title, c);
+  for (const c of coordinate) perTitolo.set(c.title, { ...c, ...CORREZIONI[c.title] });
 
   const indice: IndiceLuoghi = { nomi: new Map(), compatti: new Map(), ripieghi: new Map() };
   const perTitoloNorm = new Map<string, Punto>();
