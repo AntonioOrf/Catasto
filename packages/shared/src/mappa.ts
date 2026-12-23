@@ -3,7 +3,7 @@
  * (`id_registrazione`), con gli aggregati dei fuochi della ricerca.
  */
 
-export const CERTEZZE_LUOGO = ["sicura", "approssimata", "solo_piviere", "non_trovata"] as const;
+export const CERTEZZE_LUOGO = ["sicura", "localita", "approssimata", "solo_piviere", "non_trovata"] as const;
 export type CertezzaLuogo = (typeof CERTEZZE_LUOGO)[number];
 
 export interface LuogoMappa {

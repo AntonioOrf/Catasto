@@ -5,8 +5,8 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-03` |
-| Versione | 2.4 |
-| Data | 2026-11-01 |
+| Versione | 2.5 |
+| Data | 2026-12-23 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
 | Responsabili | Antonio Orfitelli, Pasquale Ruotolo |
@@ -52,7 +52,9 @@ backend-catasto/
 │   ├── 006_luoghi_geo.sql        # coordinate dei luoghi per la mappa
 │   ├── 007_luoghi_geo_automatici.sql # abbinamenti automatici con il Repetti (da db:import-luoghi --sql)
 │   ├── 008_segnalazioni_luoghi.sql # segnalazioni sui luoghi: tipo `localizzazione`, colonna `id_registrazione`
-│   └── 009_archivio_nazionale.sql # volumi sul Portale Archivi Nazionali: id ICAR → scheda e manifest IIIF
+│   ├── 009_archivio_nazionale.sql # volumi sul Portale Archivi Nazionali: id ICAR → scheda e manifest IIIF
+│   ├── 010_luoghi_geo_localita.sql # certezza `localita`
+│   └── 011_luoghi_geo_popoli.sql # popoli e pivieri del contado fiorentino con i toponimi di RETORE e Wikidata
 └── src/
     ├── server.ts                  # bootstrap Express: helmet, CORS, rate limit, rotte, /health
     ├── config/db.ts               # pool mysql2 (connectionLimit 50, TLS opzionale)
@@ -95,7 +97,11 @@ backend-catasto/
     │   ├── csv.ts, traduzioni-csv.ts # CSV (export dei risultati, export/import delle traduzioni)
     │   ├── luoghi-csv.ts          # query e CSV dei luoghi per la mappa (db:export-luoghi)
     │   ├── repetti.ts             # estrazione dei luoghi dal Dizionario del Repetti
-    │   ├── abbina-luoghi.ts       # abbinamento fra luoghi del catasto e voci del Repetti
+    │   ├── nomi-luoghi.ts         # nomi del catasto: chiave di confronto, dedicazione e località
+    │   ├── toponimi.ts, dbf.ts    # toponimi georeferenziati (RETORE, Wikidata)
+    │   ├── pivieri.ts             # centro di un piviere ricavato dai suoi popoli
+    │   ├── abbina-luoghi.ts       # abbinamento fra luoghi del catasto, voci del Repetti e toponimi
+    │   ├── differenze-luoghi.ts   # luoghi che cambiano fra due abbinamenti
     │   ├── export-columns.ts      # colonne e celle dei file esportati
     │   ├── export-writers.ts      # scrittura in streaming di CSV e XLSX
     │   ├── describe-filters.ts    # descrizione leggibile della ricerca semplice
@@ -109,7 +115,9 @@ backend-catasto/
         ├── import-traduzioni.ts   # import del CSV compilato dalla redazione
         ├── export-luoghi.ts       # CSV dei luoghi (id_registrazione) con il numero di fuochi
         ├── repetti-luoghi.ts      # luoghi del Dizionario del Repetti (repetti:luoghi)
-        └── repetti-abbina.ts      # abbinamento catasto-Repetti (repetti:abbina)
+        ├── toponimi-punti.ts      # CSV dei toponimi georeferenziati (toponimi:punti)
+        ├── repetti-abbina.ts      # abbinamento dei luoghi (repetti:abbina)
+        └── repetti-differenze.ts  # confronto fra due abbinamenti (repetti:differenze)
 ```
 
 ### 2.2 Pacchetto condiviso
@@ -655,7 +663,7 @@ Il tipo `localizzazione` («Localizzazione errata») segnala che un luogo della 
 
 **Validazione.** Per `localizzazione` servono `id_registrazione` e almeno uno fra `valore_proposto` e `note`; `id_fuoco` e `campo` sono vietati. Per gli altri tipi `id_registrazione` è vietato. Un luogo inesistente dà `400` e non scrive nulla.
 
-**Posizione attuale.** La scrive il server in `valore_attuale`, leggendola da `luoghi_geo`: il client non può indicarla. Il formato è `43.770100, 11.105200 (approssimata; Lastra a Signa)`, cioè latitudine e longitudine con sei decimali, poi certezza (`sicura`, `approssimata`, `solo piviere`, `non trovata`) e nome moderno, se presenti. Un luogo senza coordinate dà `non localizzato`, con gli stessi dettagli fra parentesi. Se la tabella `luoghi_geo` non esiste (migrazioni `006`–`007` non applicate) il luogo risulta non localizzato e la segnalazione non fallisce. `valore_proposto` è il testo libero dell'utente.
+**Posizione attuale.** La scrive il server in `valore_attuale`, leggendola da `luoghi_geo`: il client non può indicarla. Il formato è `43.770100, 11.105200 (approssimata; Lastra a Signa)`, cioè latitudine e longitudine con sei decimali, poi certezza (`sicura`, `località`, `approssimata`, `solo piviere`, `non trovata`) e nome moderno, se presenti. Un luogo senza coordinate dà `non localizzato`, con gli stessi dettagli fra parentesi. Se la tabella `luoghi_geo` non esiste (migrazioni `006`–`007` non applicate) il luogo risulta non localizzato e la segnalazione non fallisce. `valore_proposto` è il testo libero dell'utente.
 
 **Moderazione.** L'email alla redazione e la pagina di conferma mostrano **Luogo** (nome e `id_registrazione`), **Posizione attuale** e **Posizione proposta** al posto di Fuoco e Campo. Accettare o respingere cambia solo lo stato. Accettando, la pagina avverte che le coordinate non cambiano da sole.
 
@@ -779,7 +787,9 @@ Esempio completo per la produzione, con valori fittizi: [`.env.prod.example`](..
 | `npm run db:export-luoghi [-- file.csv]` | CSV dei luoghi (`id_registrazione`) con nomi non uniti, codici originali di `t_mappa_conversione`, numero di fuochi e avvisi sulle anomalie (§ 11.1), per la localizzazione sulla mappa |
 | `npm run db:import-luoghi -- file.csv [--automatico] [--sql]` | Importa in `luoghi_geo` le coordinate dei luoghi (§ 11.4) |
 | `npm run repetti:luoghi -- <cartella repetti_data> [file.csv]` | CSV dei luoghi del Dizionario del Repetti con attributi e coordinate, note o calcolate dalla distanza (§ 11.2); non usa il database |
-| `npm run repetti:abbina -- luoghi.csv repetti-luoghi.csv [file.csv]` | Abbinamento fra luoghi del catasto e voci del Repetti, con coordinate proposte e certezza (§ 11.3); non usa il database |
+| `npm run toponimi:punti -- RETORE.dbf punti.csv [wikidata.csv]` | CSV dei toponimi georeferenziati di RETORE e delle chiese di Wikidata (§ 11.3); non usa il database |
+| `npm run repetti:abbina -- luoghi.csv repetti-luoghi.csv [file.csv] [--punti=punti.csv]` | Abbinamento fra luoghi del catasto, voci del Repetti e toponimi, con coordinate proposte e certezza (§ 11.3); non usa il database |
+| `npm run repetti:differenze -- prima.csv dopo.csv [file.csv]` | Luoghi che cambiano fra due abbinamenti, dai più spostati (§ 11.3); non usa il database |
 | `npm run lint` | ESLint, con la configurazione condivisa `eslint.config.base.mjs` della root |
 | `npm test` | test unitari (`vitest run`, database simulato) |
 | `npm run test:integration` | test di integrazione su un MySQL vero (vedi sotto) |
@@ -853,38 +863,75 @@ Risultati sui dati del 2026 (5.663 voci di luogo su 9.370):
 
 **Precisione.** Dove le coordinate sono note, la posizione calcolata dal testo dista in mediana 2,4 km (75° percentile 4,8 km, 90° percentile 12 km). Le voci `coordinate_incoerenti` hanno un errore nelle coordinate di partenza (omonimo sbagliato, longitudine del testo convertita male) o nel testo: vanno riviste prima dell'uso. Le posizioni calcolate sono approssimate all'ordine del chilometro e vanno dichiarate come tali sulla mappa.
 
-### 11.3 Abbinamento fra catasto e Repetti
+### 11.3 Abbinamento fra catasto, Repetti e toponimi
 
 ```bash
 npm run db:export-luoghi -w catasto-backend -- luoghi.csv
-npm run repetti:abbina -w catasto-backend -- luoghi.csv repetti-luoghi.csv abbinamenti.csv
+npm run toponimi:punti -w catasto-backend -- RETORE.dbf punti.csv wikidata.csv
+npm run repetti:abbina -w catasto-backend -- luoghi.csv repetti-luoghi.csv abbinamenti.csv --punti=punti.csv
+npm run repetti:differenze -w catasto-backend -- abbinamenti-prima.csv abbinamenti.csv differenze.csv
 ```
 
-Lo script (`utils/abbina-luoghi.ts`, con test; non usa il database) propone per ogni luogo del catasto una voce del Repetti e le sue coordinate, con un livello di **certezza**:
+`repetti:abbina` (`utils/abbina-luoghi.ts`, `utils/pivieri.ts`; non usa il database) propone per ogni luogo del catasto le coordinate e un livello di **certezza**:
 
 | Certezza | Significato |
 |---|---|
-| `sicura` | Voce con coordinate note (`coordinates.json`), confermata dal piviere o dalla vicinanza alla pieve (15 km; 30 km per comuni e podesterie), senza candidati a pari merito |
-| `approssimata` | Voce trovata ma con coordinate calcolate dalla distanza, senza conferma del piviere, a pari merito con altre, con coordinate incoerenti o lontana dalla pieve (fino a 40 km) |
-| `solo_piviere` | Luogo non localizzato: coordinate della pieve, dell'unità superiore o della città (cappelle e contrade) |
+| `sicura` | Popolo: santo e località nello stesso toponimo, dentro il piviere, oppure voce del Repetti con coordinate note e la stessa dedicazione. Altri luoghi: voce del Repetti con coordinate note (`coordinates.json`), confermata dal piviere o dalla vicinanza alla pieve (15 km; 30 km per comuni e podesterie), senza candidati a pari merito |
+| `localita` | Popolo: trovato il paese ma non la chiesa. La voce del Repetti ha un'altra dedicazione o nessuna, oppure c'è solo il toponimo della località |
+| `approssimata` | Voce trovata ma con coordinate calcolate dalla distanza, senza conferma del piviere, a pari merito con altre, con coordinate incoerenti, lontana dalla pieve (fino a 40 km) o in disaccordo con la chiesa trovata (`fonti_discordi`) |
+| `solo_piviere` | Luogo non localizzato: coordinate della pieve, dell'unità superiore, della città (cappelle e contrade) o del centro dei popoli del piviere |
 | `non_trovata` | Né il luogo né l'unità superiore; i gonfaloni di Firenze (`gonfalone_firenze`) aspettano i poligoni |
 
-**Metodo.** Il nome del popolo si scompone in dedicazione e località ("Pop. S. Donato a Legnone e Bagnolo" → S. Donato; Legnone, Bagnolo); i candidati sono le voci con quel nome nel titolo, nelle varianti, nei rinvii o come popolo citato. Il confronto ignora maiuscole, accenti, `J`/`I`, spazi interni e preposizioni articolate e rende equivalenti le grafie dei santi (Piero/Pietro, Agnolo/Angelo, Iacopo/Giacomo...). La pieve del catasto fa da vincolo; a parità contano piviere, dedicazione, nome della serie (es. "Val di Nievole"), coordinate note. Le cappelle delle città si cercano solo entro 4 km dalla città.
+**Nomi.** Il nome del popolo si scompone in dedicazione e località ("Pop. S. Donato a Legnone e Bagnolo" → S. Donato; Legnone, Bagnolo); i candidati del Repetti sono le voci con quel nome nel titolo, nelle varianti, nei rinvii o come popolo citato. Il confronto ignora maiuscole, accenti, `J`/`I`, spazi interni e preposizioni articolate e rende equivalenti le grafie dei santi (Piero/Pietro, Agnolo/Angelo, Iacopo/Giacomo...). La pieve fa da vincolo; a parità contano piviere, dedicazione, nome della serie (es. "Val di Nievole"), coordinate note. Le cappelle delle città si cercano solo entro 4 km dalla città.
 
-Risultati sul dump di febbraio 2026 (60.976 fuochi):
+**Toponimi.** Con `--punti` i popoli si cercano anche fra i toponimi georeferenziati preparati da `toponimi:punti`:
 
-| Certezza | Luoghi | Fuochi | Fuochi esclusa Firenze città |
-|---|---|---|---|
-| `sicura` | 467 | 20.484 | 40% |
-| `approssimata` | 546 | 12.427 | 24% |
-| `solo_piviere` | 524 | 14.531 | 29% |
-| `non_trovata` | 216 (di cui 47 gonfaloni) | 13.534 (di cui 10.004 di Firenze) | 7% |
+- **RETORE**, Repertorio Toponomastico Regionale della Regione Toscana, licenza CC BY: `RETORE.dbf` nello [shapefile](http://www502.regione.toscana.it/geoscopio/download/tematici/repertorio_toponomastico_regionale/REpertorioTOponomasticoREgionale.zip) (85 MB). Raccoglie i nomi dei catasti storici, dell'IGM, della carta tecnica e del catasto moderno; molte etichette dei catasti storici sono proprio "Popolo di S. ...". Il campo che rimanda al Repetti (`repetti_id`) non si usa: contiene abbinamenti sbagliati.
+- **Wikidata** (CC0, facoltativo): gli edifici di culto, CSV di <https://query.wikidata.org> con questa interrogazione.
 
-Nel contado fiorentino (serie 3–6) i fuochi `sicura` sono il 44% e quelli `non_trovata` il 2%. Il CSV elenca per ogni luogo la voce scelta, la pieve, la distanza dalla pieve, i candidati alternativi con punteggio e il motivo della certezza: va rivisto a mano (passo 5) prima dell'import.
+```sparql
+SELECT ?i ?l ?c WHERE {
+  SERVICE wikibase:box { ?i wdt:P625 ?c .
+    bd:serviceParam wikibase:cornerSouthWest "Point(10.2 42.9)"^^geo:wktLiteral ;
+                    wikibase:cornerNorthEast "Point(12.2 44.25)"^^geo:wktLiteral . }
+  VALUES ?k { wd:Q16970 wd:Q317557 wd:Q1509716 wd:Q44613 wd:Q160742 wd:Q3575878 wd:Q108325 }
+  ?i wdt:P31 ?k ; rdfs:label ?l . FILTER(lang(?l) = "it")
+}
+```
+
+La fonte e la licenza sono citate nella nota della mappa: CC BY richiede l'attribuzione.
+
+**Centro del piviere.** Il nome della pieve non basta: "Decimo", "Sesto", "Ripoli", "Sillano" hanno omonimi in tutta la Toscana, e una pieve sbagliata sposta tutti i suoi popoli. Nei pivieri del contado fiorentino sono i popoli a scegliere: ognuno vota i punti con il suo nome (la chiesa vale il doppio della sola località, i nomi comuni meno) e il centro è dove si addensano entro 8 km. Il centro vale solo con almeno 3 popoli concordi, metà dei votanti e un netto distacco dalla migliore alternativa lontana; poi si prende la pieve omonima vicina al centro, se c'è. Sul dump di febbraio 2026 hanno un centro 84 pivieri su 91, e in 19 cambia la pieve. Vicariati, leghe e comuni non votano: portano il nome di un centro noto.
+
+Risultati sul dump di febbraio 2026 (60.976 fuochi), in luoghi:
+
+| Certezza | Solo Repetti (`007`) | Con i toponimi (`011`) | di cui popoli, prima | di cui popoli, dopo |
+|---|---|---|---|---|
+| `sicura` | 467 | 597 | 244 | 374 |
+| `localita` | — | 256 | — | 256 |
+| `approssimata` | 546 | 314 | 317 | 83 |
+| `solo_piviere` | 524 | 399 | 263 | 140 |
+| `non_trovata` | 216 | 187 | 31 | 2 |
+
+In fuochi, prima (`007`) e dopo (`011`):
+
+| Certezza | Esclusa Firenze (50.972 fuochi), prima | Dopo | Popoli del contado fiorentino (19.340 fuochi), prima | Dopo |
+|---|---|---|---|---|
+| `sicura` | 40,2% | 45,4% | 35,9% | 50,0% |
+| `localita` | — | 9,1% | — | 24,0% |
+| `approssimata` | 24,4% | 15,6% | 31,1% | 7,1% |
+| `solo_piviere` | 28,5% | 24,1% | 29,7% | 18,7% |
+| `non_trovata` | 6,9% | 5,8% | 3,3% | 0,2% |
+
+Fra i 187 `non_trovata` ci sono i 47 gonfaloni di Firenze (10.004 fuochi). I popoli che condividono il punto con un altro popolo scendono da 205 a 68.
+
+**Precisione.** Sui popoli con voce del Repetti a coordinate note e stessa dedicazione, il toponimo trovato senza usare quella voce dista in mediana 0,3 km per santo e località (76 popoli, 96% entro 2 km) e 0,2 km per la sola località (31 popoli, 90% entro 2 km). Sono i popoli più facili: sugli altri l'errore può essere maggiore.
+
+Il CSV elenca per ogni luogo la fonte, la voce scelta, la pieve, la distanza dalla pieve, i candidati alternativi con punteggio e il motivo della certezza: va rivisto a mano prima dell'import. `repetti:differenze` confronta due abbinamenti e tiene solo i luoghi che cambiano, dai più spostati, con i valori di prima; il suo CSV si importa come quello degli abbinamenti.
 
 ### 11.4 Coordinate nel database: `luoghi_geo`
 
-La migrazione `006` crea `luoghi_geo` (fuori dal dump, come le altre tabelle applicative): una riga per `id_registrazione` con `lat`, `lng`, `certezza`, `nome_moderno`, `fonte`, `chiave_nomi` (serie|quartiere|piviere|popolo al momento dell'abbinamento, per accorgersi di una rinumerazione dopo un reimport), `note` e `revisionato`. La `007` la riempie con gli abbinamenti automatici del § 11.3, non rivisti: il prototipo della mappa funziona appena applicate le migrazioni.
+La migrazione `006` crea `luoghi_geo` (fuori dal dump, come le altre tabelle applicative): una riga per `id_registrazione` con `lat`, `lng`, `certezza`, `nome_moderno`, `fonte`, `chiave_nomi` (serie|quartiere|piviere|popolo al momento dell'abbinamento, per accorgersi di una rinumerazione dopo un reimport), `note` e `revisionato`. La `007` la riempie con gli abbinamenti automatici del § 11.3, non rivisti: il prototipo della mappa funziona appena applicate le migrazioni. La `010` aggiunge la certezza `localita` e la `011` aggiorna i soli luoghi che cambiano con i toponimi e i centri dei pivieri (§ 11.3).
 
 Le coordinate si correggono anche a partire dalle segnalazioni di localizzazione accettate (§ 6.5): la redazione le verifica e le importa con lo stesso comando.
 
@@ -918,3 +965,4 @@ L'import è transazionale e rifiuta il file intero se una riga è incoerente (ce
 | 2.2 | 2026-11-01 | Pasquale Ruotolo | Più istanze: `SHARED_STATE`, rate limit e invalidazione delle cache su MySQL, lock delle migrazioni, `/health/live` e `/health/ready` |
 | 2.3 | 2026-11-01 | Pasquale Ruotolo | Luoghi per la mappa: `db:export-luoghi`, anomalie dei dati geografici (§ 11.1), luoghi del Repetti (§ 11.2) e abbinamento (§ 11.3), tabella `luoghi_geo` e API della mappa (§ 4.18, § 11.4) |
 | 2.4 | 2026-11-01 | Pasquale Ruotolo | Segnalazioni di localizzazione sui luoghi della mappa: tipo `localizzazione` e campo `id_registrazione` (§ 6.1, § 6.5), migrazione `008`, moderazione e flusso di correzione con `db:import-luoghi`, `id_registrazione` nella vista tabella (§ 4.5), test (§ 10) |
+| 2.5 | 2026-12-23 | Antonio Orfitelli | Popoli e pivieri: toponimi di RETORE e Wikidata, centro del piviere dai suoi popoli, certezza `localita`, comandi `toponimi:punti` e `repetti:differenze` (§ 11.3), migrazioni `010` e `011` (§ 11.4) |
