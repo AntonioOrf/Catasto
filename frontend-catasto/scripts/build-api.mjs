@@ -16,6 +16,9 @@ await build({
   entryPoints: [path.join(root, "../backend-catasto/src/app.ts")],
   outfile: path.join(root, "server/app.mjs"),
   bundle: true,
+  // unzipper (via exceljs) richiede questo modulo opzionale solo per leggere zip
+  // da S3, cosa che il backend non fa: senza external il bundle fallisce.
+  external: ["@aws-sdk/client-s3"],
   platform: "node",
   format: "esm",
   target: "node20",
