@@ -542,6 +542,11 @@ function percentile(valori: number[], p: number): number | null {
 const CORREZIONI: Record<string, { latitude: number; longitude: number }> = {
   // Era 43.566667, 10.85, circa 12,5 km a sud: piazza del Duomo, da OpenStreetMap (migrazione 015).
   "SAN MINIATO, SANMINIATO e SAMMINIATO AL  TEDESCO": { latitude: 43.67965, longitude: 10.85171 },
+  // Gradi stampati male nel Repetti; punti da RETORE (migrazione 016).
+  "PESCIA CITTA’ (PISCIA)": { latitude: 43.89915, longitude: 10.69158 },
+  POGGIBONSI: { latitude: 43.4689, longitude: 11.1469 },
+  "BORGO A BUGGIANO": { latitude: 43.88052, longitude: 10.72612 },
+  "VINCI detto ancora VINCI FIORENTINO": { latitude: 43.78681, longitude: 10.92658 },
 };
 
 /** Tabella dei luoghi del Repetti, con coordinate note o calcolate dalla distanza. */
