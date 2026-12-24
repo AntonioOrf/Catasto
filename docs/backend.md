@@ -5,7 +5,7 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-03` |
-| Versione | 2.10 |
+| Versione | 2.11 |
 | Data | 2026-12-23 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -63,6 +63,8 @@ backend-catasto/
     ├── server.ts                  # bootstrap Express: helmet, CORS, rate limit, rotte, /health
     ├── config/db.ts               # pool mysql2 (connectionLimit 50, TLS opzionale)
     ├── config/shared-state.ts     # SHARED_STATE: stato in memoria o su MySQL
+    ├── config/query-timeout.ts    # tempo massimo delle query e degli export (DB_QUERY_TIMEOUT)
+    ├── config/segreti.ts          # blocca l'avvio con i segreti di esempio
     ├── routes/
     │   ├── catasto.routes.ts      # /api/catasto (+ limiter dedicato al manifest)
     │   ├── filter.routes.ts       # /api/filters (+ invalidazione admin della cache)
@@ -97,6 +99,7 @@ backend-catasto/
     ├── utils/
     │   ├── validation.ts          # paginazione, id numerici, liste di id, HttpError
     │   ├── rate-limit.ts          # createLimiter: opzioni comuni, store condiviso se SHARED_STATE=mysql
+    │   ├── concorrenza.ts         # tetto ai lavori contemporanei (statistiche)
     │   ├── mysql-rate-limit-store.ts # store di express-rate-limit sulla tabella rate_limit_hits
     │   ├── csv.ts, traduzioni-csv.ts # CSV (export dei risultati, export/import delle traduzioni)
     │   ├── luoghi-csv.ts          # query e CSV dei luoghi per la mappa (db:export-luoghi)
@@ -542,7 +545,7 @@ classDiagram
     QueryGroup o-- QueryCondition
 ```
 
-**Limiti** (superati → 400, mai troncamento): profondità 5, 50 condizioni totali, 100 valori per `in`/`not_in`, 200 caratteri per valore testuale.
+**Limiti** (superati → 400, mai troncamento): profondità 5, 50 condizioni totali di cui al massimo 10 sui parenti, 100 valori per `in`/`not_in`, 200 caratteri per valore testuale.
 
 ### 5.2 Campi
 
@@ -623,7 +626,7 @@ Le segnalazioni sono il canale dei **dati contribuiti**: una proposta dell'utent
 | `email` | email valida o `null` (non stringa vuota) |
 | `website` | honeypot: se compilato la richiesta viene scartata in silenzio |
 
-Risposta: `201 {"id": 57, "stato": "nuova"}`. L'IP non viene salvato in chiaro ma come hash con `SEGNALAZIONI_SALT`.
+Risposta: `201 {"id": 57, "stato": "nuova"}`. L'IP non viene salvato in chiaro ma come hash con `SEGNALAZIONI_SALT`; di un IPv6 conta la rete `/56`, come nei rate limit.
 
 Le regole sono nello schema zod di `segnalazione.controller.ts`. Per i tipi `dato_errato` e `altro` anche `id_registrazione` è vietato: il luogo si indica solo con `localizzazione`.
 
@@ -809,11 +812,12 @@ Nella ricerca, nelle medie e nella piramide 81, 91 e 99 valgono come numeri. La 
 | Variabile | Default | Uso |
 |---|---|---|
 | `PORT` | `3005` | Porta HTTP |
-| `NODE_ENV` | — (`production` nell'immagine Docker) | In produzione maschera i 5xx e rende obbligatorio `SEGNALAZIONI_SALT` |
+| `NODE_ENV` | — (`production` nell'immagine Docker) | In produzione maschera i 5xx, rende obbligatorio `SEGNALAZIONI_SALT` e blocca l'avvio se `ADMIN_TOKEN`, `SEGNALAZIONI_SALT` o `MODERAZIONE_SECRET` hanno il valore di esempio del repository |
 | `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | — | Connessione MySQL |
 | `DB_PORT` | `3306` | |
 | `DB_SSL` | `false` | `true` attiva TLS ≥ 1.2 con verifica del certificato |
 | `DB_CONNECTION_LIMIT` | `50` (`5` su Vercel) | connessioni massime del pool per processo / istanza della funzione |
+| `DB_QUERY_TIMEOUT` | `10` | secondi oltre i quali il database interrompe una ricerca: `422` con un messaggio. `0` = nessun limite. Gli export hanno un limite proprio di 5 minuti; le statistiche si calcolano al massimo due alla volta per processo |
 | `STATIC_DIR` | non impostata | Cartella della build del frontend da servire insieme all'API (impostata nell'immagine Docker; vuota in sviluppo e su Vercel) |
 | `CORS_ORIGIN` | vuota = tutte le origini | Origini ammesse, separate da virgola |
 | `TRUST_PROXY` | non impostata | Numero di reverse proxy davanti al backend (vuota se la porta è esposta direttamente, di solito `1` dietro un proxy, `1` su Vercel). Accetta anche `true`/`false` o nomi come `loopback`, ma `true` fa fidare di qualunque `X-Forwarded-For`: usare un numero |
@@ -1048,3 +1052,4 @@ L'import è transazionale e rifiuta il file intero se una riga è incoerente (ce
 | 2.8 | 2026-12-23 | Antonio Orfitelli | Mappa: blocco `firenze` con i fuochi per gonfalone e `filtro` dei luoghi (§ 4.18) |
 | 2.9 | 2026-12-23 | Antonio Orfitelli | Mappa: blocco `pisa` con i fuochi per quartiere (§ 4.18) |
 | 2.10 | 2026-12-23 | Pasquale Ruotolo | Posizione di San Miniato: migrazione `015` (§ 11.4), correzioni ai punti del Repetti (§ 11.2), test (§ 10.3) |
+| 2.11 | 2026-12-24 | Antonio Orfitelli | Tempo massimo delle query (`DB_QUERY_TIMEOUT`), al massimo 10 condizioni sui parenti, rate limit per rete IPv6, avvio bloccato con i segreti di esempio (§ 9) |

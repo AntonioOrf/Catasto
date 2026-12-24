@@ -223,7 +223,7 @@ Gli id delle voci (mestiere, casa…) sono quelli restituiti da `GET /api/filter
 **Varianti**
 
 - *2a. Condizione incompleta* (valore non ancora scelto): viene esclusa automaticamente dalla query finché non è completa.
-- *3a. Oltre 5 livelli di annidamento*: il pulsante **+ Gruppo** si disattiva. Una query con più di 50 condizioni viene rifiutata dal backend con `400`.
+- *3a. Oltre 5 livelli di annidamento*: il pulsante **+ Gruppo** si disattiva. Una query con più di 50 condizioni, o più di 10 sui parenti, viene rifiutata dal backend con `400`.
 - *3b. Condizione geografica*: `Quartiere` **è uguale a** *San Giovanni* comprende tutte le partizioni omonime (`San Giovanni (I)` e `(II)`), come nella ricerca semplice.
 - *7a. Link oltre 2000 caratteri*: il portale avvisa che la query è troppo lunga da condividere; resta possibile salvarla.
 
@@ -239,7 +239,7 @@ sequenceDiagram
     D->>QB: costruisce gruppi e condizioni
     QB->>QB: pruneAst (toglie condizioni incomplete)
     QB->>API: POST /api/catasto/query { ast, view: table }
-    API->>API: zod + limiti (profondità 5, 50 condizioni)
+    API->>API: zod + limiti (profondità 5, 50 condizioni, 10 sui parenti)
     API-->>QB: { data, pagination }
     D->>QB: Salva filtro "Lanaioli anziani"
     QB->>LS: catasto.savedQueries.v1

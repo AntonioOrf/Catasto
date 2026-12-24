@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-03` |
-| Version | 2.10 |
+| Version | 2.11 |
 | Date | 2026-12-23 |
 | Status | Approved |
 | Classification | Public |
@@ -63,6 +63,8 @@ backend-catasto/
     ├── server.ts                  # Express bootstrap: helmet, CORS, rate limit, routes, /health
     ├── config/db.ts               # mysql2 pool (connectionLimit 50, optional TLS)
     ├── config/shared-state.ts     # SHARED_STATE: state in memory or on MySQL
+    ├── config/query-timeout.ts    # time limit of queries and exports (DB_QUERY_TIMEOUT)
+    ├── config/segreti.ts          # stops the startup with the example secrets
     ├── routes/
     │   ├── catasto.routes.ts      # /api/catasto (+ dedicated limiter for the manifest)
     │   ├── filter.routes.ts       # /api/filters (+ admin cache invalidation)
@@ -97,6 +99,7 @@ backend-catasto/
     ├── utils/
     │   ├── validation.ts          # pagination, numeric ids, id lists, HttpError
     │   ├── rate-limit.ts          # createLimiter: shared options, shared store if SHARED_STATE=mysql
+    │   ├── concorrenza.ts         # cap on concurrent work (statistics)
     │   ├── mysql-rate-limit-store.ts # express-rate-limit store on the rate_limit_hits table
     │   ├── csv.ts, traduzioni-csv.ts # CSV (results export, translations export/import)
     │   ├── luoghi-csv.ts          # query and CSV of places for the map (db:export-luoghi)
@@ -543,7 +546,7 @@ classDiagram
     QueryGroup o-- QueryCondition
 ```
 
-**Limits** (exceeded → 400, never truncation): depth 5, 50 conditions in total, 100 values for `in`/`not_in`, 200 characters per text value.
+**Limits** (exceeded → 400, never truncation): depth 5, 50 conditions in total of which at most 10 on relatives, 100 values for `in`/`not_in`, 200 characters per text value.
 
 ### 5.2 Fields
 
@@ -624,7 +627,7 @@ User reports are the channel for **contributed data**: a user's proposal becomes
 | `email` | valid email or `null` (not an empty string) |
 | `website` | honeypot: if filled in, the request is silently discarded |
 
-Response: `201 {"id": 57, "stato": "nuova"}`. The IP is not stored in clear but as a hash with `SEGNALAZIONI_SALT`.
+Response: `201 {"id": 57, "stato": "nuova"}`. The IP is not stored in clear but as a hash with `SEGNALAZIONI_SALT`; for IPv6 the `/56` network counts, as in the rate limits.
 
 The rules are in the zod schema of `segnalazione.controller.ts`. For the types `dato_errato` and `altro`, `id_registrazione` is forbidden too: a place is given only with `localizzazione`.
 
@@ -812,11 +815,12 @@ In searches, averages and the pyramid, 81, 91 and 99 count as numbers. Migration
 | Variable | Default | Use |
 |---|---|---|
 | `PORT` | `3005` | HTTP port |
-| `NODE_ENV` | — (`production` in the Docker image) | In production, masks 5xx errors and makes `SEGNALAZIONI_SALT` mandatory |
+| `NODE_ENV` | — (`production` in the Docker image) | In production, masks 5xx errors, makes `SEGNALAZIONI_SALT` mandatory and stops the startup if `ADMIN_TOKEN`, `SEGNALAZIONI_SALT` or `MODERAZIONE_SECRET` still has the example value from the repository |
 | `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | — | MySQL connection |
 | `DB_PORT` | `3306` | |
 | `DB_SSL` | `false` | `true` enables TLS ≥ 1.2 with certificate verification |
 | `DB_CONNECTION_LIMIT` | `50` (`5` on Vercel) | max pool connections per process / function instance |
+| `DB_QUERY_TIMEOUT` | `10` | seconds after which the database stops a search: `422` with a message. `0` = no limit. Exports have their own 5-minute limit; at most two statistics requests are computed at a time per process |
 | `STATIC_DIR` | not set | Frontend build folder to serve alongside the API (set in the Docker image; empty in development and on Vercel) |
 | `CORS_ORIGIN` | empty = all origins | Allowed origins, comma-separated |
 | `TRUST_PROXY` | not set | Number of reverse proxies in front of the backend (empty if the port is exposed directly, usually `1` behind a proxy, `1` on Vercel). Also accepts `true`/`false` or names such as `loopback`, but `true` trusts any `X-Forwarded-For`: use a number |
@@ -1051,3 +1055,4 @@ The import is transactional and rejects the whole file if a row is inconsistent 
 | 2.8 | 2026-12-23 | Antonio Orfitelli | Map: `firenze` block with households by gonfalone, and place `filtro` (§ 4.18) |
 | 2.9 | 2026-12-23 | Antonio Orfitelli | Map: `pisa` block with households by quarter (§ 4.18) |
 | 2.10 | 2026-12-23 | Pasquale Ruotolo | Position of San Miniato: migration `015` (§ 11.4), corrections to the Repetti points (§ 11.2), tests (§ 10.3) |
+| 2.11 | 2026-12-24 | Antonio Orfitelli | Query time limit (`DB_QUERY_TIMEOUT`), at most 10 conditions on relatives, rate limits per IPv6 network, startup stopped with the example secrets (§ 9) |

@@ -296,6 +296,7 @@ The workflow can also be started manually from Actions → Docker images → Run
 | `/health` responds `503` | the backend cannot reach MySQL | check the `DB_*` / `MYSQL_*` variables and `docker compose logs db` |
 | Port already in use | another service uses 1427, 3005 or 3306 | free the port or change it in `docker-compose.yml` |
 | User reports respond 500 | `SEGNALAZIONI_SALT` is missing | set it in `.env` and restart the backend |
+| The backend does not start: "valore di esempio pubblicato nel repository" (example value published in the repository) | a secret still has the value from `.env.prod.example` | set a random value (`openssl rand -hex 32`) in the variable named and restart |
 | Emails do not arrive | see the backend logs | FormSubmit diagnosis in [Backend and API](backend.md), section "Email flow (FormSubmit)" |
 | Filters show old values after a reimport | options cached in the backend (derived data, up to `FILTERS_CACHE_TTL`, one hour by default) | `POST /api/filters/cache/invalidate` with `ADMIN_TOKEN` (see `docs/backend.md`), or `docker compose restart app` |
 | The folio viewer does not load the folios (error) | the Portale Archivi Nazionali does not respond (502 in the backend logs) | try again later; the link to the original site remains available |
