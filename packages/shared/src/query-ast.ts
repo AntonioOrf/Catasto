@@ -30,6 +30,8 @@ export type QueryNode = QueryGroup | QueryCondition;
 /** Limiti anti-abuso: una query oltre questi valori è rifiutata, non troncata. */
 export const AST_MAX_DEPTH = 5;
 export const AST_MAX_CONDITIONS = 50;
+/** Condizioni sui parenti: ognuna è una sottoquery ripetuta per ogni fuoco, molto più cara delle altre. */
+export const AST_MAX_PARENTI_CONDITIONS = 10;
 export const AST_MAX_IN_VALUES = 100;
 export const AST_MAX_TEXT_LENGTH = 200;
 

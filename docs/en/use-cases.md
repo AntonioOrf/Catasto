@@ -223,7 +223,7 @@ The ids of the entries (occupation, house…) are those returned by `GET /api/fi
 **Variants**
 
 - *2a. Incomplete condition* (value not yet chosen): it is automatically left out of the query until it is complete.
-- *3a. More than 5 nesting levels*: the **+ Gruppo** button is disabled. A query with more than 50 conditions is rejected by the backend with `400`.
+- *3a. More than 5 nesting levels*: the **+ Gruppo** button is disabled. A query with more than 50 conditions, or more than 10 on relatives, is rejected by the backend with `400`.
 - *3b. Geographic condition*: `Quartiere` **è uguale a** *San Giovanni* includes all partitions with that name (`San Giovanni (I)` and `(II)`), as in simple search.
 - *7a. Link longer than 2000 characters*: the portal warns that the query is too long to share; it can still be saved.
 
@@ -239,7 +239,7 @@ sequenceDiagram
     D->>QB: builds groups and conditions
     QB->>QB: pruneAst (removes incomplete conditions)
     QB->>API: POST /api/catasto/query { ast, view: table }
-    API->>API: zod + limits (depth 5, 50 conditions)
+    API->>API: zod + limits (depth 5, 50 conditions, 10 on relatives)
     API-->>QB: { data, pagination }
     D->>QB: Save filter "Lanaioli anziani"
     QB->>LS: catasto.savedQueries.v1

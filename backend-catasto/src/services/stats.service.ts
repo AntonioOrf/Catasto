@@ -11,6 +11,7 @@ import { StatsModel, QUANTILES, num, quantile, type StatsFilters } from "../mode
 import { TraduzioniModel, type Lingua, type TabellaLookup, type Traduttore } from "../models/traduzioni.model.js";
 import { buildQuery } from "../utils/query-builder.js";
 import { buildQueryFromAst } from "../utils/query-ast-builder.js";
+import { limitaConcorrenza } from "../utils/concorrenza.js";
 
 /** Voci mostrate per mestiere: le altre finiscono in "altro". */
 export const TOP_MESTIERI = 10;
@@ -23,6 +24,11 @@ export const TOP_MESTIERI = 10;
  */
 const STATS_CACHE_TTL_MS = 60_000;
 const STATS_CACHE_MAX_ENTRIES = 200;
+/**
+ * Ogni calcolo apre 13 query insieme: due alla volta lasciano libera metà del
+ * pool (config/db.ts) per ricerca e /health anche durante un sovraccarico.
+ */
+const eseguiStats = limitaConcorrenza(2, 20);
 const cache = new Map<string, { promise: Promise<CatastoStats>; expiresAt: number }>();
 
 /** Prime `top` voci; il resto sommato in `altro`, le etichette assenti in `assenti`. */
@@ -115,7 +121,9 @@ export class StatsService {
     const cached = cache.get(key);
     if (cached && cached.expiresAt > Date.now()) return cached.promise;
 
-    const promise = TraduzioniModel.forLang(lang).then((traduttore) => computeStats(filters, traduttore));
+    const promise = TraduzioniModel.forLang(lang).then((traduttore) =>
+      eseguiStats(() => computeStats(filters, traduttore)),
+    );
     promise.catch(() => {
       if (cache.get(key)?.promise === promise) cache.delete(key);
     });

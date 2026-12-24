@@ -1,5 +1,6 @@
 import mysql from "mysql2/promise";
 import dotenv from "dotenv";
+import { parseQueryTimeoutMs } from "./query-timeout.js";
 
 dotenv.config({ quiet: true });
 
@@ -25,6 +26,15 @@ const pool = mysql.createPool({
   queueLimit: 0,
   enableKeepAlive: true,
   keepAliveInitialDelay: 0,
+});
+
+// Accodato prima della query di chi ha chiesto la connessione, quindi vale già
+// per quella. Un database che non conosce la variabile resta senza limite.
+const queryTimeoutMs = parseQueryTimeoutMs(process.env.DB_QUERY_TIMEOUT);
+pool.pool.on("connection", (connection) => {
+  connection.query(`SET SESSION max_execution_time = ${queryTimeoutMs}`, (error) => {
+    if (error) console.warn("⚠️  Tempo massimo delle query non impostato:", error.message);
+  });
 });
 
 // Test connection

@@ -39,6 +39,19 @@ describe("descriviPosizione", () => {
   });
 });
 
+describe("SegnalazioneService.hashIp", () => {
+  it("riconosce lo stesso mittente IPv6 dalla rete, non dall'indirizzo", () => {
+    const hash = SegnalazioneService.hashIp("2001:db8::1");
+    expect(SegnalazioneService.hashIp("2001:db8::ffff:2")).toBe(hash);
+    expect(SegnalazioneService.hashIp("2001:db8:1::1")).not.toBe(hash);
+  });
+
+  it("tiene distinti gli IPv4, anche nella forma ::ffff:", () => {
+    expect(SegnalazioneService.hashIp("::ffff:192.0.2.1")).toBe(SegnalazioneService.hashIp("192.0.2.1"));
+    expect(SegnalazioneService.hashIp("192.0.2.2")).not.toBe(SegnalazioneService.hashIp("192.0.2.1"));
+  });
+});
+
 describe("SegnalazioneService.create: localizzazione", () => {
   beforeEach(() => {
     vi.clearAllMocks();

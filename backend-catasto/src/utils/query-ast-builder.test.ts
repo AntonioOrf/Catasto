@@ -114,6 +114,12 @@ describe("buildQueryFromAst", () => {
     );
   });
 
+  it("limita le condizioni sui parenti anche dentro gruppi diversi", () => {
+    const eta = (n: number) => group(Array.from({ length: n }, (_, i) => cond("eta_parente", "gt", i)));
+    expect(() => buildQueryFromAst(group([eta(5), eta(5), cond("nome", "contains", "a")]))).not.toThrow();
+    expect(() => buildQueryFromAst(group([eta(5), eta(6)]))).toThrow(/parenti/);
+  });
+
   it("rifiuta un AST troppo annidato", () => {
     let node: QueryGroup = group([cond("nome", "contains", "a")]);
     for (let i = 0; i < 6; i++) node = group([node]);

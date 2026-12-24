@@ -16,8 +16,10 @@ import { serveFrontend } from "./static.js";
 import { createLimiter } from "./utils/rate-limit.js";
 import { cacheSyncMiddleware } from "./services/cache-sync.service.js";
 import { isSharedStateMysql } from "./config/shared-state.js";
+import { verificaSegreti } from "./config/segreti.js";
 
 dotenv.config({ quiet: true });
+verificaSegreti();
 
 const app = express();
 

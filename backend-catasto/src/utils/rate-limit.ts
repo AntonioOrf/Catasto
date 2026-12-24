@@ -1,4 +1,4 @@
-import rateLimit, { type Options } from "express-rate-limit";
+import { rateLimit, type Options } from "express-rate-limit";
 import { isSharedStateMysql } from "../config/shared-state.js";
 import { MysqlRateLimitStore } from "./mysql-rate-limit-store.js";
 
