@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { ipKeyGenerator } from "express-rate-limit";
 import { SegnalazioneModel, type LuogoRiepilogo } from "../models/segnalazione.model.js";
 import { NotificaService } from "./notifica.service.js";
 import { HttpError, ValidationError } from "../utils/validation.js";
@@ -38,19 +39,23 @@ export class SegnalazioneService {
    * L'IP non viene mai persistito in chiaro: serve solo a correlare invii dello
    * stesso mittente. Senza SEGNALAZIONI_SALT l'hash sarebbe una rainbow table
    * dello spazio IPv4, quindi in produzione il salt è obbligatorio.
+   *
+   * Di un IPv6 conta la rete (/56, come nel rate limit) e non l'indirizzo: chi
+   * ha una rete ne può usare miliardi, e ognuno sembrerebbe un mittente nuovo.
    */
   static hashIp(ip: string | undefined): string | null {
     if (!ip) return null;
+    const mittente = ipKeyGenerator(ip);
 
     const salt = process.env.SEGNALAZIONI_SALT;
     if (!salt) {
       if (process.env.NODE_ENV === "production") {
         throw new Error("SEGNALAZIONI_SALT non configurato");
       }
-      return createHash("sha256").update(`dev:${ip}`).digest("hex");
+      return createHash("sha256").update(`dev:${mittente}`).digest("hex");
     }
 
-    return createHash("sha256").update(`${salt}:${ip}`).digest("hex");
+    return createHash("sha256").update(`${salt}:${mittente}`).digest("hex");
   }
 
   /** Restituisce l'id creato, oppure null se l'invio è stato scartato dall'honeypot. */

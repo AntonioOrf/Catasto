@@ -15,12 +15,16 @@ const ricevuti = vi.hoisted(() => ({
   selezionato: null as number | null,
   firenze: null as null | { numero: string; scelto: number | null },
   inquadra: null as unknown,
-  onDentro: (() => {}) as (dentro: boolean) => void,
+  pisa: null as null | { numero: string; scelto: number | null; zone: { nome: string; fuochi: number }[]; onMenu: (id: number, punto: { x: number; y: number }) => void },
+  volterra: null as null | { numero: string; scelto: number | null; zone: { nome: string; fuochi: number }[]; onMenu: (id: number, punto: { x: number; y: number }) => void },
+  sanMiniato: null as null | { numero: string; scelto: number | null; zone: { id: number; nome: string; fuochi: number; senzaDati?: string }[]; onScegli: (id: number) => void },
+  onDentro: (() => {}) as (dentro: "firenze" | "pisa" | "volterra" | "sanMiniato" | null) => void,
   destro: (() => {}) as (id: number) => void,
 }));
 vi.mock("../features/mappa/MappaLeaflet", () => ({
-  default: ({ luoghi, centraSu, selezionato, firenze, inquadra, onDentro, onMenu }: { luoghi: { id: number }[]; onMenu: (l: unknown, punto: { x: number; y: number }) => void; centraSu?: unknown; selezionato: number | null } & Pick<typeof ricevuti, "firenze" | "inquadra" | "onDentro">) => {
-    Object.assign(ricevuti, { firenze, inquadra, onDentro, destro: (id: number) => onMenu(luoghi.find((l) => l.id === id), { x: 100, y: 50 }) });
+  default: ({ luoghi, centraSu, selezionato, citta, inquadra, onDentro, onMenu }: { luoghi: { id: number }[]; onMenu: (l: unknown, punto: { x: number; y: number }) => void; centraSu?: unknown; selezionato: number | null; citta: { citta: string }[] } & Pick<typeof ricevuti, "inquadra" | "onDentro">) => {
+    const vista = (nome: string) => citta.find((c) => c.citta === nome) ?? null;
+    Object.assign(ricevuti, { firenze: vista("firenze"), pisa: vista("pisa"), volterra: vista("volterra"), sanMiniato: vista("sanMiniato"), inquadra, onDentro, destro: (id: number) => onMenu(luoghi.find((l) => l.id === id), { x: 100, y: 50 }) });
     ricevuti.ids = luoghi.map((l) => l.id);
     ricevuti.centraSu = centraSu ?? null;
     ricevuti.selezionato = selezionato;
@@ -289,7 +293,7 @@ describe("Firenze per gonfalone", () => {
 
   it("da vicino il pannello elenca tutti e 16 i gonfaloni, anche senza fuochi", () => {
     renderPagina();
-    act(() => ricevuti.onDentro(true));
+    act(() => ricevuti.onDentro("firenze"));
     const elenco = screen.getByRole("navigation", { name: "Gonfaloni per quartiere" });
     expect(within(elenco).getAllByRole("button")).toHaveLength(16);
     expect(within(elenco).getByRole("button", { name: /^Vaio\s*0$/ })).toBeTruthy();
@@ -302,7 +306,7 @@ describe("Firenze per gonfalone", () => {
     renderPagina();
     expect(ricevuti.inquadra).toEqual({ cosa: "firenze" });
     expect(ricevuti.firenze?.scelto).toBe(14);
-    act(() => ricevuti.onDentro(true));
+    act(() => ricevuti.onDentro("firenze"));
     expect(screen.getByText("Quartiere di San Giovanni")).toBeTruthy();
     expect(screen.getByText(/72,7% della città \(1º su 16\)/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Mostra i fuochi (8)" })).toBeTruthy();
@@ -317,5 +321,284 @@ describe("Firenze per gonfalone", () => {
     renderPagina();
     expect(ricevuti.firenze).toBeNull();
     expect(screen.getByText(/non è localizzato sulla mappa/, { selector: "[role=status]" })).toBeTruthy();
+  });
+});
+
+describe("Pisa per quartiere", () => {
+  const cappella = (id: number, nome: string, fuochi: number, extra = {}): MappaLuoghi["luoghi"][number] => ({
+    id, nome, fuochi, lat: 43.716667, lng: 10.4, certezza: "solo_piviere", piviere: null, serie: "Città di Pisa", nome_moderno: null,
+    imponibile_medio: 100, quota_mestiere: 0, quota_migrazione: 0, ampiezza_media: 4, filtro: { serie: 18, quartiere: 20, popolo: id }, ...extra,
+  });
+  const PISA: MappaLuoghi = {
+    ...DATI,
+    fuochi: 189,
+    luoghi: [
+      ...DATI.luoghi,
+      cappella(1314, "Cap. di San Martino", 30),
+      cappella(1360, "Cap. di Santa Cecilia", 20, { filtro: { serie: 18, quartiere: 22, popolo: 1 } }),
+      cappella(1325, "Cap. di San Piero a Grado", 10),
+      cappella(1368, "Cap. di San Iacopo in Orticaia", 5, { certezza: "sicura", lat: 43.7086, lng: 10.415 }),
+      cappella(1755, "Cittadini salvatici", 3, { filtro: { serie: 18, quartiere: 35 } }),
+      cappella(1751, "Città di Pisa", 1, { filtro: undefined }),
+    ],
+    pisa: {
+      fuochi: 69,
+      fuori_mura: 15,
+      senza_quartiere: 4,
+      quartieri: [
+        { id: 20, fuochi: 30, imponibile_medio: 100, quota_mestiere: 0, quota_migrazione: 0, ampiezza_media: 4 },
+        { id: 22, fuochi: 20, imponibile_medio: 100, quota_mestiere: 0, quota_migrazione: 0, ampiezza_media: 4 },
+      ],
+    },
+  };
+  const ultimaRicerca = () => fetchFuochi.mock.lastCall?.[0];
+
+  beforeEach(() => {
+    risposta.dati = PISA;
+    ricevuti.inquadra = null;
+    naviga.mockClear();
+    url.search = "";
+    url.hash = "";
+    fetchFuochi.mockReset();
+    fetchFuochi.mockResolvedValue({ data: [{ id: 1, nome: "Fuoco", mestiere: "", imponibile: 1 }], pagination: { total: 1, page: 1, limit: 20, totalPages: 1 } });
+  });
+
+  it("al posto delle cappelle c'è il simbolo, tranne quella fuori mura con una posizione sua", () => {
+    renderPagina();
+    expect(ricevuti.ids).toEqual([1, 2, 3, 1368]);
+    expect(ricevuti.pisa?.numero).toBe("69");
+    expect(ricevuti.pisa?.zone.map((z) => [z.nome, z.fuochi])).toEqual([["Kinzica", 30], ["Ponte", 0], ["Mezzo", 20], ["Fuori Porta", 0]]);
+    fireEvent.click(screen.getByRole("button", { name: /Città di Pisa/ }));
+    expect(ricevuti.inquadra).toEqual({ cosa: "pisa" });
+  });
+
+  it("le cappelle fuori dalle mura e i fuochi senza quartiere sono a parte", () => {
+    url.search = "?pisa=20";
+    renderPagina();
+    expect(ricevuti.inquadra).toEqual({ cosa: "pisa" });
+    act(() => ricevuti.onDentro("pisa"));
+    expect(screen.getByText(/fuochi dentro le mura, 43,5% della città/)).toBeTruthy();
+    const scheda = screen.getByRole("region", { name: "Quartiere scelto" });
+    expect(within(scheda).getByRole("button", { name: /San Martino/ })).toBeTruthy();
+    expect(within(scheda).queryByRole("button", { name: /San Piero a Grado/ })).toBeNull();
+    const fuori = screen.getByRole("region", { name: "Fuori dalle mura" });
+    expect(within(fuori).getAllByRole("button")).toHaveLength(2);
+    const senza = screen.getByRole("region", { name: "Senza quartiere" });
+    expect((within(senza).getByRole("button", { name: /Città di Pisa/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("i fuochi del quartiere comprendono quelli fuori mura, e il pulsante lo dice", async () => {
+    url.search = "?pisa=20";
+    renderPagina();
+    act(() => ricevuti.onDentro("pisa"));
+    expect(screen.getByText("Compresi i 10 delle sue cappelle fuori dalle mura.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Mostra i fuochi (40)" }));
+    await screen.findByRole("button", { name: /^Fuoco/ });
+    expect(ultimaRicerca()).toMatchObject({ filterSerie: "18", filterQuartiere: "20", filterPopolo: "" });
+  });
+
+  it("da una cappella si vedono i suoi fuochi e si torna sulla stessa cappella", async () => {
+    url.search = "?pisa=20";
+    renderPagina();
+    act(() => ricevuti.onDentro("pisa"));
+    fireEvent.click(screen.getByRole("button", { name: /San Martino/ }));
+    await screen.findByRole("button", { name: /^Fuoco/ });
+    expect(ultimaRicerca()).toMatchObject({ filterQuartiere: "20", filterPopolo: "1314" });
+    fireEvent.click(screen.getByRole("button", { name: "Torna alla scheda" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /San Martino/ }));
+  });
+
+  it("?luogo= di una cappella apre il suo quartiere, senza l'avviso di luogo mancante", () => {
+    url.search = "?luogo=1360";
+    renderPagina();
+    expect(ricevuti.inquadra).toEqual({ cosa: "pisa" });
+    expect(ricevuti.pisa?.scelto).toBe(22);
+    expect(screen.queryByText("Il luogo richiesto non è localizzato sulla mappa")).toBeNull();
+    act(() => ricevuti.onDentro("pisa"));
+    expect(screen.getByRole("button", { name: /Santa Cecilia/ }).getAttribute("aria-current")).toBe("true");
+  });
+
+  it("dal menu di una zona la Consultazione riceve serie e quartiere", () => {
+    renderPagina();
+    act(() => ricevuti.pisa!.onMenu(22, { x: 1, y: 1 }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Apri nella Consultazione" }));
+    expect(filtriPassati.ultimo).toMatchObject({ filterSerie: "18", filterQuartiere: "22" });
+    expect(naviga.mock.calls).toEqual([[{ search: "?pisa=22", hash: "" }, { replace: true }], ["/"]]);
+  });
+
+  it("se il server non dà Pisa per quartiere le cappelle restano cerchi", () => {
+    risposta.dati = { ...PISA, pisa: undefined };
+    renderPagina();
+    expect(ricevuti.pisa).toBeNull();
+    expect(ricevuti.ids).toHaveLength(9);
+  });
+});
+
+describe("Volterra per contrada", () => {
+  const contrada = (id: number, nome: string, fuochi: number, extra = {}): MappaLuoghi["luoghi"][number] => ({
+    id, nome, fuochi, lat: 43.400337, lng: 10.860019, certezza: "solo_piviere", piviere: null, serie: "Città di Volterra", nome_moderno: null,
+    imponibile_medio: 100, quota_mestiere: 0, quota_migrazione: 0, ampiezza_media: 4, filtro: { serie: 32, popolo: id }, ...extra,
+  });
+  const VOLTERRA: MappaLuoghi = {
+    ...DATI,
+    fuochi: 170,
+    luoghi: [
+      ...DATI.luoghi,
+      contrada(1712, "Contr. di Piazza", 30),
+      contrada(1716, "Contr. di San Giusto", 17, { certezza: "sicura", lat: 43.415847, lng: 10.850295 }),
+      contrada(1752, "Città di Volterra", 3, { certezza: "sicura", filtro: undefined }),
+    ],
+  };
+
+  beforeEach(() => {
+    risposta.dati = VOLTERRA;
+    ricevuti.inquadra = null;
+    naviga.mockClear();
+    url.search = "";
+    url.hash = "";
+    fetchFuochi.mockReset();
+    fetchFuochi.mockResolvedValue({ data: [{ id: 1, nome: "Fuoco", mestiere: "", imponibile: 1 }], pagination: { total: 1, page: 1, limit: 20, totalPages: 1 } });
+  });
+
+  it("al posto delle contrade c'è il simbolo, che conta anche i fuochi senza contrada", () => {
+    renderPagina();
+    expect(ricevuti.ids).toEqual([1, 2, 3]);
+    expect(ricevuti.volterra?.numero).toBe("50");
+    expect(ricevuti.volterra?.zone).toHaveLength(8);
+    expect(ricevuti.volterra?.zone.filter((z) => z.fuochi > 0).map((z) => [z.nome, z.fuochi])).toEqual([["Piazza", 30], ["San Giusto", 17]]);
+    fireEvent.click(screen.getByRole("button", { name: /Città di Volterra/ }));
+    expect(ricevuti.inquadra).toEqual({ cosa: "volterra" });
+  });
+
+  it("?luogo= di una contrada apre la città con la sua scheda e i suoi fuochi", async () => {
+    url.search = "?luogo=1712";
+    renderPagina();
+    expect(ricevuti.inquadra).toEqual({ cosa: "volterra" });
+    expect(ricevuti.volterra?.scelto).toBe(1712);
+    expect(screen.queryByText("Il luogo richiesto non è localizzato sulla mappa")).toBeNull();
+    act(() => ricevuti.onDentro("volterra"));
+    expect(screen.getByText(/fuochi, 60% della città/)).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Senza contrada" })).getByText("3")).toBeTruthy();
+    expect(screen.getByText(/^Confini indicativi/)).toBeTruthy();
+    expect((screen.getByLabelText("Colora per") as HTMLSelectElement).selectedOptions[0].textContent).toBe("Contrada");
+    fireEvent.click(screen.getByRole("button", { name: "Mostra i fuochi (30)" }));
+    await screen.findByRole("button", { name: /^Fuoco/ });
+    expect(fetchFuochi.mock.lastCall?.[0]).toMatchObject({ filterSerie: "32", filterPopolo: "1712" });
+    fireEvent.click(screen.getByRole("button", { name: "Torna alla scheda" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Mostra i fuochi (30)" }));
+  });
+
+  it("scegliere una contrada cambia l'URL; una senza fuochi non dà l'avviso di luogo mancante", () => {
+    renderPagina();
+    act(() => ricevuti.onDentro("volterra"));
+    fireEvent.click(screen.getByRole("button", { name: /^Montebradoni/ }));
+    expect(naviga).toHaveBeenLastCalledWith({ search: "?luogo=1717", hash: "" }, { replace: true });
+    cleanup();
+    url.search = "?luogo=1717";
+    renderPagina();
+    expect(screen.queryByText("Il luogo richiesto non è localizzato sulla mappa")).toBeNull();
+    act(() => ricevuti.onDentro("volterra"));
+    expect((screen.getByRole("button", { name: "Mostra i fuochi (0)" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("dal menu di una zona si passa alla Consultazione, con il ritorno alla contrada", () => {
+    renderPagina();
+    act(() => ricevuti.volterra!.onMenu(1716, { x: 1, y: 1 }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Apri nella Consultazione" }));
+    expect(filtriPassati.ultimo).toMatchObject({ filterSerie: "32", filterPopolo: "1716" });
+    expect(naviga.mock.calls).toEqual([[{ search: "?luogo=1716", hash: "" }, { replace: true }], ["/"]]);
+  });
+
+  it("la legenda dei confini c'è solo quando la mappa è su Volterra", () => {
+    renderPagina();
+    const legenda = () => screen.queryByRole("region", { name: "Confini delle contrade" });
+    expect(legenda()).toBeNull();
+    act(() => ricevuti.onDentro("volterra"));
+    expect(legenda()?.textContent).toMatch(/descritto dalle fonti.*approssimato$/);
+    act(() => ricevuti.onDentro("pisa"));
+    expect(legenda()).toBeNull();
+  });
+
+  it("se la ricerca non trova fuochi a Volterra il simbolo non c'è", () => {
+    risposta.dati = DATI;
+    renderPagina();
+    expect(ricevuti.volterra).toBeNull();
+    act(() => ricevuti.onDentro("volterra"));
+    expect(screen.queryByRole("region", { name: "Confini delle contrade" })).toBeNull();
+  });
+});
+
+describe("San Miniato per terziere", () => {
+  const luogo = (id: number, nome: string, fuochi: number, extra = {}): MappaLuoghi["luoghi"][number] => ({
+    id, nome, fuochi, lat: 43.67965, lng: 10.85171, certezza: "sicura", piviere: "Città e contado di San Miniato", serie: "Contado Fiorentino", nome_moderno: null,
+    imponibile_medio: 100, quota_mestiere: 0, quota_migrazione: 0, ampiezza_media: 4, filtro: { serie: 3, popolo: id }, ...extra,
+  });
+  const SAN_MINIATO: MappaLuoghi = {
+    ...DATI,
+    fuochi: 170,
+    luoghi: [
+      ...DATI.luoghi,
+      luogo(115, "Com. S. Miniato, Terziere di Poggiguisi", 30),
+      luogo(116, "Com. S. Miniato, Terziere di fuori porta", 20),
+      luogo(117, "Vil. Selva", 4, { certezza: "solo_piviere" }),
+    ],
+  };
+
+  beforeEach(() => {
+    risposta.dati = SAN_MINIATO;
+    ricevuti.inquadra = null;
+    naviga.mockClear();
+    url.search = "";
+    url.hash = "";
+  });
+
+  it("al posto dei due terzieri c'è il simbolo; Castelvecchio è disegnato senza numeri", () => {
+    renderPagina();
+    expect(ricevuti.ids).toEqual([1, 2, 3, 117]);
+    expect(ricevuti.sanMiniato?.numero).toBe("50");
+    expect(ricevuti.sanMiniato?.zone.map((z) => [z.nome, z.fuochi, z.senzaDati])).toEqual([
+      ["Poggighisi", 30, undefined],
+      ["Fuoriporta", 20, undefined],
+      ["Castelvecchio", 0, "non registrato"],
+    ]);
+    expect(ricevuti.volterra).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Città di San Miniato/ }));
+    expect(ricevuti.inquadra).toEqual({ cosa: "sanMiniato" });
+  });
+
+  it("?luogo= di un terziere apre la città con la sua scheda", () => {
+    url.search = "?luogo=115";
+    renderPagina();
+    expect(ricevuti.inquadra).toEqual({ cosa: "sanMiniato" });
+    expect(ricevuti.sanMiniato?.scelto).toBe(115);
+    act(() => ricevuti.onDentro("sanMiniato"));
+    expect(screen.getByText(/fuochi, 60% della città/)).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Senza contrada" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Confini dei terzieri" }).textContent).toMatch(/approssimato.*non registrato nel catasto$/);
+    expect((screen.getByLabelText("Colora per") as HTMLSelectElement).selectedOptions[0].textContent).toBe("Terziere");
+  });
+
+  it("Castelvecchio si sceglie dalla mappa e dall'elenco: spiega perché è vuoto e non entra nell'URL", () => {
+    url.search = "?luogo=115";
+    renderPagina();
+    act(() => ricevuti.onDentro("sanMiniato"));
+    act(() => ricevuti.sanMiniato!.onScegli(-1));
+    expect(naviga).toHaveBeenLastCalledWith({ search: "", hash: "" }, { replace: true });
+    expect(ricevuti.sanMiniato?.scelto).toBe(-1);
+    expect(screen.getByText(/^Il catasto non ha una voce per questo terziere/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Mostra i fuochi/ })).toBeNull();
+    const riga = screen.getByRole("button", { name: /^Castelvecchio/ });
+    expect(riga.textContent).toContain("non registrato");
+    fireEvent.click(riga);
+    expect(ricevuti.sanMiniato?.scelto).toBe(115);
+  });
+
+  it("in città i luoghi del contado senza posizione non si disegnano, ma si aprono dal pannello", () => {
+    renderPagina();
+    act(() => ricevuti.onDentro("sanMiniato"));
+    expect(ricevuti.ids).toEqual([1, 2, 3]);
+    fireEvent.click(screen.getByRole("button", { name: "Vil. Selva (4)" }));
+    expect(ricevuti.selezionato).toBe(117);
+    expect(screen.getByRole("button", { name: "Mostra i fuochi (4)" })).toBeTruthy();
   });
 });

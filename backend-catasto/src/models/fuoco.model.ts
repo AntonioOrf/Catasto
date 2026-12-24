@@ -1,5 +1,6 @@
 import type { Readable } from "node:stream";
 import pool from "../config/db.js";
+import { EXPORT_TIMEOUT_HINT } from "../config/query-timeout.js";
 import { Fuoco, SidebarItem, SuggestItem, volumeCatastoPortata } from "@catasto/shared";
 
 /**
@@ -81,7 +82,8 @@ export class FuocoModel {
    * mysql2 rispetta la backpressure (mette in pausa la connessione).
    */
   static streamAll(q: Pick<FuocoQuery, "conditions" | "params" | "orderByClause">): Readable {
-    const sql = `${TABLE_SELECT} ${buildFrom(TABLE_VIEW_ALIASES)} ${q.conditions} ${q.orderByClause}`;
+    const select = TABLE_SELECT.replace(/^\s*SELECT\b/, `SELECT ${EXPORT_TIMEOUT_HINT}`);
+    const sql = `${select} ${buildFrom(TABLE_VIEW_ALIASES)} ${q.conditions} ${q.orderByClause}`;
     return pool.pool.query(sql, q.params).stream();
   }
 
@@ -91,7 +93,7 @@ export class FuocoModel {
    */
   static streamParenti(q: Pick<FuocoQuery, "conditions" | "params" | "orderByClause" | "usedTables">): Readable {
     const sql = `
-      SELECT p.ID_FUOCO as id_fuoco, f.Nome_Fuoco as nome_fuoco, p.Eta as eta,
+      SELECT ${EXPORT_TIMEOUT_HINT} p.ID_FUOCO as id_fuoco, f.Nome_Fuoco as nome_fuoco, p.Eta as eta,
         rp.Parentela as parentela, sp.Sesso_Parenti as sesso,
         scp.StatoCivle as stato_civile, pp.ParticolaritaParenti as particolarita
       ${buildFrom(q.usedTables)}

@@ -5,7 +5,7 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-03` |
-| Versione | 2.8 |
+| Versione | 2.11 |
 | Data | 2026-12-23 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -57,11 +57,14 @@ backend-catasto/
 │   ├── 011_luoghi_geo_popoli.sql # popoli e pivieri del contado fiorentino con i toponimi di RETORE e Wikidata
 │   ├── 012_correzione_luoghi.sql # fuochi attribuiti al luogo sbagliato: Santo Spirito, Lari, Pisa (§ 11.1)
 │   ├── 013_chiavi_santo_spirito.sql # chiave_nomi dei gonfaloni di Santo Spirito, dopo la 012
-│   └── 014_eta_codici_speciali.sql # codici della fonte che non sono età (79, 89) e refusi nelle etichette (§ 8.1)
+│   ├── 014_eta_codici_speciali.sql # codici della fonte che non sono età (79, 89) e refusi nelle etichette (§ 8.1)
+│   └── 015_posizione_san_miniato.sql # San Miniato e i luoghi che ne prendono la posizione (§ 11.4)
 └── src/
     ├── server.ts                  # bootstrap Express: helmet, CORS, rate limit, rotte, /health
     ├── config/db.ts               # pool mysql2 (connectionLimit 50, TLS opzionale)
     ├── config/shared-state.ts     # SHARED_STATE: stato in memoria o su MySQL
+    ├── config/query-timeout.ts    # tempo massimo delle query e degli export (DB_QUERY_TIMEOUT)
+    ├── config/segreti.ts          # blocca l'avvio con i segreti di esempio
     ├── routes/
     │   ├── catasto.routes.ts      # /api/catasto (+ limiter dedicato al manifest)
     │   ├── filter.routes.ts       # /api/filters (+ invalidazione admin della cache)
@@ -96,6 +99,7 @@ backend-catasto/
     ├── utils/
     │   ├── validation.ts          # paginazione, id numerici, liste di id, HttpError
     │   ├── rate-limit.ts          # createLimiter: opzioni comuni, store condiviso se SHARED_STATE=mysql
+    │   ├── concorrenza.ts         # tetto ai lavori contemporanei (statistiche)
     │   ├── mysql-rate-limit-store.ts # store di express-rate-limit sulla tabella rate_limit_hits
     │   ├── csv.ts, traduzioni-csv.ts # CSV (export dei risultati, export/import delle traduzioni)
     │   ├── luoghi-csv.ts          # query e CSV dei luoghi per la mappa (db:export-luoghi)
@@ -499,6 +503,24 @@ Con la città di Firenze la risposta ha anche `firenze`, i fuochi per gonfalone 
 - `firenze` manca se il luogo 1754 (Scala nel 1427) non c'è, cioè se la migrazione `012` non è applicata: i numeri di Santo Spirito sarebbero sbagliati (§ 11.1).
 - `filtro`, in ogni luogo, sono i parametri di ricerca (`serie`, `quartiere`, `piviere`, `popolo`) che ne danno esattamente i fuochi (nell'esempio gli id sono inventati). Manca se nessuna combinazione isola il luogo: «Città di Pisa», senza popolo, prenderebbe anche le cappelle della città.
 
+Per la città di Pisa (serie 18) c'è `pisa`, i fuochi per quartiere:
+
+```json
+{
+  "pisa": {
+    "fuochi": 1751, "fuori_mura": 161, "senza_quartiere": 61,
+    "quartieri": [
+      { "id": 20, "fuochi": 596, "imponibile_medio": 261.2,
+        "quota_mestiere": 0.61, "quota_migrazione": 0.34, "ampiezza_media": 4.4 }
+    ]
+  }
+}
+```
+
+- `id` è `id_quartiere`. I quartieri sommano solo le cappelle dentro le mura, con medie pesate come per Firenze; `fuori_mura` sono i fuochi delle sei cappelle di `CAPPELLE_FUORI_MURA_PISA`, `senza_quartiere` i «Cittadini salvatici» e «Città di Pisa». Le tre parti sommano a `fuochi`.
+- Le singole cappelle restano in `luoghi`, con il loro `filtro`: i fuochi di `pisa` non sono in `non_localizzati`.
+- `pisa` manca quando manca `firenze`: anche le cappelle di Fuori Porta e i Cittadini salvatici sono corretti dalla `012`.
+
 ---
 
 ## 5. Ricerca avanzata: formato dell'AST
@@ -523,7 +545,7 @@ classDiagram
     QueryGroup o-- QueryCondition
 ```
 
-**Limiti** (superati → 400, mai troncamento): profondità 5, 50 condizioni totali, 100 valori per `in`/`not_in`, 200 caratteri per valore testuale.
+**Limiti** (superati → 400, mai troncamento): profondità 5, 50 condizioni totali di cui al massimo 10 sui parenti, 100 valori per `in`/`not_in`, 200 caratteri per valore testuale.
 
 ### 5.2 Campi
 
@@ -604,7 +626,7 @@ Le segnalazioni sono il canale dei **dati contribuiti**: una proposta dell'utent
 | `email` | email valida o `null` (non stringa vuota) |
 | `website` | honeypot: se compilato la richiesta viene scartata in silenzio |
 
-Risposta: `201 {"id": 57, "stato": "nuova"}`. L'IP non viene salvato in chiaro ma come hash con `SEGNALAZIONI_SALT`.
+Risposta: `201 {"id": 57, "stato": "nuova"}`. L'IP non viene salvato in chiaro ma come hash con `SEGNALAZIONI_SALT`; di un IPv6 conta la rete `/56`, come nei rate limit.
 
 Le regole sono nello schema zod di `segnalazione.controller.ts`. Per i tipi `dato_errato` e `altro` anche `id_registrazione` è vietato: il luogo si indica solo con `localizzazione`.
 
@@ -790,11 +812,12 @@ Nella ricerca, nelle medie e nella piramide 81, 91 e 99 valgono come numeri. La 
 | Variabile | Default | Uso |
 |---|---|---|
 | `PORT` | `3005` | Porta HTTP |
-| `NODE_ENV` | — (`production` nell'immagine Docker) | In produzione maschera i 5xx e rende obbligatorio `SEGNALAZIONI_SALT` |
+| `NODE_ENV` | — (`production` nell'immagine Docker) | In produzione maschera i 5xx, rende obbligatorio `SEGNALAZIONI_SALT` e blocca l'avvio se `ADMIN_TOKEN`, `SEGNALAZIONI_SALT` o `MODERAZIONE_SECRET` hanno il valore di esempio del repository |
 | `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | — | Connessione MySQL |
 | `DB_PORT` | `3306` | |
 | `DB_SSL` | `false` | `true` attiva TLS ≥ 1.2 con verifica del certificato |
 | `DB_CONNECTION_LIMIT` | `50` (`5` su Vercel) | connessioni massime del pool per processo / istanza della funzione |
+| `DB_QUERY_TIMEOUT` | `10` | secondi oltre i quali il database interrompe una ricerca: `422` con un messaggio. `0` = nessun limite. Gli export hanno un limite proprio di 5 minuti; le statistiche si calcolano al massimo due alla volta per processo |
 | `STATIC_DIR` | non impostata | Cartella della build del frontend da servire insieme all'API (impostata nell'immagine Docker; vuota in sviluppo e su Vercel) |
 | `CORS_ORIGIN` | vuota = tutte le origini | Origini ammesse, separate da virgola |
 | `TRUST_PROXY` | non impostata | Numero di reverse proxy davanti al backend (vuota se la porta è esposta direttamente, di solito `1` dietro un proxy, `1` su Vercel). Accetta anche `true`/`false` o nomi come `loopback`, ma `true` fa fidare di qualunque `X-Forwarded-For`: usare un numero |
@@ -858,6 +881,8 @@ I test di `segnalazioni.test.ts` creano una segnalazione di localizzazione su un
 
 `eta-codici.test.ts` esegue la migrazione `014`, anche due volte di seguito, su tabelle temporanee con i codici e le etichette del dump reale.
 
+`posizione-san-miniato.test.ts` esegue la migrazione `015` sulle coordinate vere della `007` e della `011`, in una tabella temporanea, e controlla che si spostino solo i 19 luoghi previsti.
+
 In CI girano in un job dedicato con il servizio `mysql:8.0` di GitHub Actions.
 
 ---
@@ -907,7 +932,7 @@ npm run repetti:luoghi -w catasto-backend -- repetti_data repetti-luoghi.csv
 
 Lo script non usa il database (`utils/repetti.ts`, con test). Dall'intestazione di ogni voce ("Villata [...] nel piviere di S. Pietro in Bossolo, Comunità e circa 4 miglia toscane a grecale di Certaldo, Giurisdizione di Castel Fiorentino, Diocesi e Compartimento di Firenze") ricava tipo, dedicazione, piviere, comunità, giurisdizione, diocesi, compartimento e la distanza da un luogo di riferimento; esclude i rinvii ("Vedere ..."), che usa però come nomi alternativi della voce di destinazione.
 
-**Coordinate.** Quelle di `coordinates.json` (`fonte_coordinate` = `manual`, `text`), oppure, se mancano, calcolate dalla distanza (`distanza`): un miglio toscano = 1,6537 km, direzioni dalla rosa dei venti a otto punte, anche composte ("grecale-levante"). Fra omonimi del riferimento si sceglie per valle (contesto della voce), poi titolo identico, diocesi e lunghezza della voce; i nomi comuni ("del Borgo", "di questa città") non si risolvono.
+**Coordinate.** Quelle di `coordinates.json` (`fonte_coordinate` = `manual`, `text`), oppure, se mancano, calcolate dalla distanza (`distanza`): un miglio toscano = 1,6537 km, direzioni dalla rosa dei venti a otto punte, anche composte ("grecale-levante"). Fra omonimi del riferimento si sceglie per valle (contesto della voce), poi titolo identico, diocesi e lunghezza della voce; i nomi comuni ("del Borgo", "di questa città") non si risolvono. I punti di `coordinates.json` riconosciuti sbagliati si correggono in `CORREZIONI` (`utils/repetti.ts`), prima di ogni calcolo: per ora solo San Miniato, che era circa 12,5 km troppo a sud.
 
 Risultati sui dati del 2026 (5.663 voci di luogo su 9.370):
 
@@ -915,7 +940,7 @@ Risultati sui dati del 2026 (5.663 voci di luogo su 9.370):
 |---|---|
 | Con coordinate | 3.708 (1.940 da `coordinates.json`, 1.768 calcolate dalla distanza) |
 | Riferimento non trovato / ambiguo | 331 / 10 |
-| `coordinate_incoerenti` (coordinate note a più di 10 km dalla posizione calcolata dal testo) | 127 |
+| `coordinate_incoerenti` (coordinate note a più di 10 km dalla posizione calcolata dal testo) | 118 |
 
 **Precisione.** Dove le coordinate sono note, la posizione calcolata dal testo dista in mediana 2,4 km (75° percentile 4,8 km, 90° percentile 12 km). Le voci `coordinate_incoerenti` hanno un errore nelle coordinate di partenza (omonimo sbagliato, longitudine del testo convertita male) o nel testo: vanno riviste prima dell'uso. Le posizioni calcolate sono approssimate all'ordine del chilometro e vanno dichiarate come tali sulla mappa.
 
@@ -987,7 +1012,7 @@ Il CSV elenca per ogni luogo la fonte, la voce scelta, la pieve, la distanza dal
 
 ### 11.4 Coordinate nel database: `luoghi_geo`
 
-La migrazione `006` crea `luoghi_geo` (fuori dal dump, come le altre tabelle applicative): una riga per `id_registrazione` con `lat`, `lng`, `certezza`, `nome_moderno`, `fonte`, `chiave_nomi` (serie|quartiere|piviere|popolo al momento dell'abbinamento, per accorgersi di una rinumerazione dopo un reimport), `note` e `revisionato`. La `007` la riempie con gli abbinamenti automatici del § 11.3, non rivisti: il prototipo della mappa funziona appena applicate le migrazioni. La `010` aggiunge la certezza `localita` e la `011` aggiorna i soli luoghi che cambiano con i toponimi e i centri dei pivieri (§ 11.3).
+La migrazione `006` crea `luoghi_geo` (fuori dal dump, come le altre tabelle applicative): una riga per `id_registrazione` con `lat`, `lng`, `certezza`, `nome_moderno`, `fonte`, `chiave_nomi` (serie|quartiere|piviere|popolo al momento dell'abbinamento, per accorgersi di una rinumerazione dopo un reimport), `note` e `revisionato`. La `007` la riempie con gli abbinamenti automatici del § 11.3, non rivisti: il prototipo della mappa funziona appena applicate le migrazioni. La `010` aggiunge la certezza `localita` e la `011` aggiorna i soli luoghi che cambiano con i toponimi e i centri dei pivieri (§ 11.3). La `015` sposta San Miniato al suo posto: i due terzieri, i 15 luoghi del contado che ne prendono la posizione e i due calcolati da lì, Leporaia e Montebicchieri.
 
 Le coordinate si correggono anche a partire dalle segnalazioni di localizzazione accettate (§ 6.5): la redazione le verifica e le importa con lo stesso comando.
 
@@ -1025,3 +1050,6 @@ L'import è transazionale e rifiuta il file intero se una riga è incoerente (ce
 | 2.6 | 2026-12-23 | Antonio Orfitelli | Fuochi riportati al luogo dei codici originali: gonfaloni di Santo Spirito, podesteria di Lari e Crespina, Cittadini salvatici di Pisa (§ 11.1), migrazioni `012` e `013`, test (§ 10); l'invalidazione svuota anche le cache di statistiche e mappa (§ 4.15) |
 | 2.7 | 2026-12-23 | Antonio Orfitelli | Codici speciali delle età (§ 8.1): migrazione `014`, note negli export, refusi nelle etichette di lookup, test (§ 10) |
 | 2.8 | 2026-12-23 | Antonio Orfitelli | Mappa: blocco `firenze` con i fuochi per gonfalone e `filtro` dei luoghi (§ 4.18) |
+| 2.9 | 2026-12-23 | Antonio Orfitelli | Mappa: blocco `pisa` con i fuochi per quartiere (§ 4.18) |
+| 2.10 | 2026-12-23 | Pasquale Ruotolo | Posizione di San Miniato: migrazione `015` (§ 11.4), correzioni ai punti del Repetti (§ 11.2), test (§ 10.3) |
+| 2.11 | 2026-12-24 | Antonio Orfitelli | Tempo massimo delle query (`DB_QUERY_TIMEOUT`), al massimo 10 condizioni sui parenti, rate limit per rete IPv6, avvio bloccato con i segreti di esempio (§ 9) |

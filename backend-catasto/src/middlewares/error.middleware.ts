@@ -1,15 +1,23 @@
 import { Request, Response, NextFunction } from "express";
+import { isQueryTimeout } from "../config/query-timeout.js";
+import { HttpError } from "../utils/validation.js";
 
 export const notFoundHandler = (_req: Request, res: Response) => {
   res.status(404).json({ error: "Risorsa non trovata" });
 };
 
 export const errorHandler = (
-  err: any,
+  error: any,
   _req: Request,
   res: Response,
   next: NextFunction
 ) => {
+  // Query interrotta dal tempo massimo: chi cerca può rimediare, quindi è un
+  // 4xx con un messaggio leggibile e non un 500.
+  const err = isQueryTimeout(error)
+    ? new HttpError(422, "La ricerca richiede troppo tempo. Restringi i filtri e riprova.")
+    : error;
+
   // Risposta già iniziata (es. un export in streaming): non si può più
   // mandare un JSON. L'handler di default di Express chiude la connessione,
   // così il client vede un download fallito e non un file troncato in silenzio.

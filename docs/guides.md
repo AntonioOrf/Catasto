@@ -296,6 +296,7 @@ Il workflow si può lanciare anche a mano da Actions → Docker images → Run w
 | `/health` risponde `503` | il backend non raggiunge MySQL | controllare le variabili `DB_*` / `MYSQL_*` e `docker compose logs db` |
 | Porta già occupata | un altro servizio usa 1427, 3005 o 3306 | liberare la porta o cambiarla in `docker-compose.yml` |
 | Le segnalazioni rispondono 500 | manca `SEGNALAZIONI_SALT` | impostarla in `.env` e riavviare il backend |
+| Il backend non parte: "valore di esempio pubblicato nel repository" | un segreto ha ancora il valore di `.env.prod.example` | impostare un valore casuale (`openssl rand -hex 32`) nella variabile indicata e riavviare |
 | Le email non arrivano | vedi i log del backend | diagnosi FormSubmit in [Backend e API](backend.md), sezione «Flusso email (FormSubmit)» |
 | I filtri mostrano valori vecchi dopo un reimport | opzioni in cache nel backend (dato derivato, fino a `FILTERS_CACHE_TTL`, di default un'ora) | `POST /api/filters/cache/invalidate` con `ADMIN_TOKEN` (vedi `docs/backend.md`), oppure `docker compose restart app` |
 | Il visore delle carte non carica le carte (errore) | il Portale Archivi Nazionali non risponde (502 nei log del backend) | riprovare più tardi; resta il link al sito originale |

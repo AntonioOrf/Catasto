@@ -110,8 +110,6 @@ export const RIQUADRO_FIRENZE: [Punto, Punto] = [
   [43.7596, 11.2362],
   [43.7852, 11.2722],
 ];
-/** Da questo zoom il simbolo lascia il posto ai gonfaloni. */
-export const ZOOM_FIRENZE = 13;
 
 export function dentroPoligono([lat, lng]: Punto, poligono: Punto[]): boolean {
   let dentro = false;

@@ -3,6 +3,7 @@ import {
   AST_MAX_CONDITIONS,
   AST_MAX_DEPTH,
   AST_MAX_IN_VALUES,
+  AST_MAX_PARENTI_CONDITIONS,
   AST_MAX_TEXT_LENGTH,
   astDepth,
   countConditions,
@@ -291,6 +292,11 @@ function compileNode(node: QueryNode, usedTables: Set<string>): Compiled {
   return { sql: node.not ? `(${sql}) IS NOT TRUE` : sql, params };
 }
 
+const countSubqueries = (node: QueryNode): number =>
+  node.kind === "group"
+    ? node.children.reduce((n, child) => n + countSubqueries(child), 0)
+    : Number(getField(node.field)?.existsSubquery !== undefined);
+
 /** Limiti strutturali: rifiutiamo, non tronchiamo, per non eseguire una query diversa da quella chiesta. */
 export function assertAstLimits(ast: QueryGroup): void {
   if (astDepth(ast) > AST_MAX_DEPTH) {
@@ -298,6 +304,9 @@ export function assertAstLimits(ast: QueryGroup): void {
   }
   if (countConditions(ast) > AST_MAX_CONDITIONS) {
     throw new ValidationError(`Troppe condizioni (max ${AST_MAX_CONDITIONS})`);
+  }
+  if (countSubqueries(ast) > AST_MAX_PARENTI_CONDITIONS) {
+    throw new ValidationError(`Troppe condizioni sui parenti (max ${AST_MAX_PARENTI_CONDITIONS})`);
   }
 }
 

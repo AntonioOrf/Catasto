@@ -35,6 +35,9 @@ const LOCK_TIMEOUT_S = Number(process.env.MIGRATION_LOCK_TIMEOUT) || 300;
 async function withMigrationLock(run: () => Promise<void>): Promise<void> {
   const lockConnection = await pool.getConnection();
   try {
+    // L'attesa del lock può superare il tempo massimo delle query (config/db.ts).
+    // Un database che non conosce la variabile non ha nemmeno il limite.
+    await lockConnection.query("SET SESSION max_execution_time = 0").catch(() => {});
     const [rows]: any = await lockConnection.query("SELECT GET_LOCK(?, ?) AS ok", [LOCK_NAME, LOCK_TIMEOUT_S]);
     if (Number(rows[0]?.ok) !== 1) {
       throw new Error(`Lock delle migrazioni non ottenuto entro ${LOCK_TIMEOUT_S} s: un'altra istanza le sta applicando?`);

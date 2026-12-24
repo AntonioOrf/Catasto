@@ -3,14 +3,18 @@ import { decodeAst, encodeAst } from "../../catasto/lib/query-share";
 import { SIMPLE_FILTER_PARAMS, buildParams, type SearchParams, type SimpleFilters } from "../../catasto/lib/simple-filters";
 import { gonfaloneDelLuogo } from "./gonfaloni";
 import { filtriDaQuery } from "./mappa";
+import { quartiereDelLuogo } from "./pisa";
 
 /**
  * La ricerca della mappa viaggia nell'URL, come nella Consultazione:
  * - ricerca semplice nella query string (`/mappa?mestiere=3&serie=4`);
  * - ricerca avanzata nel fragment (`/mappa#q=…`), con la stessa codifica dei
  *   link condivisi, così non finisce nei log del server;
- * - `?luogo=<id_registrazione>` apre la scheda di un luogo e non filtra;
- * - `?gonfalone=<id_piviere>` apre Firenze con la scheda di quel gonfalone e non filtra.
+ * - `?luogo=<id_registrazione>` apre la scheda di un luogo e non filtra; una
+ *   contrada di Volterra o un terziere di San Miniato è un luogo, e apre la città;
+ * - `?gonfalone=<id_piviere>` apre Firenze con la scheda di quel gonfalone e non filtra;
+ * - `?pisa=<id_quartiere>` apre Pisa con la scheda di quel quartiere e non filtra
+ *   (`quartiere` è già un filtro della ricerca).
  */
 
 export interface RicercaMappa {
@@ -22,10 +26,13 @@ export interface RicercaMappa {
   luogo: number | null;
   /** Gonfalone di Firenze scelto (`id_piviere`). */
   gonfalone: number | null;
+  /** Quartiere di Pisa scelto (`id_quartiere`). */
+  quartierePisa: number | null;
 }
 
 const LUOGO = "luogo";
 const GONFALONE = "gonfalone";
+const PISA = "pisa";
 
 const idPositivo = (params: URLSearchParams, nome: string): number | null => {
   const n = Number(params.get(nome));
@@ -48,26 +55,27 @@ export function ricercaDaUrl(search: string, hash: string): RicercaMappa {
     luogo,
     // Anche il link «Luogo sulla mappa» di un fuoco di città porta al suo gonfalone.
     gonfalone: idPositivo(params, GONFALONE) ?? gonfaloneDelLuogo(luogo)?.id ?? null,
+    quartierePisa: idPositivo(params, PISA) ?? quartiereDelLuogo(luogo)?.id ?? null,
   };
 }
 
-/** La stessa ricerca con un altro gonfalone scelto (null = nessuno). */
-export function conGonfalone(search: string, id: number | null): string {
+/** Luogo, gonfalone e quartiere si escludono: la scheda aperta è una sola. */
+function conScheda(search: string, nome: string, id: number | null): string {
   const params = new URLSearchParams(search);
-  params.delete(LUOGO);
-  if (id === null) params.delete(GONFALONE);
-  else params.set(GONFALONE, String(id));
+  for (const altro of [LUOGO, GONFALONE, PISA]) params.delete(altro);
+  if (id !== null) params.set(nome, String(id));
   const query = params.toString();
   return query ? `?${query}` : "";
 }
 
-/** La stessa ricerca con la scheda di un luogo aperta: ci si ritorna con «indietro». */
-export function conLuogo(search: string, id: number): string {
-  const params = new URLSearchParams(search);
-  params.delete(GONFALONE);
-  params.set(LUOGO, String(id));
-  return `?${params}`;
-}
+/** La stessa ricerca con un altro gonfalone scelto (null = nessuno). */
+export const conGonfalone = (search: string, id: number | null): string => conScheda(search, GONFALONE, id);
+
+/** La stessa ricerca con un altro quartiere di Pisa scelto (null = nessuno). */
+export const conQuartierePisa = (search: string, id: number | null): string => conScheda(search, PISA, id);
+
+/** La stessa ricerca con la scheda di un luogo aperta (null = nessuna): ci si ritorna con «indietro». */
+export const conLuogo = (search: string, id: number | null): string => conScheda(search, LUOGO, id);
 
 /**
  * I filtri della mappa ristretti a un luogo, per la Consultazione: il numero

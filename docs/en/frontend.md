@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-04` |
-| Version | 2.7 |
+| Version | 2.10 |
 | Date | 2026-12-23 |
 | Status | Approved |
 | Classification | Public |
@@ -289,7 +289,21 @@ After sending, the confirmation "checked by the editorial team" appears: nothing
 
 The boundaries are in `features/mappa/data/confini-gonfaloni.json` (GeoJSON, one polygon per gonfalone, `codice` from the code of localities). They are traced from the Online Catasto map, Brown University, cited in the panel; the usage rights of the source still have to be checked. The file is optional: without it, the symbol, the list and the cards remain. The boundaries are indicative and have not been checked historically, especially in the centre.
 
-**Households of a place** (`MenuMappa`, `ElencoFuochi`, `hooks/useFuochiSoggetto.ts`). A right-click, or a long press, on a circle or a gonfalone opens a menu with two entries: **Show the households here** and **Open in Browse**. The first lists the families in the panel without leaving the map, 20 at a time (`fetchFuochi`), with a name search, sorting by name or taxable assets, and the same card as the table (`SchedaFuoco`). The second opens Browse with the place's filters already set; "back" returns to the card. From the keyboard, start from the card's **Show the households** button. The map's active filters still apply (`ricercaDelSoggetto`). If the place has no `filtro`, the menu only offers the card.
+**Pisa by quarter** (`PannelloPisa.tsx`, `lib/pisa.ts`). Like Florence: a symbol from afar, the Pisan cross, and up close the four quarters (Kinzica, Ponte, Mezzo, Fuori Porta). The quarter card lists its parishes (*cappelle*), and each one opens its own households. The six parishes that stood outside the walls (`CAPPELLE_FUORI_MURA_PISA` in `@catasto/shared`) are kept apart: they are counted neither in the quarter's number nor in its area. **Show the households** uses the quarter's filters instead, which include them, and the card says so. Households without a quarter also have a separate list. `?pisa=<id_quartiere>` opens the card, and so does `?luogo=` with a parish; `quartiere` is already a search filter. Pisa's places are not drawn as circles, because almost all of them have the city's generic position: the exception is a parish outside the walls with a position of its own. The data comes from `pisa` in `GET /api/mappa/luoghi`: if it is missing, the parishes stay as circles.
+
+The boundaries are in `features/mappa/data/confini-quartieri-pisa.json` (GeoJSON, `id` is `id_quartiere`). The division comes from "I quartieri storici pisani" by the Compagnia dello StilePisano, cited in the panel; the outer edge mostly follows the walls and the riverside streets in OpenStreetMap. Mezzo's boundary is adapted, without a historical source, so that San Frediano, San Salvatore, Santa Cecilia and San Michele in Borgo fall in their catasto quarter: `pisa.test.ts` checks 21 churches. Inner divisions may be off by about 75 metres, and by more than 200 near the Cittadella.
+
+**Volterra by contrada** (`lib/volterra.ts`). From afar the symbol, the griffin with the snake; up close the catasto's eight contrade. Each contrada is already a place in the database (series 32), so indicators and filters come from `luoghi` and the API does not change. `?luogo=` with a contrada opens the city with its card. Households recorded only as "Città di Volterra" count in the total and are kept apart in the panel. None of Volterra's places is drawn as a circle.
+
+The boundaries are in `features/mappa/data/confini-contrade-volterra.json` (GeoJSON, `id` is `id_registrazione`). No fifteenth-century map exists: the contrade are reconstructed from the streets, gates and houses described by P. Ircani Menichini, *Il quotidiano e i luoghi di Volterra nel catasto del 1429-30* (2007), with help from volterracity.com, on the walls and streets of OpenStreetMap. Stretches without a source are in the `approssimati` list of the same file and are dashed on the map, as the legend at the bottom left explains (`LegendaConfini.tsx`); San Giusto is little more than an indication, because the ground has collapsed into the Balze. `volterra.test.ts` checks 11 known places. In the coat of arms the griffin is attested in the fifteenth century (Giovanni Santi, on the helmet given to Federico da Montefeltro in 1472), the snake comes from the arms of 1278 and the colours from today's arms.
+
+**San Miniato by terziere** (`lib/san-miniato.ts`). From afar the lion with sword and crown; up close the three terzieri. The catasto records two of them, Poggighisi ("Poggiguisi" in the database) and Fuoriporta: Castelvecchio has a negative id, is drawn hatched and without numbers (third entry of the legend), and its card explains why it is empty. In volume 309 the two entries follow each other with no room for a third (folios 151-310 and from 311); a few rare names of Castelvecchio's magistrates of 1392-1399 reappear in both. This suggests, but does not prove, that its families are counted there. Countryside places positioned on the city because their own position is unknown are not drawn over the terzieri: the panel lists them.
+
+The boundaries are in `features/mappa/data/confini-terzieri-san-miniato.json`. They are drawn behind the houses of the streets that F. Fiumalbi, "Terzieri e contrade di San Miniato nel '300" (SMARTARC, 2020), derives from the statute of 1337, on OpenStreetMap; his sketch was used only for comparison. The Rocca hill, piazza Buonaparte and San Francesco are approximate. `san-miniato.test.ts` checks 12 known places. The coat of arms comes from the statute of 1337 and the fresco of 1410.
+
+**Adding a city** whose areas are already places in the database, like Volterra and San Miniato: its data in `lib/zone.ts` (`CITTA_A_LUOGHI`) and `lib/citta.ts`, its texts in `PannelloZone.messages.ts` and `MappaPage.messages.ts`. Panel (`PannelloZone.tsx`), drawing and URL are shared.
+
+**Households of a place** (`MenuMappa`, `ElencoFuochi`, `hooks/useFuochiSoggetto.ts`). A right-click, or a long press, on a circle, a gonfalone, a quarter of Pisa, a contrada of Volterra or a terziere of San Miniato opens a menu with two entries: **Show the households here** and **Open in Browse**. The first lists the families in the panel without leaving the map, 20 at a time (`fetchFuochi`), with a name search, sorting by name or taxable assets, and the same card as the table (`SchedaFuoco`). The second opens Browse with the place's filters already set; "back" returns to the card. From the keyboard, start from the card's **Show the households** button. The map's active filters still apply (`ricercaDelSoggetto`). If the place has no `filtro`, the menu only offers the card.
 
 ---
 
@@ -411,3 +425,6 @@ The issues raised by the September 2026 review have been fixed (history in [Code
 | 2.5 | 2026-12-23 | Antonio Orfitelli | Ages coded in the source spelled out in the household card and the comparison, "Age" entry in the glossary |
 | 2.6 | 2026-12-23 | Antonio Orfitelli | Map: Florence by gonfalone, place menu and household list in the panel (§ 6.11) |
 | 2.7 | 2026-12-23 | Antonio Orfitelli | Map: boundaries of Florence's gonfaloni (§ 6.11) |
+| 2.8 | 2026-12-23 | Antonio Orfitelli | Map: Pisa by quarter (§ 6.11) |
+| 2.9 | 2026-12-23 | Pasquale Ruotolo | Map: Volterra by contrada (§ 6.11) |
+| 2.10 | 2026-12-23 | Pasquale Ruotolo | Map: San Miniato by terziere, panel shared by the cities whose areas are places (§ 6.11) |

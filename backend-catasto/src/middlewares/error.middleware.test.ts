@@ -45,6 +45,13 @@ describe("errorHandler", () => {
     expect(body).toEqual({ error: "Internal Server Error", stack: undefined });
   });
 
+  it("una query oltre il tempo massimo è un 422 leggibile anche in produzione", () => {
+    process.env.NODE_ENV = "production";
+    const { status, body } = handle(Object.assign(new Error("maximum statement execution time exceeded"), { code: "ER_QUERY_TIMEOUT" }));
+    expect(status).toBe(422);
+    expect(body.error).toMatch(/Restringi i filtri/);
+  });
+
   it("in produzione i 4xx restano leggibili", () => {
     process.env.NODE_ENV = "production";
     const { body } = handle(new HttpError(404, "Volume non trovato"));

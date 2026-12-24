@@ -192,4 +192,16 @@ describe("costruisciLuoghi", () => {
     expect(m.fonte_coordinate).toBe("manual");
     expect(m.note).toContain("coordinate_incoerenti");
   });
+
+  it("corregge il punto di San Miniato, e con lui i luoghi misurati da lì", () => {
+    const titolo = "SAN MINIATO, SANMINIATO e SAMMINIATO AL  TEDESCO";
+    const { luoghi: l2 } = costruisciLuoghi(
+      [{ volume: "V", articoli: [
+        { title: titolo, context: "nel Val d'Arno inferiore.", body: "Città." },
+        { title: "LEPORAJA", context: "", body: "– Casale nella Comunità e 4 miglia a ponente di San Miniato." },
+      ] }],
+      [{ title: titolo, type: "place", point_source: "text", latitude: 43.566667, longitude: 10.85 }],
+    );
+    expect(l2.map((l) => [l.titolo, l.lat?.toFixed(3), l.lng?.toFixed(3)])).toEqual([[titolo, "43.680", "10.852"], ["LEPORAJA", "43.680", "10.770"]]);
+  });
 });

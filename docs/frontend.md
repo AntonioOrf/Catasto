@@ -5,7 +5,7 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-04` |
-| Versione | 2.7 |
+| Versione | 2.10 |
 | Data | 2026-12-23 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -289,7 +289,21 @@ Dopo l'invio compare la conferma "verificata dalla redazione": nulla viene pubbl
 
 I confini stanno in `features/mappa/data/confini-gonfaloni.json` (GeoJSON, un poligono per gonfalone, `codice` del codice delle località). Sono ricalcati dalla carta di Online Catasto, Brown University, citata nel pannello; i diritti d'uso della fonte sono ancora da verificare. Il file è facoltativo: senza, restano il simbolo, l'elenco e le schede. I confini sono indicativi e senza un controllo storico, soprattutto in centro.
 
-**Fuochi di un luogo** (`MenuMappa`, `ElencoFuochi`, `hooks/useFuochiSoggetto.ts`). Il clic destro, o la pressione lunga, su un cerchio o su un gonfalone apre un menu con due voci: **Mostra i fuochi qui** e **Apri nella Consultazione**. La prima elenca le famiglie nel pannello senza lasciare la mappa, 20 alla volta (`fetchFuochi`), con ricerca per nome, ordine per nome o imponibile e la stessa scheda della tabella (`SchedaFuoco`). La seconda apre la Consultazione con i filtri del luogo già impostati; «indietro» riporta alla scheda. Da tastiera si parte dal pulsante **Mostra i fuochi** della scheda. I filtri attivi della mappa restano validi (`ricercaDelSoggetto`). Se il luogo non ha `filtro`, il menu offre solo la scheda.
+**Pisa per quartiere** (`PannelloPisa.tsx`, `lib/pisa.ts`). Come Firenze: da lontano un simbolo, la croce pisana, da vicino i quattro quartieri (Kinzica, Ponte, Mezzo, Fuori Porta). La scheda del quartiere elenca le sue cappelle, e da ciascuna si aprono i suoi fuochi. Le sei cappelle che stavano fuori dalle mura (`CAPPELLE_FUORI_MURA_PISA` in `@catasto/shared`) sono a parte: non entrano nel numero del quartiere né nella zona. **Mostra i fuochi** usa invece i filtri del quartiere, che le comprendono, e la scheda lo scrive. Anche i fuochi senza quartiere hanno un elenco a parte. `?pisa=<id_quartiere>` apre la scheda, e così `?luogo=` con una cappella; `quartiere` è già un filtro della ricerca. I luoghi di Pisa non si disegnano come cerchi, perché quasi tutti hanno la posizione generica della città: fa eccezione una cappella fuori dalle mura con una posizione sua. I dati vengono da `pisa` in `GET /api/mappa/luoghi`: se manca, le cappelle restano cerchi.
+
+I confini stanno in `features/mappa/data/confini-quartieri-pisa.json` (GeoJSON, `id` è `id_quartiere`). La divisione viene da «I quartieri storici pisani» della Compagnia dello StilePisano, citata nel pannello; il bordo esterno segue soprattutto le mura e i lungarni di OpenStreetMap. Il confine di Mezzo è adattato, senza una fonte storica, perché San Frediano, San Salvatore, Santa Cecilia e San Michele in Borgo cadano nel quartiere del catasto: `pisa.test.ts` controlla 21 chiese. Le divisioni interne possono scostarsi di circa 75 metri, e di oltre 200 verso la Cittadella.
+
+**Volterra per contrada** (`lib/volterra.ts`). Da lontano il simbolo, il grifone con la serpe, da vicino le otto contrade del catasto. Ogni contrada è già un luogo del database (serie 32), quindi indicatori e filtri vengono da `luoghi` e l'API non cambia. `?luogo=` con una contrada apre la città con la sua scheda. I fuochi registrati solo come «Città di Volterra» contano nel totale e sono a parte nel pannello. Nessun luogo di Volterra si disegna come cerchio.
+
+I confini stanno in `features/mappa/data/confini-contrade-volterra.json` (GeoJSON, `id` è `id_registrazione`). Non esiste una carta del Quattrocento: le contrade sono ricostruite dalle strade, porte e case descritte da P. Ircani Menichini, *Il quotidiano e i luoghi di Volterra nel catasto del 1429-30* (2007), con l'aiuto delle pagine di volterracity.com, su mura e strade di OpenStreetMap. I tratti senza una fonte sono nell'elenco `approssimati` dello stesso file e sulla carta sono tratteggiati, come spiega la legenda in basso a sinistra (`LegendaConfini.tsx`); San Giusto è quasi tutta un'indicazione, perché il terreno è franato nelle Balze. `volterra.test.ts` controlla 11 luoghi noti. Nello stemma il grifone è attestato nel Quattrocento (Giovanni Santi, per l'elmo donato a Federico da Montefeltro nel 1472), la serpe viene dallo stemma del 1278 e i colori da quello attuale.
+
+**San Miniato per terziere** (`lib/san-miniato.ts`). Da lontano il leone con spada e corona, da vicino i tre terzieri. Il catasto ne registra due, Poggighisi («Poggiguisi» nel database) e Fuoriporta: Castelvecchio ha un id negativo, si disegna rigato e senza numeri (terza voce della legenda), e la sua scheda spiega perché è vuoto. Nel volume 309 le due voci si susseguono senza spazio per una terza (fogli 151-310 e dal 311); alcuni nomi rari dei magistrati di Castelvecchio del 1392-1399 ricompaiono in entrambe. È un indizio che le sue famiglie siano contate lì, non una prova. I luoghi del contado che hanno come posizione la città perché la loro non è nota non si disegnano sopra i terzieri: sono elencati nel pannello.
+
+I confini stanno in `features/mappa/data/confini-terzieri-san-miniato.json`. Sono disegnati dietro le case delle strade che F. Fiumalbi, «Terzieri e contrade di San Miniato nel '300» (SMARTARC, 2020), ricava dallo statuto del 1337, su OpenStreetMap; il suo schema è servito solo da confronto. Sono approssimati il colle della Rocca, piazza Buonaparte e San Francesco. `san-miniato.test.ts` controlla 12 luoghi noti. Lo stemma viene dallo statuto del 1337 e dall'affresco del 1410.
+
+**Aggiungere una città** le cui zone sono già luoghi del database, come Volterra e San Miniato: i suoi dati in `lib/zone.ts` (`CITTA_A_LUOGHI`) e `lib/citta.ts`, i testi in `PannelloZone.messages.ts` e `MappaPage.messages.ts`. Pannello (`PannelloZone.tsx`), disegno e URL sono comuni.
+
+**Fuochi di un luogo** (`MenuMappa`, `ElencoFuochi`, `hooks/useFuochiSoggetto.ts`). Il clic destro, o la pressione lunga, su un cerchio, un gonfalone, un quartiere di Pisa, una contrada di Volterra o un terziere di San Miniato apre un menu con due voci: **Mostra i fuochi qui** e **Apri nella Consultazione**. La prima elenca le famiglie nel pannello senza lasciare la mappa, 20 alla volta (`fetchFuochi`), con ricerca per nome, ordine per nome o imponibile e la stessa scheda della tabella (`SchedaFuoco`). La seconda apre la Consultazione con i filtri del luogo già impostati; «indietro» riporta alla scheda. Da tastiera si parte dal pulsante **Mostra i fuochi** della scheda. I filtri attivi della mappa restano validi (`ricercaDelSoggetto`). Se il luogo non ha `filtro`, il menu offre solo la scheda.
 
 ---
 
@@ -411,3 +425,6 @@ I problemi emersi dalla revisione di settembre 2026 sono stati corretti (storico
 | 2.5 | 2026-12-23 | Antonio Orfitelli | Età codificate nella fonte scritte per esteso nella scheda e nel confronto, voce «Età» nel glossario |
 | 2.6 | 2026-12-23 | Antonio Orfitelli | Mappa: Firenze per gonfalone, menu del luogo ed elenco dei fuochi nel pannello (§ 6.11) |
 | 2.7 | 2026-12-23 | Antonio Orfitelli | Mappa: confini dei gonfaloni di Firenze (§ 6.11) |
+| 2.8 | 2026-12-23 | Antonio Orfitelli | Mappa: Pisa per quartiere (§ 6.11) |
+| 2.9 | 2026-12-23 | Pasquale Ruotolo | Mappa: Volterra per contrada (§ 6.11) |
+| 2.10 | 2026-12-23 | Pasquale Ruotolo | Mappa: San Miniato per terziere, pannello comune alle città le cui zone sono luoghi (§ 6.11) |

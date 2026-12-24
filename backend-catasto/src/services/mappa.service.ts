@@ -1,4 +1,13 @@
-import type { FirenzeMappa, FiltroLuogo, LuogoMappa, MappaLuoghi, QueryGroup } from "@catasto/shared";
+import {
+  CAPPELLE_FUORI_MURA_PISA,
+  type FirenzeMappa,
+  type FiltroLuogo,
+  type LuogoMappa,
+  type MappaLuoghi,
+  type PisaMappa,
+  type QueryGroup,
+  type ZonaMappa,
+} from "@catasto/shared";
 import { MappaModel, type AggregatoLuogo, type GeoLuogo } from "../models/mappa.model.js";
 import type { StatsFilters } from "../models/stats.model.js";
 import { buildQuery } from "../utils/query-builder.js";
@@ -80,11 +89,28 @@ const SCALA_1427 = { id: 1754, serie: 1, piviere: 16 };
 
 const serieFirenze = (g: GeoLuogo | undefined) => SERIE_FIRENZE.indexOf(g?.livelli.serie ?? -1);
 
-/** Senza la correzione della 012 i numeri dei gonfaloni sono sbagliati: meglio non darli. */
-const gonfaloniCorretti = (perId: Map<number, GeoLuogo>) => {
+/** Senza la correzione della 012 i numeri dei gonfaloni e delle cappelle di Pisa sono sbagliati: meglio non darli. */
+const luoghiCorretti = (perId: Map<number, GeoLuogo>) => {
   const { serie, piviere } = perId.get(SCALA_1427.id)?.livelli ?? {};
   return serie === SCALA_1427.serie && piviere === SCALA_1427.piviere;
 };
+
+/** Totali e medie pesate sui fuochi: i luoghi di una zona hanno numeri di fuochi molto diversi. */
+function sommaZona(id: number, righe: AggregatoLuogo[]): ZonaMappa {
+  const somma = (valore: (a: AggregatoLuogo) => number) => righe.reduce((s, a) => s + valore(a), 0);
+  const fuochi = somma((a) => a.fuochi);
+  const conImponibile = somma((a) => a.con_imponibile);
+  return {
+    id,
+    fuochi,
+    imponibile_medio: conImponibile > 0 ? somma((a) => (a.imponibile_medio ?? 0) * a.con_imponibile) / conImponibile : null,
+    quota_mestiere: somma((a) => a.con_mestiere) / fuochi,
+    quota_migrazione: somma((a) => a.con_migrazione) / fuochi,
+    ampiezza_media: somma((a) => a.ampiezza_media * a.fuochi) / fuochi,
+  };
+}
+
+const perFuochi = (x: ZonaMappa, y: ZonaMappa) => y.fuochi - x.fuochi || x.id - y.id;
 
 /** Fuochi della città sommati per gonfalone (`id_piviere`, uguale nelle tre serie). */
 export function componiFirenze(aggregati: AggregatoLuogo[], perId: Map<number, GeoLuogo>): FirenzeMappa {
@@ -106,29 +132,35 @@ export function componiFirenze(aggregati: AggregatoLuogo[], perId: Map<number, G
     gruppo.perSerie[serie] += a.fuochi;
     gruppi.set(gonfalone, gruppo);
   }
-  const gonfaloni = [...gruppi].map(([id, { righe, perSerie }]) => {
-    const somma = (valore: (a: AggregatoLuogo) => number) => righe.reduce((s, a) => s + valore(a), 0);
-    const fuochi = somma((a) => a.fuochi);
-    const conImponibile = somma((a) => a.con_imponibile);
-    return {
-      id,
-      fuochi,
-      per_serie: perSerie,
-      // Medie pesate: le tre serie hanno numeri di fuochi molto diversi.
-      imponibile_medio: conImponibile > 0 ? somma((a) => (a.imponibile_medio ?? 0) * a.con_imponibile) / conImponibile : null,
-      quota_mestiere: somma((a) => a.con_mestiere) / fuochi,
-      quota_migrazione: somma((a) => a.con_migrazione) / fuochi,
-      ampiezza_media: somma((a) => a.ampiezza_media * a.fuochi) / fuochi,
-    };
-  });
-  gonfaloni.sort((x, y) => y.fuochi - x.fuochi || x.id - y.id);
-  return { ...totale, gonfaloni };
+  const gonfaloni = [...gruppi].map(([id, { righe, perSerie }]) => ({ ...sommaZona(id, righe), per_serie: perSerie }));
+  return { ...totale, gonfaloni: gonfaloni.sort(perFuochi) };
+}
+
+/** Città di Pisa, e i suoi quartieri: Kinzica, Ponte, Mezzo, Fuori Porta (`id_quartiere`). */
+const SERIE_PISA = 18;
+const QUARTIERI_PISA = [20, 21, 22, 23];
+
+/** Fuochi di Pisa sommati per quartiere; le cappelle fuori dalle mura restano a parte. */
+export function componiPisa(aggregati: AggregatoLuogo[], perId: Map<number, GeoLuogo>): PisaMappa {
+  const gruppi = new Map<number, AggregatoLuogo[]>();
+  const totale = { fuochi: 0, fuori_mura: 0, senza_quartiere: 0 };
+  for (const a of aggregati) {
+    const livelli = perId.get(a.id)?.livelli;
+    if (livelli?.serie !== SERIE_PISA) continue;
+    totale.fuochi += a.fuochi;
+    const { quartiere } = livelli;
+    if (CAPPELLE_FUORI_MURA_PISA.includes(a.id)) totale.fuori_mura += a.fuochi;
+    // «Cittadini salvatici» nel database è un quartiere, ma non sta in nessun posto della città.
+    else if (quartiere === undefined || !QUARTIERI_PISA.includes(quartiere)) totale.senza_quartiere += a.fuochi;
+    else gruppi.set(quartiere, [...(gruppi.get(quartiere) ?? []), a]);
+  }
+  return { ...totale, quartieri: [...gruppi].map(([id, righe]) => sommaZona(id, righe)).sort(perFuochi) };
 }
 
 /** Unisce aggregati e coordinate: i luoghi senza coordinate finiscono nel conteggio dei non localizzati. */
 export function componiMappa(aggregati: AggregatoLuogo[], luoghi: GeoLuogo[], disponibile: boolean, filtri = filtriDeiLuoghi(luoghi)): MappaLuoghi {
   const perId = new Map(luoghi.map((l) => [l.id, l]));
-  const conFirenze = gonfaloniCorretti(perId);
+  const conCitta = luoghiCorretti(perId);
   const risultato: LuogoMappa[] = [];
   let fuochi = 0;
   const nonLocalizzati = { fuochi: 0, luoghi: 0 };
@@ -136,7 +168,7 @@ export function componiMappa(aggregati: AggregatoLuogo[], luoghi: GeoLuogo[], di
     fuochi += a.fuochi;
     const g = perId.get(a.id);
     // La città sta tutta in `firenze`: un suo luogo con coordinate sarebbe contato due volte.
-    const inFirenze = conFirenze && serieFirenze(g) >= 0;
+    const inFirenze = conCitta && serieFirenze(g) >= 0;
     if (!g || inFirenze || g.lat === null || g.lng === null || g.certezza === "non_trovata") {
       nonLocalizzati.fuochi += a.fuochi;
       nonLocalizzati.luoghi += 1;
@@ -160,7 +192,14 @@ export function componiMappa(aggregati: AggregatoLuogo[], luoghi: GeoLuogo[], di
     });
   }
   risultato.sort((x, y) => y.fuochi - x.fuochi || x.id - y.id);
-  return { luoghi: risultato, fuochi, non_localizzati: nonLocalizzati, firenze: conFirenze ? componiFirenze(aggregati, perId) : undefined, disponibile };
+  return {
+    luoghi: risultato,
+    fuochi,
+    non_localizzati: nonLocalizzati,
+    firenze: conCitta ? componiFirenze(aggregati, perId) : undefined,
+    pisa: conCitta ? componiPisa(aggregati, perId) : undefined,
+    disponibile,
+  };
 }
 
 export class MappaService {
