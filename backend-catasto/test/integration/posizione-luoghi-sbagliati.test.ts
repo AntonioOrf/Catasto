@@ -14,12 +14,14 @@ const leggi = async (file: string): Promise<string[]> =>
     .map((s) => s.replace(/^\s*--.*$/gm, "").trim())
     .filter(Boolean);
 
-/** La 016 e la 017 si provano sulle coordinate vere, quelle della 007, della 011 e della 015, in una tabella temporanea. */
-describe("migrazioni 016 e 017: luoghi nel punto sbagliato", () => {
+/** Le migrazioni dalla 016 alla 019 si provano sulle coordinate vere, quelle della 007, della 011 e della 015, in una tabella temporanea. */
+describe("migrazioni dalla 016 alla 019: luoghi nel punto sbagliato", () => {
   let db: PoolConnection;
   let prima: Map<number, any>;
   let dopo: Map<number, any>;
   let finale: Map<number, any>;
+  let pisa: Map<number, any>;
+  let arezzo: Map<number, any>;
 
   const applica = async (file: string) => {
     for (const s of await leggi(file)) await db.query(s);
@@ -44,6 +46,10 @@ describe("migrazioni 016 e 017: luoghi nel punto sbagliato", () => {
     dopo = await righe();
     await applica("017_omonimi_fuori_zona.sql");
     finale = await righe();
+    await applica("018_posizione_contado_pisa.sql");
+    pisa = await righe();
+    await applica("019_posizione_arezzo_cortona.sql");
+    arezzo = await righe();
   });
 
   afterAll(async () => {
@@ -90,9 +96,65 @@ describe("migrazioni 016 e 017: luoghi nel punto sbagliato", () => {
     expect(finale.get(440)).toEqual(prima.get(440));
   });
 
+  it("porta i luoghi del contado di Pisa e gli ultimi omonimi sui loro paesi", () => {
+    const cambiati = diversi(finale, pisa);
+    expect(cambiati).toEqual([
+      320, 408, 693, 1087, 1107, 1122, 1384, 1386, 1387, 1389, 1395, 1396, 1397, 1402, 1416, 1421, 1422, 1424,
+      1425, 1426, 1427, 1428, 1429, 1430, 1431, 1433, 1434, 1435, 1437, 1439, 1440, 1449, 1450, 1451, 1452,
+      1453, 1454, 1455, 1456, 1457, 1458, 1459, 1460, 1461, 1462, 1463, 1464, 1465, 1466, 1468, 1469, 1470,
+      1472, 1474, 1475, 1476, 1477, 1478, 1480, 1481, 1482, 1483, 1484, 1485, 1486, 1487, 1488, 1489, 1490,
+      1495, 1497, 1498, 1501, 1502, 1503, 1504, 1507, 1508, 1510, 1511, 1512, 1513, 1515, 1518, 1519, 1525,
+      1526, 1651, 1681, 1688, 1705, 1723,
+    ]);
+    expect(cambiati.every((id) => pisa.get(id).revisionato === 1)).toBe(true);
+    const con = (c: string) => cambiati.filter((id) => pisa.get(id).certezza === c);
+    expect(con("approssimata")).toEqual([1122, 1431, 1440, 1451, 1457, 1464, 1515, 1688]);
+    expect(con("solo_piviere")).toEqual([1472]);
+    expect(con("non_trovata")).toEqual([1087]);
+    expect(pisa.get(1087)).toMatchObject({ lat: null, lng: null });
+    // La pieve di Calci era già al suo posto: cambia solo la certezza.
+    expect(pisa.get(1474)).toMatchObject({ lat: finale.get(1474).lat, lng: finale.get(1474).lng, certezza: "sicura" });
+    // Marti, Comassano, Ripafratta e Vecchiano restano come sono.
+    for (const id of [1417, 1506, 1516, 1520]) expect(pisa.get(id)).toEqual(finale.get(id));
+  });
+
+  it("non lascia più di due luoghi sullo stesso punto nel contado di Pisa", () => {
+    const punti = new Map<string, number>();
+    for (const [id, r] of pisa) {
+      if (id < 1382 || id > 1526 || r.lat === null) continue;
+      const p = `${r.lat} ${r.lng}`;
+      punti.set(p, (punti.get(p) ?? 0) + 1);
+    }
+    expect(Math.max(...punti.values())).toBe(2);
+  });
+
+  it("porta i luoghi di Arezzo, Cortona e Castiglion Fiorentino sui loro paesi", () => {
+    const cambiati = diversi(pisa, arezzo);
+    expect(cambiati).toEqual([
+      1068, 1083, 1088, 1090, 1109, 1118, 1121, 1134, 1139, 1140, 1141, 1142, 1177, 1184, 1185, 1186, 1187,
+      1188, 1189, 1190, 1191, 1192, 1194, 1200, 1204, 1207, 1210, 1214, 1215, 1220, 1221, 1225, 1231, 1237,
+      1252, 1253, 1262, 1264, 1267, 1283, 1286, 1291, 1292, 1294, 1303, 1308,
+    ]);
+    expect(cambiati.every((id) => arezzo.get(id).revisionato === 1)).toBe(true);
+    const incerti = cambiati.filter((id) => arezzo.get(id).certezza !== "sicura");
+    expect(incerti).toEqual([1140, 1177, 1187, 1192, 1286, 1292]);
+    expect(incerti.every((id) => arezzo.get(id).certezza === "approssimata")).toBe(true);
+    // Verghereto, Castel Focognano, Monte San Savino e la Badia al Pino restano come sono.
+    for (const id of [1136, 1173, 1213, 1224]) expect(arezzo.get(id)).toEqual(pisa.get(id));
+  });
+
+  it("dà a ogni luogo spostato dalla 019 un punto solo suo", () => {
+    const punto = (r: any) => `${r.lat} ${r.lng}`;
+    const quanti = new Map<string, number>();
+    for (const r of arezzo.values()) quanti.set(punto(r), (quanti.get(punto(r)) ?? 0) + 1);
+    expect(diversi(pisa, arezzo).filter((id) => quanti.get(punto(arezzo.get(id))) !== 1)).toEqual([]);
+  });
+
   it("si possono rieseguire senza effetti", async () => {
     await applica("016_posizione_luoghi_sbagliati.sql");
     await applica("017_omonimi_fuori_zona.sql");
-    expect(await righe()).toEqual(finale);
+    await applica("018_posizione_contado_pisa.sql");
+    await applica("019_posizione_arezzo_cortona.sql");
+    expect(await righe()).toEqual(arezzo);
   });
 });
