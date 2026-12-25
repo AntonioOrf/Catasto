@@ -5,8 +5,8 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-03` |
-| Versione | 2.11 |
-| Data | 2026-12-23 |
+| Versione | 2.12 |
+| Data | 2026-12-24 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
 | Responsabili | Antonio Orfitelli, Pasquale Ruotolo |
@@ -58,7 +58,9 @@ backend-catasto/
 │   ├── 012_correzione_luoghi.sql # fuochi attribuiti al luogo sbagliato: Santo Spirito, Lari, Pisa (§ 11.1)
 │   ├── 013_chiavi_santo_spirito.sql # chiave_nomi dei gonfaloni di Santo Spirito, dopo la 012
 │   ├── 014_eta_codici_speciali.sql # codici della fonte che non sono età (79, 89) e refusi nelle etichette (§ 8.1)
-│   └── 015_posizione_san_miniato.sql # San Miniato e i luoghi che ne prendono la posizione (§ 11.4)
+│   ├── 015_posizione_san_miniato.sql # San Miniato e i luoghi che ne prendono la posizione (§ 11.4)
+│   ├── 016_posizione_luoghi_sbagliati.sql # 55 luoghi messi nel punto sbagliato (§ 11.4)
+│   └── 017_omonimi_fuori_zona.sql # 72 luoghi scambiati con un omonimo lontano (§ 11.4)
 └── src/
     ├── server.ts                  # bootstrap Express: helmet, CORS, rate limit, rotte, /health
     ├── config/db.ts               # pool mysql2 (connectionLimit 50, TLS opzionale)
@@ -881,7 +883,7 @@ I test di `segnalazioni.test.ts` creano una segnalazione di localizzazione su un
 
 `eta-codici.test.ts` esegue la migrazione `014`, anche due volte di seguito, su tabelle temporanee con i codici e le etichette del dump reale.
 
-`posizione-san-miniato.test.ts` esegue la migrazione `015` sulle coordinate vere della `007` e della `011`, in una tabella temporanea, e controlla che si spostino solo i 19 luoghi previsti.
+`posizione-san-miniato.test.ts` esegue la migrazione `015` sulle coordinate vere della `007` e della `011`, in una tabella temporanea, e controlla che si spostino solo i 19 luoghi previsti. `posizione-luoghi-sbagliati.test.ts` fa lo stesso con la `016` e i suoi 55 luoghi e con la `017` e i suoi 72.
 
 In CI girano in un job dedicato con il servizio `mysql:8.0` di GitHub Actions.
 
@@ -932,7 +934,7 @@ npm run repetti:luoghi -w catasto-backend -- repetti_data repetti-luoghi.csv
 
 Lo script non usa il database (`utils/repetti.ts`, con test). Dall'intestazione di ogni voce ("Villata [...] nel piviere di S. Pietro in Bossolo, Comunità e circa 4 miglia toscane a grecale di Certaldo, Giurisdizione di Castel Fiorentino, Diocesi e Compartimento di Firenze") ricava tipo, dedicazione, piviere, comunità, giurisdizione, diocesi, compartimento e la distanza da un luogo di riferimento; esclude i rinvii ("Vedere ..."), che usa però come nomi alternativi della voce di destinazione.
 
-**Coordinate.** Quelle di `coordinates.json` (`fonte_coordinate` = `manual`, `text`), oppure, se mancano, calcolate dalla distanza (`distanza`): un miglio toscano = 1,6537 km, direzioni dalla rosa dei venti a otto punte, anche composte ("grecale-levante"). Fra omonimi del riferimento si sceglie per valle (contesto della voce), poi titolo identico, diocesi e lunghezza della voce; i nomi comuni ("del Borgo", "di questa città") non si risolvono. I punti di `coordinates.json` riconosciuti sbagliati si correggono in `CORREZIONI` (`utils/repetti.ts`), prima di ogni calcolo: per ora solo San Miniato, che era circa 12,5 km troppo a sud.
+**Coordinate.** Quelle di `coordinates.json` (`fonte_coordinate` = `manual`, `text`), oppure, se mancano, calcolate dalla distanza (`distanza`): un miglio toscano = 1,6537 km, direzioni dalla rosa dei venti a otto punte, anche composte ("grecale-levante"). Fra omonimi del riferimento si sceglie per valle (contesto della voce), poi titolo identico, diocesi e lunghezza della voce; i nomi comuni ("del Borgo", "di questa città") non si risolvono. I punti di `coordinates.json` riconosciuti sbagliati si correggono in `CORREZIONI` (`utils/repetti.ts`), prima di ogni calcolo: San Miniato, Pescia, Poggibonsi, Borgo a Buggiano e Vinci.
 
 Risultati sui dati del 2026 (5.663 voci di luogo su 9.370):
 
@@ -1012,7 +1014,7 @@ Il CSV elenca per ogni luogo la fonte, la voce scelta, la pieve, la distanza dal
 
 ### 11.4 Coordinate nel database: `luoghi_geo`
 
-La migrazione `006` crea `luoghi_geo` (fuori dal dump, come le altre tabelle applicative): una riga per `id_registrazione` con `lat`, `lng`, `certezza`, `nome_moderno`, `fonte`, `chiave_nomi` (serie|quartiere|piviere|popolo al momento dell'abbinamento, per accorgersi di una rinumerazione dopo un reimport), `note` e `revisionato`. La `007` la riempie con gli abbinamenti automatici del § 11.3, non rivisti: il prototipo della mappa funziona appena applicate le migrazioni. La `010` aggiunge la certezza `localita` e la `011` aggiorna i soli luoghi che cambiano con i toponimi e i centri dei pivieri (§ 11.3). La `015` sposta San Miniato al suo posto: i due terzieri, i 15 luoghi del contado che ne prendono la posizione e i due calcolati da lì, Leporaia e Montebicchieri.
+La migrazione `006` crea `luoghi_geo` (fuori dal dump, come le altre tabelle applicative): una riga per `id_registrazione` con `lat`, `lng`, `certezza`, `nome_moderno`, `fonte`, `chiave_nomi` (serie|quartiere|piviere|popolo al momento dell'abbinamento, per accorgersi di una rinumerazione dopo un reimport), `note` e `revisionato`. La `007` la riempie con gli abbinamenti automatici del § 11.3, non rivisti: il prototipo della mappa funziona appena applicate le migrazioni. La `010` aggiunge la certezza `localita` e la `011` aggiorna i soli luoghi che cambiano con i toponimi e i centri dei pivieri (§ 11.3). La `015` sposta San Miniato al suo posto: i due terzieri, i 15 luoghi del contado che ne prendono la posizione e i due calcolati da lì, Leporaia e Montebicchieri. La `016` corregge 55 luoghi messi nel punto sbagliato (gradi stampati male nel Repetti, omonimi scambiati e luoghi che ne prendevano la posizione), controllati uno per uno e quindi `revisionato = 1`. La `017` fa lo stesso con 72 luoghi scambiati con un omonimo fuori dalla loro circoscrizione; tre che non si trovano diventano `non_trovata`.
 
 Le coordinate si correggono anche a partire dalle segnalazioni di localizzazione accettate (§ 6.5): la redazione le verifica e le importa con lo stesso comando.
 
@@ -1053,3 +1055,4 @@ L'import è transazionale e rifiuta il file intero se una riga è incoerente (ce
 | 2.9 | 2026-12-23 | Antonio Orfitelli | Mappa: blocco `pisa` con i fuochi per quartiere (§ 4.18) |
 | 2.10 | 2026-12-23 | Pasquale Ruotolo | Posizione di San Miniato: migrazione `015` (§ 11.4), correzioni ai punti del Repetti (§ 11.2), test (§ 10.3) |
 | 2.11 | 2026-12-24 | Antonio Orfitelli | Tempo massimo delle query (`DB_QUERY_TIMEOUT`), al massimo 10 condizioni sui parenti, rate limit per rete IPv6, avvio bloccato con i segreti di esempio (§ 9) |
+| 2.12 | 2026-12-24 | Pasquale Ruotolo | Posizione di 127 luoghi: migrazioni `016` e `017` (§ 11.4), correzioni ai punti del Repetti (§ 11.2), test (§ 10.3) |

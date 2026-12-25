@@ -5,8 +5,8 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-03` |
-| Version | 2.11 |
-| Date | 2026-12-23 |
+| Version | 2.12 |
+| Date | 2026-12-24 |
 | Status | Approved |
 | Classification | Public |
 | Owners | Antonio Orfitelli, Pasquale Ruotolo |
@@ -58,7 +58,9 @@ backend-catasto/
 │   ├── 012_correzione_luoghi.sql # households assigned to the wrong place: Santo Spirito, Lari, Pisa (§ 11.1)
 │   ├── 013_chiavi_santo_spirito.sql # chiave_nomi of the Santo Spirito gonfaloni, after 012
 │   ├── 014_eta_codici_speciali.sql # source codes that are not ages (79, 89) and typos in labels (§ 8.1)
-│   └── 015_posizione_san_miniato.sql # San Miniato and the places that take its position (§ 11.4)
+│   ├── 015_posizione_san_miniato.sql # San Miniato and the places that take its position (§ 11.4)
+│   ├── 016_posizione_luoghi_sbagliati.sql # 55 places set on the wrong point (§ 11.4)
+│   └── 017_omonimi_fuori_zona.sql # 72 places mixed up with a distant homonym (§ 11.4)
 └── src/
     ├── server.ts                  # Express bootstrap: helmet, CORS, rate limit, routes, /health
     ├── config/db.ts               # mysql2 pool (connectionLimit 50, optional TLS)
@@ -884,7 +886,7 @@ The tests in `segnalazioni.test.ts` create a location report on a place of the t
 
 `eta-codici.test.ts` runs migration `014`, also twice in a row, on temporary tables holding the codes and labels of the real dump.
 
-`posizione-san-miniato.test.ts` runs migration `015` on the real coordinates of `007` and `011`, in a temporary table, and checks that only the 19 expected places move.
+`posizione-san-miniato.test.ts` runs migration `015` on the real coordinates of `007` and `011`, in a temporary table, and checks that only the 19 expected places move. `posizione-luoghi-sbagliati.test.ts` does the same with `016` and its 55 places and with `017` and its 72.
 
 In CI they run in a dedicated job with the GitHub Actions `mysql:8.0` service.
 
@@ -935,7 +937,7 @@ npm run repetti:luoghi -w catasto-backend -- repetti_data repetti-luoghi.csv
 
 The script does not use the database (`utils/repetti.ts`, with tests). From each entry's heading ("Villata [...] nel piviere di S. Pietro in Bossolo, Comunità e circa 4 miglia toscane a grecale di Certaldo, Giurisdizione di Castel Fiorentino, Diocesi e Compartimento di Firenze") it extracts type, dedication, piviere, community, jurisdiction, diocese, compartment and the distance from a reference place; it skips cross-references ("Vedere ..."), which it uses instead as alternative names of the target entry.
 
-**Coordinates.** Those of `coordinates.json` (`fonte_coordinate` = `manual`, `text`) or, when missing, computed from the distance (`distanza`): one Tuscan mile = 1.6537 km, directions from the eight-point wind rose, compound ones included ("grecale-levante"). Among homonymous reference places the choice goes by valley (the entry's context), then identical title, diocese and entry length; common nouns ("del Borgo", "di questa città") are not resolved. Points of `coordinates.json` found to be wrong are corrected in `CORREZIONI` (`utils/repetti.ts`), before any computation: so far only San Miniato, which was about 12.5 km too far south.
+**Coordinates.** Those of `coordinates.json` (`fonte_coordinate` = `manual`, `text`) or, when missing, computed from the distance (`distanza`): one Tuscan mile = 1.6537 km, directions from the eight-point wind rose, compound ones included ("grecale-levante"). Among homonymous reference places the choice goes by valley (the entry's context), then identical title, diocese and entry length; common nouns ("del Borgo", "di questa città") are not resolved. Points of `coordinates.json` found to be wrong are corrected in `CORREZIONI` (`utils/repetti.ts`), before any computation: San Miniato, Pescia, Poggibonsi, Borgo a Buggiano and Vinci.
 
 Results on the 2026 data (5,663 place entries out of 9,370):
 
@@ -1015,7 +1017,7 @@ For each place the CSV lists the source, the chosen entry, the pieve, the distan
 
 ### 11.4 Coordinates in the database: `luoghi_geo`
 
-Migration `006` creates `luoghi_geo` (outside the dump, like the other application tables): one row per `id_registrazione` with `lat`, `lng`, `certezza`, `nome_moderno`, `fonte`, `chiave_nomi` (series|quarter|piviere|parish at matching time, to detect renumbering after a reimport), `note` and `revisionato`. Migration `007` fills it with the automatic matches of § 11.3, not reviewed: the map prototype works as soon as the migrations are applied. Migration `010` adds the `localita` certainty and `011` updates only the places that change with the place names and the centres of the pivieri (§ 11.3). `015` moves San Miniato to its place: the two terzieri, the 15 countryside places that take its position and the two computed from it, Leporaia and Montebicchieri.
+Migration `006` creates `luoghi_geo` (outside the dump, like the other application tables): one row per `id_registrazione` with `lat`, `lng`, `certezza`, `nome_moderno`, `fonte`, `chiave_nomi` (series|quarter|piviere|parish at matching time, to detect renumbering after a reimport), `note` and `revisionato`. Migration `007` fills it with the automatic matches of § 11.3, not reviewed: the map prototype works as soon as the migrations are applied. Migration `010` adds the `localita` certainty and `011` updates only the places that change with the place names and the centres of the pivieri (§ 11.3). `015` moves San Miniato to its place: the two terzieri, the 15 countryside places that take its position and the two computed from it, Leporaia and Montebicchieri. `016` corrects 55 places set on the wrong point (degrees misprinted in Repetti, homonyms mixed up, and places that took their position), checked one by one and therefore `revisionato = 1`. `017` does the same with 72 places mixed up with a homonym outside their district; three that cannot be found become `non_trovata`.
 
 Coordinates are also corrected starting from accepted location reports (§ 6.5): the editors check them and import them with the same command.
 
@@ -1056,3 +1058,4 @@ The import is transactional and rejects the whole file if a row is inconsistent 
 | 2.9 | 2026-12-23 | Antonio Orfitelli | Map: `pisa` block with households by quarter (§ 4.18) |
 | 2.10 | 2026-12-23 | Pasquale Ruotolo | Position of San Miniato: migration `015` (§ 11.4), corrections to the Repetti points (§ 11.2), tests (§ 10.3) |
 | 2.11 | 2026-12-24 | Antonio Orfitelli | Query time limit (`DB_QUERY_TIMEOUT`), at most 10 conditions on relatives, rate limits per IPv6 network, startup stopped with the example secrets (§ 9) |
+| 2.12 | 2026-12-24 | Pasquale Ruotolo | Position of 127 places: migrations `016` and `017` (§ 11.4), corrections to the Repetti points (§ 11.2), tests (§ 10.3) |

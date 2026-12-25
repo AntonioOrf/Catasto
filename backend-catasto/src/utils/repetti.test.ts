@@ -193,6 +193,19 @@ describe("costruisciLuoghi", () => {
     expect(m.note).toContain("coordinate_incoerenti");
   });
 
+  it.each([
+    ["PESCIA CITTA’ (PISCIA)", "43.899", "10.692"],
+    ["POGGIBONSI", "43.469", "11.147"],
+    ["BORGO A BUGGIANO", "43.881", "10.726"],
+    ["VINCI detto ancora VINCI FIORENTINO", "43.787", "10.927"],
+  ])("corregge il punto di %s", (titolo, lat, lng) => {
+    const { luoghi: l2 } = costruisciLuoghi(
+      [{ volume: "V", articoli: [{ title: titolo, context: "", body: "Terra." }] }],
+      [{ title: titolo, type: "place", point_source: "text", latitude: 43.4, longitude: 10.8 }],
+    );
+    expect(l2.map((l) => [l.lat?.toFixed(3), l.lng?.toFixed(3)])).toEqual([[lat, lng]]);
+  });
+
   it("corregge il punto di San Miniato, e con lui i luoghi misurati da lì", () => {
     const titolo = "SAN MINIATO, SANMINIATO e SAMMINIATO AL  TEDESCO";
     const { luoghi: l2 } = costruisciLuoghi(
