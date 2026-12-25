@@ -117,7 +117,7 @@ const soggettoZona = (citta: CittaALuoghi, z: ZonaConDati): Soggetto => ({
   livelli: z.filtro,
 });
 
-const NOME_CITTA = { firenze: "cityOfFlorence", pisa: "cityOfPisa", volterra: "cityOfVolterra", sanMiniato: "cityOfSanMiniato" } as const;
+const NOME_CITTA = { firenze: "cityOfFlorence", pisa: "cityOfPisa", volterra: "cityOfVolterra", sanMiniato: "cityOfSanMiniato", prato: "cityOfPrato" } as const;
 
 const BORDI_FIRENZE = confiniQuartieri();
 const QUARTIERI_FIRENZE = QUARTIERI.map((q) => ({ nome: NOME_QUARTIERE[q], dove: ETICHETTA_QUARTIERE[q] }));
@@ -335,7 +335,7 @@ export default function MappaPage() {
   );
   const consultazione = (x: Soggetto) => {
     if (!x.livelli) return;
-    const conScheda = { luogo: conLuogo, gonfalone: conGonfalone, quartiere: conQuartierePisa, contrada: conLuogo, terziere: conLuogo }[x.tipo];
+    const conScheda = { luogo: conLuogo, gonfalone: conGonfalone, quartiere: conQuartierePisa, contrada: conLuogo, terziere: conLuogo, porta: conLuogo }[x.tipo];
     apriFuochi(x.livelli, conScheda(location.search, x.id));
   };
   const scegliSoggetto = (x: Soggetto) => {

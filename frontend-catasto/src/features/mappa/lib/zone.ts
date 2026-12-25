@@ -1,6 +1,7 @@
 import type { LuogoMappa, ZonaMappa } from "@catasto/shared";
 import type { Citta } from "./citta";
 import { dentroPoligono, type Punto } from "./gonfaloni";
+import { PRATO } from "./prato";
 import { SAN_MINIATO } from "./san-miniato";
 import { VOLTERRA } from "./volterra";
 
@@ -9,7 +10,7 @@ import { VOLTERRA } from "./volterra";
  * loro indicatori e i loro filtri: bastano i luoghi della mappa. Per
  * aggiungerne una servono i suoi dati, qui e in `citta.ts`, e i testi del pannello.
  */
-export type CittaALuoghi = Extract<Citta, "volterra" | "sanMiniato">;
+export type CittaALuoghi = Extract<Citta, "volterra" | "sanMiniato" | "prato">;
 
 export interface ZonaLuogo {
   /** `id_registrazione`; negativo se il catasto non registra la zona. */
@@ -21,7 +22,7 @@ export interface ZonaLuogo {
 }
 
 export interface DatiCitta {
-  tipo: "contrada" | "terziere";
+  tipo: "contrada" | "terziere" | "porta";
   zone: ZonaLuogo[];
   confini: ReadonlyMap<number, Punto[]>;
   /** Tratti di confine senza una fonte che li descriva: sulla carta sono tratteggiati. */
@@ -33,7 +34,7 @@ export interface DatiCitta {
 
 export type ZonaConDati = ZonaLuogo & ZonaMappa & Pick<LuogoMappa, "filtro">;
 
-export const CITTA_A_LUOGHI: Record<CittaALuoghi, DatiCitta> = { volterra: VOLTERRA, sanMiniato: SAN_MINIATO };
+export const CITTA_A_LUOGHI: Record<CittaALuoghi, DatiCitta> = { volterra: VOLTERRA, sanMiniato: SAN_MINIATO, prato: PRATO };
 export const NOMI_CITTA_A_LUOGHI = Object.keys(CITTA_A_LUOGHI) as CittaALuoghi[];
 
 /** `id` del motivo SVG a righe delle zone non registrate, definito in `MappaLeaflet`. */

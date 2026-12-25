@@ -5,8 +5,8 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-04` |
-| Versione | 2.10 |
-| Data | 2026-12-23 |
+| Versione | 2.11 |
+| Data | 2026-12-25 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
 | Responsabili | Antonio Orfitelli, Pasquale Ruotolo |
@@ -301,9 +301,13 @@ I confini stanno in `features/mappa/data/confini-contrade-volterra.json` (GeoJSO
 
 I confini stanno in `features/mappa/data/confini-terzieri-san-miniato.json`. Sono disegnati dietro le case delle strade che F. Fiumalbi, «Terzieri e contrade di San Miniato nel '300» (SMARTARC, 2020), ricava dallo statuto del 1337, su OpenStreetMap; il suo schema è servito solo da confronto. Sono approssimati il colle della Rocca, piazza Buonaparte e San Francesco. `san-miniato.test.ts` controlla 12 luoghi noti. Lo stemma viene dallo statuto del 1337 e dall'affresco del 1410.
 
-**Aggiungere una città** le cui zone sono già luoghi del database, come Volterra e San Miniato: i suoi dati in `lib/zone.ts` (`CITTA_A_LUOGHI`) e `lib/citta.ts`, i testi in `PannelloZone.messages.ts` e `MappaPage.messages.ts`. Pannello (`PannelloZone.tsx`), disegno e URL sono comuni.
+**Prato per porta** (`lib/prato.ts`). Da lontano lo scudo rosso con i gigli d'oro, da vicino le otto porte del cerchio vecchio, con cui il catasto divide la città. Ogni porta è già un luogo del database (`id_registrazione` 618-625), quindi la zona non dipende dalla posizione del luogo. I fuochi comprendono i sobborghi fuori dalle mura, che non sono disegnati. I 16 luoghi del contado che hanno come posizione la città sono elencati nel pannello.
 
-**Fuochi di un luogo** (`MenuMappa`, `ElencoFuochi`, `hooks/useFuochiSoggetto.ts`). Il clic destro, o la pressione lunga, su un cerchio, un gonfalone, un quartiere di Pisa, una contrada di Volterra o un terziere di San Miniato apre un menu con due voci: **Mostra i fuochi qui** e **Apri nella Consultazione**. La prima elenca le famiglie nel pannello senza lasciare la mappa, 20 alla volta (`fetchFuochi`), con ricerca per nome, ordine per nome o imponibile e la stessa scheda della tabella (`SchedaFuoco`). La seconda apre la Consultazione con i filtri del luogo già impostati; «indietro» riporta alla scheda. Da tastiera si parte dal pulsante **Mostra i fuochi** della scheda. I filtri attivi della mappa restano validi (`ricercaDelSoggetto`). Se il luogo non ha `filtro`, il menu offre solo la scheda.
+I confini stanno in `features/mappa/data/confini-porte-prato.json`. Il bordo esterno segue le mura trecentesche di OpenStreetMap; a nord, dove sono scomparse, il catasto ottocentesco (CASTORE). L'ordine e il posto delle porte vengono da E. Repetti, *Dizionario geografico fisico storico della Toscana*, vol. IV (1841). **I confini fra una porta e l'altra non hanno una fonte**: partono da piazza del Comune, passano a metà fra due porte vicine e arrivano alle mura, seguendo le strade dove ci sono. Per questo sono tutti in `approssimati`, tratteggiati, e il pannello lo dice. Vanno rifatti quando si trova una descrizione delle circoscrizioni, a cominciare da E. Fiumi, *Demografia, movimento urbanistico e classi sociali in Prato* (1968). Anche lo stemma va controllato su una fonte. `prato.test.ts` controlla 10 luoghi noti.
+
+**Aggiungere una città** le cui zone sono già luoghi del database, come Volterra, San Miniato e Prato: i suoi dati in `lib/zone.ts` (`CITTA_A_LUOGHI`) e `lib/citta.ts`, i testi in `PannelloZone.messages.ts` e `MappaPage.messages.ts`. Pannello (`PannelloZone.tsx`), disegno e URL sono comuni.
+
+**Fuochi di un luogo** (`MenuMappa`, `ElencoFuochi`, `hooks/useFuochiSoggetto.ts`). Il clic destro, o la pressione lunga, su un cerchio, un gonfalone, un quartiere di Pisa, una contrada di Volterra, un terziere di San Miniato o una porta di Prato apre un menu con due voci: **Mostra i fuochi qui** e **Apri nella Consultazione**. La prima elenca le famiglie nel pannello senza lasciare la mappa, 20 alla volta (`fetchFuochi`), con ricerca per nome, ordine per nome o imponibile e la stessa scheda della tabella (`SchedaFuoco`). La seconda apre la Consultazione con i filtri del luogo già impostati; «indietro» riporta alla scheda. Da tastiera si parte dal pulsante **Mostra i fuochi** della scheda. I filtri attivi della mappa restano validi (`ricercaDelSoggetto`). Se il luogo non ha `filtro`, il menu offre solo la scheda.
 
 ---
 
@@ -428,3 +432,4 @@ I problemi emersi dalla revisione di settembre 2026 sono stati corretti (storico
 | 2.8 | 2026-12-23 | Antonio Orfitelli | Mappa: Pisa per quartiere (§ 6.11) |
 | 2.9 | 2026-12-23 | Pasquale Ruotolo | Mappa: Volterra per contrada (§ 6.11) |
 | 2.10 | 2026-12-23 | Pasquale Ruotolo | Mappa: San Miniato per terziere, pannello comune alle città le cui zone sono luoghi (§ 6.11) |
+| 2.11 | 2026-12-25 | Antonio Orfitelli | Mappa: Prato per porta (§ 6.11) |

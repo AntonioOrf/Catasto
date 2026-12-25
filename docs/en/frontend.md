@@ -5,8 +5,8 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-04` |
-| Version | 2.10 |
-| Date | 2026-12-23 |
+| Version | 2.11 |
+| Date | 2026-12-25 |
 | Status | Approved |
 | Classification | Public |
 | Owners | Antonio Orfitelli, Pasquale Ruotolo |
@@ -301,9 +301,13 @@ The boundaries are in `features/mappa/data/confini-contrade-volterra.json` (GeoJ
 
 The boundaries are in `features/mappa/data/confini-terzieri-san-miniato.json`. They are drawn behind the houses of the streets that F. Fiumalbi, "Terzieri e contrade di San Miniato nel '300" (SMARTARC, 2020), derives from the statute of 1337, on OpenStreetMap; his sketch was used only for comparison. The Rocca hill, piazza Buonaparte and San Francesco are approximate. `san-miniato.test.ts` checks 12 known places. The coat of arms comes from the statute of 1337 and the fresco of 1410.
 
-**Adding a city** whose areas are already places in the database, like Volterra and San Miniato: its data in `lib/zone.ts` (`CITTA_A_LUOGHI`) and `lib/citta.ts`, its texts in `PannelloZone.messages.ts` and `MappaPage.messages.ts`. Panel (`PannelloZone.tsx`), drawing and URL are shared.
+**Prato by gate** (`lib/prato.ts`). From afar the red shield with golden lilies; up close the eight gates of the old circuit, by which the catasto divides the city. Each gate is already a place in the database (`id_registrazione` 618-625), so the area does not depend on the position of the place. The households include the suburbs outside the walls, which are not drawn. The 16 places of the countryside positioned on the city are listed in the panel.
 
-**Households of a place** (`MenuMappa`, `ElencoFuochi`, `hooks/useFuochiSoggetto.ts`). A right-click, or a long press, on a circle, a gonfalone, a quarter of Pisa, a contrada of Volterra or a terziere of San Miniato opens a menu with two entries: **Show the households here** and **Open in Browse**. The first lists the families in the panel without leaving the map, 20 at a time (`fetchFuochi`), with a name search, sorting by name or taxable assets, and the same card as the table (`SchedaFuoco`). The second opens Browse with the place's filters already set; "back" returns to the card. From the keyboard, start from the card's **Show the households** button. The map's active filters still apply (`ricercaDelSoggetto`). If the place has no `filtro`, the menu only offers the card.
+The boundaries are in `features/mappa/data/confini-porte-prato.json`. The outer edge follows the fourteenth-century walls of OpenStreetMap; to the north, where they have disappeared, the nineteenth-century cadastre (CASTORE). The order and place of the gates come from E. Repetti, *Dizionario geografico fisico storico della Toscana*, vol. IV (1841). **The boundaries between one gate and the next have no source**: they start from piazza del Comune, pass halfway between two neighbouring gates and reach the walls, following the streets where there are any. This is why they are all in `approssimati`, dashed, and the panel says so. They must be redrawn once a description of the districts is found, starting with E. Fiumi, *Demografia, movimento urbanistico e classi sociali in Prato* (1968). The coat of arms also needs checking against a source. `prato.test.ts` checks 10 known places.
+
+**Adding a city** whose areas are already places in the database, like Volterra, San Miniato and Prato: its data in `lib/zone.ts` (`CITTA_A_LUOGHI`) and `lib/citta.ts`, its texts in `PannelloZone.messages.ts` and `MappaPage.messages.ts`. Panel (`PannelloZone.tsx`), drawing and URL are shared.
+
+**Households of a place** (`MenuMappa`, `ElencoFuochi`, `hooks/useFuochiSoggetto.ts`). A right-click, or a long press, on a circle, a gonfalone, a quarter of Pisa, a contrada of Volterra, a terziere of San Miniato or a gate of Prato opens a menu with two entries: **Show the households here** and **Open in Browse**. The first lists the families in the panel without leaving the map, 20 at a time (`fetchFuochi`), with a name search, sorting by name or taxable assets, and the same card as the table (`SchedaFuoco`). The second opens Browse with the place's filters already set; "back" returns to the card. From the keyboard, start from the card's **Show the households** button. The map's active filters still apply (`ricercaDelSoggetto`). If the place has no `filtro`, the menu only offers the card.
 
 ---
 
@@ -428,3 +432,4 @@ The issues raised by the September 2026 review have been fixed (history in [Code
 | 2.8 | 2026-12-23 | Antonio Orfitelli | Map: Pisa by quarter (§ 6.11) |
 | 2.9 | 2026-12-23 | Pasquale Ruotolo | Map: Volterra by contrada (§ 6.11) |
 | 2.10 | 2026-12-23 | Pasquale Ruotolo | Map: San Miniato by terziere, panel shared by the cities whose areas are places (§ 6.11) |
+| 2.11 | 2026-12-25 | Antonio Orfitelli | Map: Prato by gate (§ 6.11) |

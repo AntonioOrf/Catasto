@@ -48,7 +48,7 @@ export type StatoSfondo = "caricamento" | "pronto" | "errore";
 /** Pixel dentro il riquadro della mappa. */
 export type PuntoMappa = { x: number; y: number };
 
-/** Gonfalone, quartiere, contrada o terziere, già con il suo colore. */
+/** Gonfalone, quartiere, contrada, terziere o porta, già con il suo colore. */
 export interface ZonaSullaMappa {
   id: number;
   nome: string;

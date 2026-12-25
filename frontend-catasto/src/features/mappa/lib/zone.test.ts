@@ -32,7 +32,7 @@ describe.each(NOMI_CITTA_A_LUOGHI)("zone di %s", (citta) => {
 
 describe("città fatte di luoghi", () => {
   it("riconosce i luoghi delle città, anche senza zona", () => {
-    expect([1709, 1710, 1752, 114, 115, 116, 117, null].map(cittaDelLuogo)).toEqual([null, "volterra", "volterra", null, "sanMiniato", "sanMiniato", null, null]);
+    expect([1709, 1710, 1752, 114, 115, 116, 117, 617, 618, 625, 626, null].map(cittaDelLuogo)).toEqual([null, "volterra", "volterra", null, "sanMiniato", "sanMiniato", null, null, "prato", "prato", null, null]);
   });
 
   it("una zona senza fuochi nella ricerca resta, a zero", () => {
