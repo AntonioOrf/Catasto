@@ -14,14 +14,15 @@ const leggi = async (file: string): Promise<string[]> =>
     .map((s) => s.replace(/^\s*--.*$/gm, "").trim())
     .filter(Boolean);
 
-/** Le migrazioni dalla 016 alla 019 si provano sulle coordinate vere, quelle della 007, della 011 e della 015, in una tabella temporanea. */
-describe("migrazioni dalla 016 alla 019: luoghi nel punto sbagliato", () => {
+/** Le migrazioni dalla 016 alla 020 si provano sulle coordinate vere, quelle della 007, della 011 e della 015, in una tabella temporanea. */
+describe("migrazioni dalla 016 alla 020: luoghi nel punto sbagliato o senza punto", () => {
   let db: PoolConnection;
   let prima: Map<number, any>;
   let dopo: Map<number, any>;
   let finale: Map<number, any>;
   let pisa: Map<number, any>;
   let arezzo: Map<number, any>;
+  let ultimi: Map<number, any>;
 
   const applica = async (file: string) => {
     for (const s of await leggi(file)) await db.query(s);
@@ -50,6 +51,8 @@ describe("migrazioni dalla 016 alla 019: luoghi nel punto sbagliato", () => {
     pisa = await righe();
     await applica("019_posizione_arezzo_cortona.sql");
     arezzo = await righe();
+    await applica("020_posizione_luoghi_senza_punto.sql");
+    ultimi = await righe();
   });
 
   afterAll(async () => {
@@ -150,11 +153,52 @@ describe("migrazioni dalla 016 alla 019: luoghi nel punto sbagliato", () => {
     expect(diversi(pisa, arezzo).filter((id) => quanti.get(punto(arezzo.get(id))) !== 1)).toEqual([]);
   });
 
+  it("mette sulla mappa i luoghi del contado senza punto e corregge gli ultimi fuori posto", () => {
+    const cambiati = diversi(arezzo, ultimi);
+    expect(cambiati).toEqual([
+      938, 946, 1058, 1059, 1062, 1064, 1065, 1066, 1069, 1070, 1071, 1074, 1079, 1080, 1085, 1086,
+      1089, 1091, 1094, 1099, 1103, 1104, 1111, 1114, 1115, 1116, 1119, 1125, 1126, 1131, 1133, 1135,
+      1195, 1198, 1203, 1206, 1209, 1211, 1212, 1234, 1238, 1242, 1243, 1245, 1247, 1248, 1251, 1254,
+      1256, 1257, 1258, 1265, 1270, 1272, 1275, 1276, 1279, 1280, 1284, 1285, 1290, 1293, 1295, 1298,
+      1302, 1304, 1398, 1405, 1408, 1409, 1410, 1412, 1413, 1494, 1528, 1559, 1560, 1566, 1567, 1570,
+      1571, 1577, 1579, 1580, 1583, 1586, 1590, 1591, 1599, 1601, 1619, 1623, 1628, 1631, 1634, 1635,
+      1648, 1650, 1652, 1654, 1655, 1658, 1659, 1660, 1661, 1662, 1663, 1665, 1667, 1668, 1669, 1670,
+      1672, 1673, 1674, 1675, 1676, 1677, 1678, 1680, 1682, 1683, 1684, 1685, 1686, 1687, 1690, 1693,
+      1694, 1695, 1703, 1704, 1719, 1726, 1728, 1729, 1734, 1739, 1742, 1745,
+    ]);
+    expect(cambiati.every((id) => ultimi.get(id).revisionato === 1)).toBe(true);
+    expect(cambiati.filter((id) => arezzo.get(id).lat !== null)).toEqual([
+      1580, 1599, 1601, 1648, 1650, 1658, 1660, 1661, 1665, 1669, 1673, 1675, 1676, 1677, 1680, 1682,
+      1684, 1690,
+    ]);
+    const incerti = cambiati.filter((id) => ultimi.get(id).certezza !== "sicura");
+    expect(incerti).toEqual([
+      1069, 1070, 1086, 1111, 1135, 1206, 1211, 1248, 1280, 1586, 1662, 1673, 1678, 1680, 1687, 1690,
+      1719,
+    ]);
+    expect(incerti.every((id) => ultimi.get(id).certezza === "approssimata")).toBe(true);
+    // I nomi che non si trovano restano senza punto.
+    for (const id of [
+      1063, 1072, 1075, 1081, 1087, 1113, 1120, 1124, 1197, 1208, 1241, 1261, 1269, 1558, 1568, 1574,
+      1702, 1706, 1707, 1709,
+    ]) {
+      expect(ultimi.get(id)).toMatchObject({ lat: null, lng: null, certezza: "non_trovata" });
+    }
+  });
+
+  it("dà a ogni luogo sistemato dalla 020 un punto solo suo", () => {
+    const punto = (r: any) => `${r.lat} ${r.lng}`;
+    const quanti = new Map<string, number>();
+    for (const r of ultimi.values()) quanti.set(punto(r), (quanti.get(punto(r)) ?? 0) + 1);
+    expect(diversi(arezzo, ultimi).filter((id) => quanti.get(punto(ultimi.get(id))) !== 1)).toEqual([]);
+  });
+
   it("si possono rieseguire senza effetti", async () => {
     await applica("016_posizione_luoghi_sbagliati.sql");
     await applica("017_omonimi_fuori_zona.sql");
     await applica("018_posizione_contado_pisa.sql");
     await applica("019_posizione_arezzo_cortona.sql");
-    expect(await righe()).toEqual(arezzo);
+    await applica("020_posizione_luoghi_senza_punto.sql");
+    expect(await righe()).toEqual(ultimi);
   });
 });
