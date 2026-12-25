@@ -547,6 +547,10 @@ const CORREZIONI: Record<string, { latitude: number; longitude: number }> = {
   POGGIBONSI: { latitude: 43.4689, longitude: 11.1469 },
   "BORGO A BUGGIANO": { latitude: 43.88052, longitude: 10.72612 },
   "VINCI detto ancora VINCI FIORENTINO": { latitude: 43.78681, longitude: 10.92658 },
+  // Era 43.583333, 11.8, quasi 6 km a ponente: gradi stampati male; punto da RETORE (migrazione 019).
+  SUBBIANO: { latitude: 43.57807, longitude: 11.87186 },
+  // Era circa 19 km a sud: rovine del castello, da OpenStreetMap (migrazione 019).
+  "MONTE PETROSO": { latitude: 43.820908, longitude: 12.071169 },
 };
 
 /** Tabella dei luoghi del Repetti, con coordinate note o calcolate dalla distanza. */

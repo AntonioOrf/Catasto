@@ -198,6 +198,8 @@ describe("costruisciLuoghi", () => {
     ["POGGIBONSI", "43.469", "11.147"],
     ["BORGO A BUGGIANO", "43.881", "10.726"],
     ["VINCI detto ancora VINCI FIORENTINO", "43.787", "10.927"],
+    ["SUBBIANO", "43.578", "11.872"],
+    ["MONTE PETROSO", "43.821", "12.071"],
   ])("corregge il punto di %s", (titolo, lat, lng) => {
     const { luoghi: l2 } = costruisciLuoghi(
       [{ volume: "V", articoli: [{ title: titolo, context: "", body: "Terra." }] }],
