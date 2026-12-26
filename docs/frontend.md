@@ -5,7 +5,7 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-04` |
-| Versione | 2.12 |
+| Versione | 2.13 |
 | Data | 2026-12-26 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -285,6 +285,8 @@ Dopo l'invio compare la conferma "verificata dalla redazione": nulla viene pubbl
 
 **Collegamenti alla mappa.** Nella Consultazione il link **Vedi sulla mappa**, accanto alle schede Tabella e Statistiche, apre la mappa con la ricerca corrente (`urlMappa`: filtri semplici o AST; ordinamento e raccolta esclusi). Nella scheda del fuoco il link **Luogo sulla mappa** apre `/mappa?luogo=<id_registrazione>` (`urlLuogo`), se il fuoco ha un luogo.
 
+**Limiti della mappa** (`LIMITI` in `MappaLeaflet.tsx`). La mappa resta sulla Toscana: non si trascina oltre i confini della regione e non si allontana più di quanto serve a vederla intera. Lo zoom minimo dipende dalla misura del riquadro e si ricalcola quando cambia; se il riquadro è più largo della regione, ai lati si vedono i territori vicini. Un luogo fuori da questi limiti non sarebbe raggiungibile: per localizzarne uno vanno allargati.
+
 **Firenze per gonfalone** (`features/mappa/PannelloFirenze.tsx`, `lib/gonfaloni.ts`). Nella mappa della Toscana la città è un simbolo unico, il giglio, con il totale dei fuochi. Un clic, o lo zoom da 13 in su, apre i 16 gonfaloni colorati per quartiere (azzurro Santa Croce, rosso Santa Maria Novella, verde San Giovanni, ocra Santo Spirito al posto del bianco, che sulla carta non si leggerebbe) e il pannello elenca le stesse voci, tutte raggiungibili da tastiera. La scheda del gonfalone dà fuochi, quota sulla città, quartiere e indicatori. `?gonfalone=<id_piviere>` la apre dall'URL, e così `?luogo=` con un luogo della città. I dati vengono da `firenze` in `GET /api/mappa/luoghi`: se manca, la città non compare.
 
 I confini stanno in `features/mappa/data/confini-gonfaloni.json` (GeoJSON, un poligono per gonfalone, `codice` del codice delle località). Sono ricalcati dalla carta di Online Catasto, Brown University, citata nel pannello; i diritti d'uso della fonte sono ancora da verificare. Il file è facoltativo: senza, restano il simbolo, l'elenco e le schede. I confini sono indicativi e senza un controllo storico, soprattutto in centro.
@@ -490,3 +492,4 @@ I problemi emersi dalla revisione di settembre 2026 sono stati corretti (storico
 | 2.10 | 2026-12-23 | Pasquale Ruotolo | Mappa: San Miniato per terziere, pannello comune alle città le cui zone sono luoghi (§ 6.11) |
 | 2.11 | 2026-12-26 | Antonio Orfitelli | Mappa: Prato per porta (§ 6.11) |
 | 2.12 | 2026-12-26 | Antonio Orfitelli | Mappa: Pistoia per quartiere, pannello comune a Pisa e Pistoia (§ 6.11) |
+| 2.13 | 2026-12-26 | Antonio Orfitelli | Mappa: limiti sulla Toscana (§ 6.11) |
