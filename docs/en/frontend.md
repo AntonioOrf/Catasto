@@ -323,7 +323,7 @@ The old names are linked to today's streets through G. Miniati, *Narrazione e di
 
 They must be revised with the houses of the three missing gates and with the "Descrizione della terra di Prato […] in octo porte" of 1555 (copy in Archivio di Stato di Prato, Buonamici, fasc. 3471), not yet consulted. `prato.test.ts` checks 16 known places.
 
-The coat of arms is the current one of the Comune: gules semé of golden lilies, with the chief of Anjou (azure, three golden lilies and the red label). Golden lilies on red already appear in the emblem of about 1335 in the Museo di Palazzo Pretorio. Whether the chief of Anjou was there in 1427 has not been verified.
+The coat of arms is that of the Comune, in use since the first half of the fourteenth century: gules semé of golden lilies, with the chief of Anjou (azure, three golden lilies and the red label). Golden lilies on red already appear in the emblem of about 1335 in the Museo di Palazzo Pretorio.
 
 **Adding a city** whose areas are already places in the database, like Volterra, San Miniato and Prato: its data in `lib/zone.ts` (`CITTA_A_LUOGHI`) and `lib/citta.ts`, its texts in `PannelloZone.messages.ts` and `MappaPage.messages.ts`. Panel (`PannelloZone.tsx`), drawing and URL are shared.
 

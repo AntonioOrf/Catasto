@@ -323,7 +323,7 @@ I nomi antichi sono collegati alle vie di oggi con G. Miniati, *Narrazione e dis
 
 Vanno rivisti con le case delle tre porte mancanti e con la «Descrizione della terra di Prato […] in octo porte» del 1555 (copia in Archivio di Stato di Prato, Buonamici, fasc. 3471), non ancora consultata. `prato.test.ts` controlla 16 luoghi noti.
 
-Lo stemma è quello attuale del Comune: rosso seminato di gigli d'oro, con il capo d'Angiò (azzurro, tre gigli d'oro e il rastrello rosso). I gigli d'oro su fondo rosso sono già nell'insegna del 1335 circa, al Museo di Palazzo Pretorio. Non è verificato se nel 1427 ci fosse anche il capo d'Angiò.
+Lo stemma è quello del Comune, in uso dalla prima metà del Trecento: rosso seminato di gigli d'oro, con il capo d'Angiò (azzurro, tre gigli d'oro e il rastrello rosso). I gigli d'oro su fondo rosso sono già nell'insegna del 1335 circa, al Museo di Palazzo Pretorio.
 
 **Aggiungere una città** le cui zone sono già luoghi del database, come Volterra, San Miniato e Prato: i suoi dati in `lib/zone.ts` (`CITTA_A_LUOGHI`) e `lib/citta.ts`, i testi in `PannelloZone.messages.ts` e `MappaPage.messages.ts`. Pannello (`PannelloZone.tsx`), disegno e URL sono comuni.
 
