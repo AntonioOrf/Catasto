@@ -369,6 +369,16 @@ describe("Firenze per gonfalone", () => {
     expect(screen.queryByText("Solo piviere")).toBeNull();
   });
 
+  it("da vicino i popoli dentro le mura lasciano il posto ai gonfaloni, tranne quello aperto con ?luogo=", () => {
+    const dentroLeMura = { ...DATI.luoghi[0], lat: 43.7705, lng: 11.2577 };
+    risposta.dati = { ...FIRENZE, luoghi: [{ ...dentroLeMura, id: 71 }, { ...dentroLeMura, id: 72 }] };
+    url.search = "?luogo=71";
+    renderPagina();
+    expect(ricevuti.ids).toEqual([71, 72]);
+    act(() => ricevuti.onDentro("firenze"));
+    expect(ricevuti.ids).toEqual([71]);
+  });
+
   it("?gonfalone= apre la scheda, con la quota calcolata sulla città", () => {
     url.search = "?gonfalone=14";
     renderPagina();

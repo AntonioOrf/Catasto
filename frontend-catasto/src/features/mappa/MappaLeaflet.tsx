@@ -123,8 +123,10 @@ interface Props {
   onApriCitta?: (citta: Citta) => void;
 }
 
-/** Zoom con cui la mappa si centra su un luogo. */
-export const ZOOM_LUOGO = 12;
+/** Zoom con cui la mappa si centra su un luogo: abbastanza vicino da leggere i nomi delle frazioni e dei poderi intorno. */
+const ZOOM_LUOGO = 15;
+/** Raggio minimo in pixel del luogo selezionato: i più piccoli, di 3 px, non si troverebbero. */
+const RAGGIO_SCELTO = 9;
 
 /** Da questo zoom ci stanno i nomi di tutte le zone; prima si scrivono i `nomiLontani`. */
 const ZOOM_NOMI = 14.5;
@@ -234,6 +236,8 @@ export default function MappaLeaflet({ luoghi, colore, raggio, conteggio, sfondo
     const cerchi = L.layerGroup().addTo(m);
     // Sopra il canvas dei cerchi (400), che altrimenti prende i clic; sotto i nomi (600).
     m.createPane("zone").style.zIndex = "410";
+    // Il luogo selezionato sta sopra le zone: dentro una città resterebbe coperto.
+    m.createPane("scelto").style.zIndex = "420";
     const zone = L.layerGroup().addTo(m);
     m.on("zoomend moveend", () => {
       setDentro(cittaInVista(m));
@@ -348,8 +352,10 @@ export default function MappaLeaflet({ luoghi, colore, raggio, conteggio, sfondo
     for (const l of [...luoghi].sort((a, b) => raggio(b) - raggio(a))) {
       const c = colore(l);
       const scelto = l.id === selezionato;
+      const r = scelto ? Math.max(RAGGIO_SCELTO, raggio(l)) : raggio(l);
       L.circleMarker([l.lat, l.lng], {
-        radius: raggio(l),
+        ...(scelto && { pane: "scelto", renderer: L.svg({ pane: "scelto" }) }),
+        radius: r,
         color: scelto ? coloreSelezione : c,
         weight: scelto ? 3 : 1,
         fillColor: c,
@@ -358,10 +364,14 @@ export default function MappaLeaflet({ luoghi, colore, raggio, conteggio, sfondo
         .on("click", () => onSelezionaRef.current(l.id))
         .on("contextmenu", (e) => {
           L.DomEvent.preventDefault(e.originalEvent);
-          (e.target as L.CircleMarker).closeTooltip();
+          if (!scelto) (e.target as L.CircleMarker).closeTooltip();
           onMenuRef.current?.(l, e.containerPoint);
         })
-        .bindTooltip(() => targhetta(`${l.nome} · ${conteggio(l)}`, suggerimento), { direction: "top" })
+        // Il nome del luogo selezionato resta scritto, senza passarci sopra.
+        .bindTooltip(() => targhetta(`${l.nome} · ${conteggio(l)}`, scelto ? undefined : suggerimento), {
+          direction: "top",
+          ...(scelto && { permanent: true, offset: [0, -r] }),
+        })
         .addTo(s.cerchi);
     }
   }, [luoghi, colore, raggio, conteggio, selezionato, coloreSelezione, suggerimento]);
