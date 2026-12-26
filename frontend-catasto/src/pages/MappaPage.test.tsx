@@ -11,6 +11,7 @@ import { TourProvider } from "../features/tour/TourProvider";
 // Leaflet ha bisogno di un browser vero: qui basta sapere quali luoghi riceve.
 const ricevuti = vi.hoisted(() => ({
   ids: [] as number[],
+  conteggi: [] as string[],
   centraSu: null as unknown,
   selezionato: null as number | null,
   firenze: null as null | { numero: string; scelto: number | null },
@@ -24,10 +25,11 @@ const ricevuti = vi.hoisted(() => ({
   destro: (() => {}) as (id: number) => void,
 }));
 vi.mock("../features/mappa/MappaLeaflet", () => ({
-  default: ({ luoghi, centraSu, selezionato, citta, inquadra, onDentro, onMenu }: { luoghi: { id: number }[]; onMenu: (l: unknown, punto: { x: number; y: number }) => void; centraSu?: unknown; selezionato: number | null; citta: { citta: string }[] } & Pick<typeof ricevuti, "inquadra" | "onDentro">) => {
+  default: ({ luoghi, conteggio, centraSu, selezionato, citta, inquadra, onDentro, onMenu }: { luoghi: { id: number }[]; conteggio: (l: unknown) => string; onMenu: (l: unknown, punto: { x: number; y: number }) => void; centraSu?: unknown; selezionato: number | null; citta: { citta: string }[] } & Pick<typeof ricevuti, "inquadra" | "onDentro">) => {
     const vista = (nome: string) => citta.find((c) => c.citta === nome) ?? null;
     Object.assign(ricevuti, { firenze: vista("firenze"), pisa: vista("pisa"), pistoia: vista("pistoia"), volterra: vista("volterra"), sanMiniato: vista("sanMiniato"), prato: vista("prato"), inquadra, onDentro, destro: (id: number) => onMenu(luoghi.find((l) => l.id === id), { x: 100, y: 50 }) });
     ricevuti.ids = luoghi.map((l) => l.id);
+    ricevuti.conteggi = luoghi.map(conteggio);
     ricevuti.centraSu = centraSu ?? null;
     ricevuti.selezionato = selezionato;
     return <div data-testid="mappa" />;
@@ -44,26 +46,29 @@ vi.mock("react-router-dom", async (importOriginal) => ({
 
 const DATI: MappaLuoghi = {
   fuochi: 120,
+  bocche: 445,
   disponibile: true,
-  non_localizzati: { fuochi: 20, luoghi: 2 },
+  non_localizzati: { fuochi: 20, bocche: 80, luoghi: 2 },
   luoghi: [
-    { id: 1, lat: 43.5, lng: 11.1, certezza: "sicura", nome: "Pop. S. Maria a Marcialla", piviere: "Piv. di San Piero in Bossolo", serie: "Contado Fiorentino", nome_moderno: "MARCIALLA", fuochi: 60, imponibile_medio: 120, quota_mestiere: 0.5, quota_migrazione: 0.1, ampiezza_media: 4.2, filtro: { serie: 2, piviere: 40, popolo: 512 } },
-    { id: 2, lat: 43.6, lng: 11.2, certezza: "approssimata", nome: "Pop. S. Donato a Luciana", piviere: "Piv. di Campoli", serie: "Contado Fiorentino", nome_moderno: "LUCIANA", fuochi: 30, imponibile_medio: 80, quota_mestiere: 0.2, quota_migrazione: 0, ampiezza_media: 3.1 },
-    { id: 3, lat: 43.7, lng: 11.3, certezza: "solo_piviere", nome: "Pop. S. Lucia a Nulla", piviere: "Piv. di Campoli", serie: "Contado Fiorentino", nome_moderno: null, fuochi: 10, imponibile_medio: null, quota_mestiere: 0, quota_migrazione: 0, ampiezza_media: 2 },
+    { id: 1, lat: 43.5, lng: 11.1, certezza: "sicura", nome: "Pop. S. Maria a Marcialla", piviere: "Piv. di San Piero in Bossolo", serie: "Contado Fiorentino", nome_moderno: "MARCIALLA", fuochi: 60, bocche: 252, imponibile_medio: 120, quota_mestiere: 0.5, quota_migrazione: 0.1, ampiezza_media: 4.2, filtro: { serie: 2, piviere: 40, popolo: 512 } },
+    { id: 2, lat: 43.6, lng: 11.2, certezza: "approssimata", nome: "Pop. S. Donato a Luciana", piviere: "Piv. di Campoli", serie: "Contado Fiorentino", nome_moderno: "LUCIANA", fuochi: 30, bocche: 93, imponibile_medio: 80, quota_mestiere: 0.2, quota_migrazione: 0, ampiezza_media: 3.1 },
+    { id: 3, lat: 43.7, lng: 11.3, certezza: "solo_piviere", nome: "Pop. S. Lucia a Nulla", piviere: "Piv. di Campoli", serie: "Contado Fiorentino", nome_moderno: null, fuochi: 10, bocche: 20, imponibile_medio: null, quota_mestiere: 0, quota_migrazione: 0, ampiezza_media: 2 },
   ],
 };
 
 const FIRENZE: MappaLuoghi = {
   ...DATI,
   fuochi: 131,
-  non_localizzati: { fuochi: 31, luoghi: 5 },
+  bocche: 485,
+  non_localizzati: { fuochi: 31, bocche: 120, luoghi: 5 },
   firenze: {
     fuochi: 11,
+    bocche: 40,
     senza_gonfalone: 1,
     luoghi: 3,
     gonfaloni: [
-      { id: 14, fuochi: 8, per_serie: [5, 2, 1], imponibile_medio: 300, quota_mestiere: 0.25, quota_migrazione: 0, ampiezza_media: 3.5 },
-      { id: 3, fuochi: 2, per_serie: [2, 0, 0], imponibile_medio: 90, quota_mestiere: 0, quota_migrazione: 0, ampiezza_media: 4 },
+      { id: 14, fuochi: 8, bocche: 28, per_serie: [5, 2, 1], bocche_per_serie: [17, 8, 3], imponibile_medio: 300, quota_mestiere: 0.25, quota_migrazione: 0, ampiezza_media: 3.5 },
+      { id: 3, fuochi: 2, bocche: 8, per_serie: [2, 0, 0], bocche_per_serie: [8, 0, 0], imponibile_medio: 90, quota_mestiere: 0, quota_migrazione: 0, ampiezza_media: 4 },
     ],
   },
 };
@@ -190,6 +195,62 @@ describe("pagina della mappa", () => {
     fireEvent.click(screen.getByRole("button", { name: "Segnala una localizzazione errata" }));
     expect(screen.getByRole("dialog", { name: "Segnala una localizzazione errata" })).toBeTruthy();
     expect(screen.getByText("43.5000, 11.1000")).toBeTruthy();
+  });
+});
+
+describe("fuochi o bocche", () => {
+  const conta = (nome: "Fuochi" | "Bocche") => fireEvent.click(screen.getByRole("radio", { name: nome }));
+
+  beforeEach(() => {
+    risposta.dati = null;
+    url.search = "";
+    url.hash = "";
+  });
+
+  it("si apre sui fuochi e lo switch passa alle bocche cerchi, totali ed elenco", () => {
+    // Pochi fuochi ma famiglie grandi: con le bocche passa in testa.
+    risposta.dati = { ...DATI, luoghi: DATI.luoghi.map((l) => (l.id === 2 ? { ...l, bocche: 270 } : l)) };
+    renderPagina();
+    expect(ricevuti.ids).toEqual([1, 2, 3]);
+    expect(ricevuti.conteggi[0]).toBe("60 fuochi");
+    conta("Bocche");
+    expect(ricevuti.ids).toEqual([2, 1, 3]);
+    expect(ricevuti.conteggi).toEqual(["270 bocche", "252 bocche", "20 bocche"]);
+    expect(screen.getByText("82% delle bocche in mappa")).toBeTruthy();
+    expect(screen.getByText(/Non in mappa: 80 bocche in 2 luoghi/)).toBeTruthy();
+    const elenco = screen.getByRole("navigation", { name: "Luoghi con più bocche" });
+    expect(within(elenco).getAllByRole("button")[0].textContent).toBe("Pop. S. Donato a Luciana270");
+    conta("Fuochi");
+    expect(ricevuti.ids).toEqual([1, 2, 3]);
+  });
+
+  it("la soglia e «Mostra i fuochi» restano in fuochi", () => {
+    renderPagina();
+    conta("Bocche");
+    fireEvent.change(screen.getByLabelText("Fuochi minimi per luogo"), { target: { value: "20" } });
+    expect(ricevuti.ids).toEqual([1, 2]);
+    fireEvent.click(screen.getByRole("button", { name: /Pop. S. Maria a Marcialla/ }));
+    expect(screen.getByRole("button", { name: "Mostra i fuochi (60)" })).toBeTruthy();
+  });
+
+  it("in città valgono per il simbolo, la scheda, le tre serie e i quartieri", () => {
+    risposta.dati = FIRENZE;
+    url.search = "?gonfalone=14";
+    renderPagina();
+    conta("Bocche");
+    expect(ricevuti.firenze?.numero).toBe("40");
+    act(() => ricevuti.onDentro("firenze"));
+    expect(screen.getByText("40 bocche, 4 quartieri, 16 gonfaloni")).toBeTruthy();
+    expect(screen.getByText(/bocche, 70% della città \(1º su 16\)/)).toBeTruthy();
+    expect(screen.getByText("17")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Mostra i fuochi (8)" })).toBeTruthy();
+  });
+
+  it("se il server non dà le bocche lo switch non c'è", () => {
+    risposta.dati = { ...DATI, bocche: undefined };
+    renderPagina();
+    expect(screen.queryByRole("radio", { name: "Bocche" })).toBeNull();
+    expect(screen.getByText("83% dei fuochi in mappa")).toBeTruthy();
   });
 });
 
@@ -328,7 +389,7 @@ describe("Firenze per gonfalone", () => {
 
 describe("Pisa per quartiere", () => {
   const cappella = (id: number, nome: string, fuochi: number, extra = {}): MappaLuoghi["luoghi"][number] => ({
-    id, nome, fuochi, lat: 43.716667, lng: 10.4, certezza: "solo_piviere", piviere: null, serie: "Città di Pisa", nome_moderno: null,
+    id, nome, fuochi, bocche: fuochi * 4, lat: 43.716667, lng: 10.4, certezza: "solo_piviere", piviere: null, serie: "Città di Pisa", nome_moderno: null,
     imponibile_medio: 100, quota_mestiere: 0, quota_migrazione: 0, ampiezza_media: 4, filtro: { serie: 18, quartiere: 20, popolo: id }, ...extra,
   });
   const PISA: MappaLuoghi = {
@@ -345,11 +406,14 @@ describe("Pisa per quartiere", () => {
     ],
     pisa: {
       fuochi: 69,
+      bocche: 276,
       fuori_mura: 15,
+      bocche_fuori_mura: 60,
       senza_quartiere: 4,
+      bocche_senza_quartiere: 16,
       quartieri: [
-        { id: 20, fuochi: 30, imponibile_medio: 100, quota_mestiere: 0, quota_migrazione: 0, ampiezza_media: 4 },
-        { id: 22, fuochi: 20, imponibile_medio: 100, quota_mestiere: 0, quota_migrazione: 0, ampiezza_media: 4 },
+        { id: 20, fuochi: 30, bocche: 120, imponibile_medio: 100, quota_mestiere: 0, quota_migrazione: 0, ampiezza_media: 4 },
+        { id: 22, fuochi: 20, bocche: 80, imponibile_medio: 100, quota_mestiere: 0, quota_migrazione: 0, ampiezza_media: 4 },
       ],
     },
   };
@@ -438,16 +502,16 @@ describe("Pisa per quartiere", () => {
 
 describe("Pistoia per quartiere", () => {
   const cappella = (id: number, nome: string, fuochi: number, quartiere: number): MappaLuoghi["luoghi"][number] => ({
-    id, nome, fuochi, lat: 43.933333, lng: 10.9, certezza: "solo_piviere", piviere: null, serie: "Città di Pistoia", nome_moderno: null,
+    id, nome, fuochi, bocche: fuochi * 4, lat: 43.933333, lng: 10.9, certezza: "solo_piviere", piviere: null, serie: "Città di Pistoia", nome_moderno: null,
     imponibile_medio: 100, quota_mestiere: 0, quota_migrazione: 0, ampiezza_media: 4, filtro: { serie: 20, quartiere, popolo: id },
   });
-  const zona = (id: number, fuochi: number) => ({ id, fuochi, imponibile_medio: 100, quota_mestiere: 0, quota_migrazione: 0, ampiezza_media: 4 });
+  const zona = (id: number, fuochi: number) => ({ id, fuochi, bocche: fuochi * 4, imponibile_medio: 100, quota_mestiere: 0, quota_migrazione: 0, ampiezza_media: 4 });
 
   beforeEach(() => {
     risposta.dati = {
       ...DATI,
       luoghi: [...DATI.luoghi, cappella(1549, "Cap. di San Zelone", 30, 29), cappella(1551, "Cap. di San Giovanni Fuorcivitas", 50, 30)],
-      pistoia: { fuochi: 80, fuori_mura: 0, senza_quartiere: 0, quartieri: [zona(30, 50), zona(29, 30)] },
+      pistoia: { fuochi: 80, bocche: 320, fuori_mura: 0, bocche_fuori_mura: 0, senza_quartiere: 0, bocche_senza_quartiere: 0, quartieri: [zona(30, 50), zona(29, 30)] },
     };
     ricevuti.inquadra = null;
     naviga.mockClear();
@@ -493,7 +557,7 @@ describe("Pistoia per quartiere", () => {
 
 describe("Volterra per contrada", () => {
   const contrada = (id: number, nome: string, fuochi: number, extra = {}): MappaLuoghi["luoghi"][number] => ({
-    id, nome, fuochi, lat: 43.400337, lng: 10.860019, certezza: "solo_piviere", piviere: null, serie: "Città di Volterra", nome_moderno: null,
+    id, nome, fuochi, bocche: fuochi * 4, lat: 43.400337, lng: 10.860019, certezza: "solo_piviere", piviere: null, serie: "Città di Volterra", nome_moderno: null,
     imponibile_medio: 100, quota_mestiere: 0, quota_migrazione: 0, ampiezza_media: 4, filtro: { serie: 32, popolo: id }, ...extra,
   });
   const VOLTERRA: MappaLuoghi = {
@@ -587,7 +651,7 @@ describe("Volterra per contrada", () => {
 
 describe("San Miniato per terziere", () => {
   const luogo = (id: number, nome: string, fuochi: number, extra = {}): MappaLuoghi["luoghi"][number] => ({
-    id, nome, fuochi, lat: 43.67965, lng: 10.85171, certezza: "sicura", piviere: "Città e contado di San Miniato", serie: "Contado Fiorentino", nome_moderno: null,
+    id, nome, fuochi, bocche: fuochi * 4, lat: 43.67965, lng: 10.85171, certezza: "sicura", piviere: "Città e contado di San Miniato", serie: "Contado Fiorentino", nome_moderno: null,
     imponibile_medio: 100, quota_mestiere: 0, quota_migrazione: 0, ampiezza_media: 4, filtro: { serie: 3, popolo: id }, ...extra,
   });
   const SAN_MINIATO: MappaLuoghi = {
@@ -662,7 +726,7 @@ describe("San Miniato per terziere", () => {
 
 describe("Prato per porta", () => {
   const luogo = (id: number, nome: string, fuochi: number, extra = {}): MappaLuoghi["luoghi"][number] => ({
-    id, nome, fuochi, lat: 43.880622, lng: 11.096792, certezza: "solo_piviere", piviere: "Città e sobborghi di Prato", serie: "Contado Fiorentino", nome_moderno: null,
+    id, nome, fuochi, bocche: fuochi * 4, lat: 43.880622, lng: 11.096792, certezza: "solo_piviere", piviere: "Città e sobborghi di Prato", serie: "Contado Fiorentino", nome_moderno: null,
     imponibile_medio: 100, quota_mestiere: 0, quota_migrazione: 0, ampiezza_media: 4, filtro: { serie: 2, popolo: id }, ...extra,
   });
 

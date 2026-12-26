@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-04` |
-| Version | 2.13 |
+| Version | 2.14 |
 | Date | 2026-12-26 |
 | Status | Approved |
 | Classification | Public |
@@ -285,6 +285,8 @@ After sending, the confirmation "checked by the editorial team" appears: nothing
 
 **Links to the map.** In Browse, the **See on the map** link next to the Table and Statistics tabs opens the map with the current search (`urlMappa`: simple filters or AST; sorting and collection excluded). In the household card, the **Place on the map** link opens `/mappa?luogo=<id_registrazione>` (`urlLuogo`) when the household has a place.
 
+**Households or mouths** (`Misura` in `lib/mappa.ts`). The **Count** switch goes from households to mouths (*bocche*), that is, the recorded members, head included. It changes the size of the circles, the numbers next to the names, the totals and shares of the cities, the counts by certainty and the order of the lists. The minimum threshold stays in households, so that both views show the same places, and so does **Show the households**, which opens a list of families. The circles for mouths are divided by 4.4, the people per household in the whole catasto: they cover about the same area in both measures, and grow only where families are larger. If the backend does not return `bocche`, the switch does not appear.
+
 **Map limits** (`LIMITI` in `MappaLeaflet.tsx`). The map stays on Tuscany: it cannot be dragged beyond the region's borders, nor zoomed out further than needed to see it whole. The minimum zoom depends on the size of the map area and is recalculated when that changes; if the area is wider than the region, the neighbouring territories show at the sides. A place outside these limits could not be reached: to locate one, they must be widened.
 
 **Florence by gonfalone** (`features/mappa/PannelloFirenze.tsx`, `lib/gonfaloni.ts`). On the map of Tuscany the city is a single symbol, the Florentine lily, with its total number of households. A click, or zoom 13 and above, opens the 16 gonfaloni coloured by quarter (blue Santa Croce, red Santa Maria Novella, green San Giovanni, ochre Santo Spirito instead of white, which would not be readable on the map), and the panel lists the same entries, all reachable from the keyboard. The gonfalone card gives households, share of the city, quarter and indicators. `?gonfalone=<id_piviere>` opens it from the URL, and so does `?luogo=` with a place in the city. The data comes from `firenze` in `GET /api/mappa/luoghi`: if it is missing, the city does not appear.
@@ -493,3 +495,4 @@ The issues raised by the September 2026 review have been fixed (history in [Code
 | 2.11 | 2026-12-26 | Antonio Orfitelli | Map: Prato by gate (§ 6.11) |
 | 2.12 | 2026-12-26 | Antonio Orfitelli | Map: Pistoia by quarter, panel shared by Pisa and Pistoia (§ 6.11) |
 | 2.13 | 2026-12-26 | Antonio Orfitelli | Map: limits on Tuscany (§ 6.11) |
+| 2.14 | 2026-12-26 | Antonio Orfitelli | Map: switch between households and mouths (§ 6.11) |

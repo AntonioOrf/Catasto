@@ -3,12 +3,12 @@ import { defineMessages } from "../../i18n";
 export const pannelloZoneMessages = defineMessages({
   it: {
     back: "Torna alla Toscana",
-    share: "fuochi, {pct}% della città",
+    share: "{unita}, {pct}% della città",
     seeHouseholds: "Mostra i fuochi ({n})",
     notRecorded: "non registrato",
-    outside: "{n} luoghi del contado ({fuochi} fuochi) hanno come posizione la città, perché la loro non è nota: qui non sono disegnati.",
+    outside: "{n} luoghi del contado ({quanti}) hanno come posizione la città, perché la loro non è nota: qui non sono disegnati.",
 
-    summary_volterra: "{fuochi} fuochi, 8 contrade",
+    summary_volterra: "{quanti}, 8 contrade",
     selected_contrada: "Contrada scelta",
     list_contrada: "Contrade",
     hint_contrada: "Scegli una zona sulla mappa o una contrada dall'elenco.",
@@ -19,7 +19,7 @@ export const pannelloZoneMessages = defineMessages({
     source_volterra:
       "Da P. Ircani Menichini, «Il quotidiano e i luoghi di Volterra nel catasto del 1429-30», 2007, e da volterracity.com; mura e strade da OpenStreetMap.",
 
-    summary_prato: "{fuochi} fuochi, 8 porte",
+    summary_prato: "{quanti}, 8 porte",
     selected_porta: "Porta scelta",
     list_porta: "Porte",
     hint_porta: "Scegli una zona sulla mappa o una porta dall'elenco.",
@@ -28,7 +28,7 @@ export const pannelloZoneMessages = defineMessages({
     source_prato:
       "Case da Archivio di Stato di Firenze, Catasto, 135, 175 e 176; porte da E. Repetti, «Dizionario geografico fisico storico della Toscana», vol. IV, 1841; nomi antichi delle vie da G. Miniati, 1596, e dal Comune di Prato; mura e strade da OpenStreetMap.",
 
-    summary_sanMiniato: "{fuochi} fuochi in 2 terzieri su 3",
+    summary_sanMiniato: "{quanti} in 2 terzieri su 3",
     selected_terziere: "Terziere scelto",
     list_terziere: "Terzieri",
     hint_terziere: "Scegli una zona sulla mappa o un terziere dall'elenco.",
@@ -39,12 +39,12 @@ export const pannelloZoneMessages = defineMessages({
   },
   en: {
     back: "Back to Tuscany",
-    share: "households, {pct}% of the city",
+    share: "{unita}, {pct}% of the city",
     seeHouseholds: "Show the households ({n})",
     notRecorded: "not recorded",
-    outside: "{n} places in the countryside ({fuochi} households) are placed on the city because their own position is unknown: they are not drawn here.",
+    outside: "{n} places in the countryside ({quanti}) are placed on the city because their own position is unknown: they are not drawn here.",
 
-    summary_volterra: "{fuochi} households, 8 contrade",
+    summary_volterra: "{quanti}, 8 contrade",
     selected_contrada: "Selected contrada",
     list_contrada: "Contrade",
     hint_contrada: "Choose an area on the map or a contrada from the list.",
@@ -55,7 +55,7 @@ export const pannelloZoneMessages = defineMessages({
     source_volterra:
       "From P. Ircani Menichini, “Il quotidiano e i luoghi di Volterra nel catasto del 1429-30”, 2007, and volterracity.com; walls and streets from OpenStreetMap.",
 
-    summary_prato: "{fuochi} households, 8 gates",
+    summary_prato: "{quanti}, 8 gates",
     selected_porta: "Selected gate",
     list_porta: "Gates",
     hint_porta: "Choose an area on the map or a gate from the list.",
@@ -64,7 +64,7 @@ export const pannelloZoneMessages = defineMessages({
     source_prato:
       "Houses from Archivio di Stato di Firenze, Catasto, 135, 175 and 176; gates from E. Repetti, “Dizionario geografico fisico storico della Toscana”, vol. IV, 1841; old street names from G. Miniati, 1596, and the Comune di Prato; walls and streets from OpenStreetMap.",
 
-    summary_sanMiniato: "{fuochi} households in 2 of 3 terzieri",
+    summary_sanMiniato: "{quanti} in 2 of 3 terzieri",
     selected_terziere: "Selected terziere",
     list_terziere: "Terzieri",
     hint_terziere: "Choose an area on the map or a terziere from the list.",

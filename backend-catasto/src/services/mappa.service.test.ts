@@ -27,7 +27,7 @@ const agg = (id: number, fuochi: number, extra: Record<string, unknown> = {}) =>
   con_imponibile: fuochi,
   con_mestiere: fuochi / 2,
   con_migrazione: 0,
-  ampiezza_media: 4.5,
+  bocche: fuochi * 4.5,
   ...extra,
 });
 
@@ -35,9 +35,9 @@ describe("componiMappa", () => {
   it("unisce aggregati e coordinate e calcola le quote", () => {
     const m = componiMappa([agg(1, 10)], [geo(1)], true);
     expect(m.luoghi).toEqual([
-      expect.objectContaining({ id: 1, lat: 43.5, lng: 11.2, certezza: "sicura", nome: "Pop. S. Maria a Marcialla", fuochi: 10, quota_mestiere: 0.5 }),
+      expect.objectContaining({ id: 1, lat: 43.5, lng: 11.2, certezza: "sicura", nome: "Pop. S. Maria a Marcialla", fuochi: 10, bocche: 45, ampiezza_media: 4.5, quota_mestiere: 0.5 }),
     ]);
-    expect(m).toMatchObject({ fuochi: 10, non_localizzati: { fuochi: 0, luoghi: 0 }, disponibile: true });
+    expect(m).toMatchObject({ fuochi: 10, bocche: 45, non_localizzati: { fuochi: 0, bocche: 0, luoghi: 0 }, disponibile: true });
   });
 
   it("conta come non localizzati i luoghi senza coordinate, non trovati o assenti", () => {
@@ -47,8 +47,8 @@ describe("componiMappa", () => {
       true,
     );
     expect(m.luoghi.map((l) => l.id)).toEqual([1]);
-    expect(m.non_localizzati).toEqual({ fuochi: 14, luoghi: 3 });
-    expect(m.fuochi).toBe(24);
+    expect(m.non_localizzati).toEqual({ fuochi: 14, bocche: 63, luoghi: 3 });
+    expect(m).toMatchObject({ fuochi: 24, bocche: 108 });
   });
 
   it("ordina per fuochi decrescenti", () => {
@@ -65,25 +65,26 @@ describe("Firenze per gonfalone", () => {
   it("somma le tre serie di un gonfalone con medie pesate", () => {
     const { firenze } = componiMappa(
       [
-        agg(1754, 30, { imponibile_medio: 200, con_imponibile: 10, con_mestiere: 3, ampiezza_media: 4 }),
-        agg(16, 10, { imponibile_medio: 50, con_imponibile: 5, con_mestiere: 5, ampiezza_media: 2 }),
-        agg(1037, 10, { imponibile_medio: null, con_imponibile: 0, con_mestiere: 0, ampiezza_media: 2 }),
+        agg(1754, 30, { imponibile_medio: 200, con_imponibile: 10, con_mestiere: 3, bocche: 120 }),
+        agg(16, 10, { imponibile_medio: 50, con_imponibile: 5, con_mestiere: 5, bocche: 20 }),
+        agg(1037, 10, { imponibile_medio: null, con_imponibile: 0, con_mestiere: 0, bocche: 20 }),
       ],
       [scala, citta(16, 2, 16), citta(1037, 7, 16)],
       true,
     );
     expect(firenze).toEqual({
       fuochi: 50,
+      bocche: 160,
       senza_gonfalone: 0,
       luoghi: 3,
-      gonfaloni: [{ id: 16, fuochi: 50, per_serie: [30, 10, 10], imponibile_medio: 150, quota_mestiere: 0.16, quota_migrazione: 0, ampiezza_media: 3.2 }],
+      gonfaloni: [{ id: 16, fuochi: 50, bocche: 160, per_serie: [30, 10, 10], bocche_per_serie: [120, 20, 20], imponibile_medio: 150, quota_mestiere: 0.16, quota_migrazione: 0, ampiezza_media: 3.2 }],
     });
   });
 
   it("conta a parte i fuochi senza gonfalone e lascia fuori gli altri luoghi", () => {
     const m = componiMappa([agg(1754, 4), agg(1756, 1), agg(1, 10)], [scala, citta(1756, 2), geo(1, { livelli: { serie: 3, popolo: 1 } })], true);
     expect(m.firenze).toMatchObject({ fuochi: 5, senza_gonfalone: 1, luoghi: 2 });
-    expect(m.non_localizzati).toEqual({ fuochi: 5, luoghi: 2 });
+    expect(m.non_localizzati).toEqual({ fuochi: 5, bocche: 22.5, luoghi: 2 });
     expect(m.luoghi.map((l) => l.id)).toEqual([1]);
   });
 
@@ -97,7 +98,7 @@ describe("Firenze per gonfalone", () => {
   });
 
   it("con una ricerca senza fuochi in città resta, vuota", () => {
-    expect(componiMappa([], [scala], true).firenze).toEqual({ fuochi: 0, senza_gonfalone: 0, luoghi: 0, gonfaloni: [] });
+    expect(componiMappa([], [scala], true).firenze).toEqual({ fuochi: 0, bocche: 0, senza_gonfalone: 0, luoghi: 0, gonfaloni: [] });
   });
 });
 
@@ -108,8 +109,8 @@ describe("Pisa per quartiere", () => {
   it("somma le cappelle dentro le mura e tiene a parte quelle fuori e i fuochi senza quartiere", () => {
     const m = componiMappa(
       [
-        agg(1314, 30, { imponibile_medio: 200, con_imponibile: 30, con_mestiere: 3, ampiezza_media: 4 }),
-        agg(1323, 10, { imponibile_medio: 100, con_imponibile: 10, con_mestiere: 1, ampiezza_media: 2 }),
+        agg(1314, 30, { imponibile_medio: 200, con_imponibile: 30, con_mestiere: 3, bocche: 120 }),
+        agg(1323, 10, { imponibile_medio: 100, con_imponibile: 10, con_mestiere: 1, bocche: 20 }),
         agg(1325, 18),
         agg(1360, 70),
         agg(1755, 60),
@@ -119,9 +120,9 @@ describe("Pisa per quartiere", () => {
       [scala, cappella(1314, 20), cappella(1323, 20), cappella(1325, 20), cappella(1360, 22), cappella(1755, 35), cappella(1751), geo(1)],
       true,
     );
-    expect(m.pisa).toMatchObject({ fuochi: 189, fuori_mura: 18, senza_quartiere: 61 });
+    expect(m.pisa).toMatchObject({ fuochi: 189, bocche: 810.5, fuori_mura: 18, bocche_fuori_mura: 81, senza_quartiere: 61, bocche_senza_quartiere: 274.5 });
     expect(m.pisa?.quartieri.map((q) => [q.id, q.fuochi])).toEqual([[22, 70], [20, 40]]);
-    expect(m.pisa?.quartieri[1]).toEqual({ id: 20, fuochi: 40, imponibile_medio: 175, quota_mestiere: 0.1, quota_migrazione: 0, ampiezza_media: 3.5 });
+    expect(m.pisa?.quartieri[1]).toEqual({ id: 20, fuochi: 40, bocche: 140, imponibile_medio: 175, quota_mestiere: 0.1, quota_migrazione: 0, ampiezza_media: 3.5 });
     // Le cappelle restano fra i luoghi, con i loro filtri.
     expect(m.luoghi.find((l) => l.id === 1314)?.filtro).toEqual({ serie: 18, quartiere: 20, popolo: 1314 });
   });

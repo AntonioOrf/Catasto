@@ -4,6 +4,7 @@ import type { LuogoMappa } from "@catasto/shared";
 import { useT } from "../../i18n";
 import type { IndicatoreFirenze } from "./PannelloFirenze";
 import { CITTA } from "./lib/citta";
+import type { Misura } from "./lib/mappa";
 import { CITTA_A_LUOGHI, nonRegistrata, type CittaALuoghi, type ZonaConDati } from "./lib/zone";
 import { pannelloZoneMessages } from "./PannelloZone.messages";
 
@@ -11,8 +12,8 @@ const INDICATORI_SCHEDA: IndicatoreFirenze[] = ["imponibile_medio", "quota_mesti
 
 interface Props {
   citta: CittaALuoghi;
-  /** Fuochi della città, compresi quelli senza zona. */
-  fuochi: number;
+  /** Totale della città nella misura scelta, compreso chi è senza zona. */
+  totale: number;
   senzaZona: number;
   zone: ZonaConDati[];
   /** Luoghi del contado che non si disegnano perché cadono sulla città. */
@@ -25,6 +26,7 @@ interface Props {
   colore: (z: ZonaConDati) => string;
   /** Colore di ogni zona, qualunque sia l'indicatore. */
   coloreZona: Record<number, string>;
+  misura: Misura;
   fmt: (n: number, cifre?: number) => string;
   fmtIndicatore: (ind: IndicatoreFirenze, v: number | null) => string;
   nomeIndicatore: (ind: IndicatoreFirenze) => string;
@@ -36,9 +38,10 @@ interface Props {
 export default function PannelloZone(p: Props) {
   const t = useT(pannelloZoneMessages);
   const { citta, zone, fmt } = p;
+  const { chiave, unita, conta } = p.misura;
   const { tipo } = CITTA_A_LUOGHI[citta];
   const { nome, simbolo } = CITTA[citta];
-  const massimo = Math.max(1, ...zone.map((z) => z.fuochi));
+  const massimo = Math.max(1, ...zone.map((z) => z[chiave]));
   const z = zone.find((x) => x.id === p.scelta) ?? null;
   // Dal fondo dell'elenco la scheda sarebbe fuori vista.
   const titoloScheda = useRef<HTMLParagraphElement>(null);
@@ -61,7 +64,7 @@ export default function PannelloZone(p: Props) {
           <img src={simbolo} alt="" className="h-14 w-auto" />
           <div>
             <h2 className="text-2xl font-serif font-semibold text-accent-strong leading-tight">{nome}</h2>
-            <p className="text-sm text-text-accent tabular-nums">{t(`summary_${citta}`, { fuochi: fmt(p.fuochi) })}</p>
+            <p className="text-sm text-text-accent tabular-nums">{t(`summary_${citta}`, { quanti: conta(p.totale) })}</p>
           </div>
         </div>
       </div>
@@ -78,8 +81,8 @@ export default function PannelloZone(p: Props) {
             ) : (
               <>
                 <p className="tabular-nums">
-                  <span className="text-2xl font-semibold">{fmt(z.fuochi)}</span>{" "}
-                  {t("share", { pct: fmt(p.fuochi ? (z.fuochi / p.fuochi) * 100 : 0, 1) })}
+                  <span className="text-2xl font-semibold">{fmt(z[chiave])}</span>{" "}
+                  {t("share", { unita, pct: fmt(p.totale ? (z[chiave] / p.totale) * 100 : 0, 1) })}
                 </p>
                 <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm">
                   {INDICATORI_SCHEDA.map((ind) => (
@@ -122,9 +125,9 @@ export default function PannelloZone(p: Props) {
               >
                 <span>{x.nome}</span>
                 <span aria-hidden="true" className="h-2">
-                  <span className="block h-full" style={{ width: `${(100 * x.fuochi) / massimo}%`, background: x.id === p.scelta ? "currentColor" : p.colore(x) }} />
+                  <span className="block h-full" style={{ width: `${(100 * x[chiave]) / massimo}%`, background: x.id === p.scelta ? "currentColor" : p.colore(x) }} />
                 </span>
-                <span className="tabular-nums text-right min-w-12">{nonRegistrata(x) ? t("notRecorded") : fmt(x.fuochi)}</span>
+                <span className="tabular-nums text-right min-w-12">{nonRegistrata(x) ? t("notRecorded") : fmt(x[chiave])}</span>
               </button>
             </li>
           ))}
@@ -145,13 +148,13 @@ export default function PannelloZone(p: Props) {
         {p.contado.length > 0 && (
           <details>
             <summary className="cursor-pointer">
-              {t("outside", { n: fmt(p.contado.length), fuochi: fmt(p.contado.reduce((s, l) => s + l.fuochi, 0)) })}
+              {t("outside", { n: fmt(p.contado.length), quanti: conta(p.contado.reduce((s, l) => s + l[chiave], 0)) })}
             </summary>
             <ul className="mt-1">
               {p.contado.map((l) => (
                 <li key={l.id}>
                   <button type="button" onClick={() => p.onApriLuogo(l.id)} className="w-full min-h-11 lg:min-h-7 px-1.5 text-left rounded-ui hover:bg-item-hover">
-                    {l.nome} ({fmt(l.fuochi)})
+                    {l.nome} ({fmt(l[chiave])})
                   </button>
                 </li>
               ))}

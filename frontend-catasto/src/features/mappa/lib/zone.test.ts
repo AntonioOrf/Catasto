@@ -5,7 +5,7 @@ import { CITTA_A_LUOGHI, NOMI_CITTA_A_LUOGHI, cittaDelLuogo, contadoSullaCitta, 
 import { zoneIn } from "./zone.test-utils";
 
 const luogo = (id: number, extra: Partial<LuogoMappa> = {}): LuogoMappa => ({
-  id, fuochi: 187, lat: 43.67965, lng: 10.85171, certezza: "solo_piviere", nome: `Luogo ${id}`, piviere: null, serie: null, nome_moderno: null,
+  id, fuochi: 187, bocche: 748, lat: 43.67965, lng: 10.85171, certezza: "solo_piviere", nome: `Luogo ${id}`, piviere: null, serie: null, nome_moderno: null,
   imponibile_medio: 200, quota_mestiere: 0.3, quota_migrazione: 0, ampiezza_media: 4, filtro: { serie: 32, popolo: 1651 }, ...extra,
 });
 
@@ -37,8 +37,8 @@ describe("città fatte di luoghi", () => {
 
   it("una zona senza fuochi nella ricerca resta, a zero", () => {
     const [prima, seconda] = zoneConDati("volterra", [luogo(1712)]);
-    expect(prima).toMatchObject({ nome: "Piazza", fuochi: 187, filtro: { popolo: 1651 } });
-    expect(seconda).toMatchObject({ nome: "Sant'Agnolo", fuochi: 0, imponibile_medio: null, filtro: undefined });
+    expect(prima).toMatchObject({ nome: "Piazza", fuochi: 187, bocche: 748, filtro: { popolo: 1651 } });
+    expect(seconda).toMatchObject({ nome: "Sant'Agnolo", fuochi: 0, bocche: 0, imponibile_medio: null, filtro: undefined });
   });
 
   it("solo Castelvecchio non è registrato", () => {

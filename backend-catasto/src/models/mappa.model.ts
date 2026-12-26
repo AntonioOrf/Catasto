@@ -18,7 +18,8 @@ export interface AggregatoLuogo {
   con_imponibile: number;
   con_mestiere: number;
   con_migrazione: number;
-  ampiezza_media: number;
+  /** Membri registrati nei fuochi del luogo (`parenti` comprende il capofamiglia). */
+  bocche: number;
 }
 
 export interface GeoLuogo {
@@ -43,7 +44,7 @@ export class MappaModel {
         AVG(f.Imponibile_Fuoco) AS imponibile_medio, COUNT(f.Imponibile_Fuoco) AS con_imponibile,
         SUM(f.Mestiere_Fuoco IS NOT NULL AND f.Mestiere_Fuoco <> 0) AS con_mestiere,
         SUM(f.Immigrazione_Fuoco IS NOT NULL AND f.Immigrazione_Fuoco <> 0) AS con_migrazione,
-        AVG(COALESCE(pc.n, 0)) AS ampiezza_media
+        SUM(COALESCE(pc.n, 0)) AS bocche
       ${buildFrom([...q.usedTables, "ts"])}
       LEFT JOIN (SELECT ID_FUOCO, COUNT(*) AS n FROM parenti GROUP BY ID_FUOCO) pc ON pc.ID_FUOCO = f.ID_Fuochi
       ${q.conditions}
@@ -56,7 +57,7 @@ export class MappaModel {
       con_imponibile: Number(r.con_imponibile ?? 0),
       con_mestiere: Number(r.con_mestiere ?? 0),
       con_migrazione: Number(r.con_migrazione ?? 0),
-      ampiezza_media: num(r.ampiezza_media) ?? 0,
+      bocche: Number(r.bocche ?? 0),
     }));
   }
 

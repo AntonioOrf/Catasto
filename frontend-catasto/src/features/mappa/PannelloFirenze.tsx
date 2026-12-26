@@ -4,6 +4,7 @@ import type { FirenzeMappa, LuogoMappa } from "@catasto/shared";
 import giglio from "../../assets/giglio-fiorentino.svg";
 import { useT } from "../../i18n";
 import { CONFINI, NOME_QUARTIERE, QUARTIERI, type GonfaloneConDati, type Quartiere } from "./lib/gonfaloni";
+import type { Misura } from "./lib/mappa";
 import { pannelloFirenzeMessages } from "./PannelloFirenze.messages";
 
 export type IndicatoreFirenze = "imponibile_medio" | "quota_mestiere" | "quota_migrazione" | "ampiezza_media";
@@ -20,6 +21,7 @@ interface Props {
   coloreQuartiere: Record<Quartiere, string>;
   /** Popoli del contado che le coordinate attuali mettono dentro le mura: non si disegnano. */
   popoliDentro: LuogoMappa[];
+  misura: Misura;
   fmt: (n: number, cifre?: number) => string;
   fmtIndicatore: (ind: IndicatoreFirenze, v: number | null) => string;
   nomeIndicatore: (ind: IndicatoreFirenze) => string;
@@ -31,16 +33,17 @@ interface Props {
 export default function PannelloFirenze(p: Props) {
   const t = useT(pannelloFirenzeMessages);
   const { firenze, gonfaloni, fmt } = p;
-  const massimo = Math.max(1, ...gonfaloni.map((g) => g.fuochi));
+  const { chiave, unita, conta } = p.misura;
+  const massimo = Math.max(1, ...gonfaloni.map((g) => g[chiave]));
   const g = gonfaloni.find((x) => x.id === p.scelto) ?? null;
-  const posto = useMemo(() => (g ? 1 + gonfaloni.filter((x) => x.fuochi > g.fuochi).length : 0), [g, gonfaloni]);
+  const posto = useMemo(() => (g ? 1 + gonfaloni.filter((x) => x[chiave] > g[chiave]).length : 0), [g, gonfaloni, chiave]);
   // Dal fondo dell'elenco la scheda sarebbe fuori vista.
   const scheda = useRef<HTMLElement>(null);
   useEffect(() => {
     if (p.scelto !== null) scheda.current?.scrollIntoView?.({ block: "nearest" });
   }, [p.scelto]);
   const pallino = (colore: string) => <span aria-hidden="true" className="inline-block w-3 h-3 flex-shrink-0" style={{ background: colore }} />;
-  const fuochiPopoli = p.popoliDentro.reduce((s, l) => s + l.fuochi, 0);
+  const perSerie = g && (chiave === "bocche" ? g.bocche_per_serie : g.per_serie);
 
   return (
     <>
@@ -57,7 +60,7 @@ export default function PannelloFirenze(p: Props) {
           <img src={giglio} alt="" className="h-14 w-auto" />
           <div>
             <h2 className="text-2xl font-serif font-semibold text-accent-strong leading-tight">Firenze</h2>
-            <p className="text-sm text-text-accent tabular-nums">{t("summary", { fuochi: fmt(firenze.fuochi) })}</p>
+            <p className="text-sm text-text-accent tabular-nums">{t("summary", { quanti: conta(firenze[chiave]) })}</p>
           </div>
         </div>
       </div>
@@ -73,14 +76,14 @@ export default function PannelloFirenze(p: Props) {
               </p>
             </div>
             <p className="tabular-nums">
-              <span className="text-2xl font-semibold">{fmt(g.fuochi)}</span>{" "}
-              {t("share", { pct: fmt(firenze.fuochi ? (g.fuochi / firenze.fuochi) * 100 : 0, 1), posto: fmt(posto) })}
+              <span className="text-2xl font-semibold">{fmt(g[chiave])}</span>{" "}
+              {t("share", { unita, pct: fmt(firenze[chiave] ? (g[chiave] / firenze[chiave]) * 100 : 0, 1), posto: fmt(posto) })}
             </p>
             <dl className="grid grid-cols-3 border-y border-border-base py-2 text-sm">
               {(["1427", "1428-29", "1429-30"] as const).map((anno, i) => (
                 <div key={anno}>
                   <dt className="text-text-accent">{anno}</dt>
-                  <dd className="font-semibold tabular-nums">{fmt(g.per_serie[i])}</dd>
+                  <dd className="font-semibold tabular-nums">{fmt(perSerie?.[i] ?? 0)}</dd>
                 </div>
               ))}
             </dl>
@@ -118,7 +121,7 @@ export default function PannelloFirenze(p: Props) {
               <h3 className="flex items-center gap-2 font-semibold border-b border-border-base pb-1">
                 {pallino(p.coloreQuartiere[q])}
                 <span className="flex-1">{NOME_QUARTIERE[q]}</span>
-                <span className="tabular-nums">{fmt(suoi.reduce((s, x) => s + x.fuochi, 0))}</span>
+                <span className="tabular-nums">{fmt(suoi.reduce((s, x) => s + x[chiave], 0))}</span>
               </h3>
               <ul>
                 {suoi.map((x) => (
@@ -127,13 +130,13 @@ export default function PannelloFirenze(p: Props) {
                       type="button"
                       aria-pressed={x.id === p.scelto}
                       onClick={() => p.onScegli(x.id === p.scelto ? null : x.id)}
-                      className="w-full min-h-11 lg:min-h-8 grid grid-cols-[6.5rem_1fr_3rem] items-center gap-2 px-1.5 text-sm text-left rounded-ui hover:bg-item-hover aria-pressed:bg-item-selected aria-pressed:text-text-inverted aria-pressed:font-semibold"
+                      className="w-full min-h-11 lg:min-h-8 grid grid-cols-[6.5rem_1fr_3.25rem] items-center gap-2 px-1.5 text-sm text-left rounded-ui hover:bg-item-hover aria-pressed:bg-item-selected aria-pressed:text-text-inverted aria-pressed:font-semibold"
                     >
                       <span>{x.nome}</span>
                       <span aria-hidden="true" className="h-2">
-                        <span className="block h-full" style={{ width: `${(100 * x.fuochi) / massimo}%`, background: x.id === p.scelto ? "currentColor" : p.colore(x) }} />
+                        <span className="block h-full" style={{ width: `${(100 * x[chiave]) / massimo}%`, background: x.id === p.scelto ? "currentColor" : p.colore(x) }} />
                       </span>
-                      <span className="tabular-nums text-right">{fmt(x.fuochi)}</span>
+                      <span className="tabular-nums text-right">{fmt(x[chiave])}</span>
                     </button>
                   </li>
                 ))}
@@ -149,11 +152,11 @@ export default function PannelloFirenze(p: Props) {
         )}
         {p.popoliDentro.length > 0 && (
           <details>
-            <summary className="cursor-pointer">{t("outside", { n: fmt(p.popoliDentro.length), fuochi: fmt(fuochiPopoli) })}</summary>
+            <summary className="cursor-pointer">{t("outside", { n: fmt(p.popoliDentro.length), quanti: conta(p.popoliDentro.reduce((s, l) => s + l[chiave], 0)) })}</summary>
             <ul className="mt-1 pl-4 list-disc">
               {p.popoliDentro.map((l) => (
                 <li key={l.id}>
-                  {l.nome} ({fmt(l.fuochi)})
+                  {l.nome} ({fmt(l[chiave])})
                 </li>
               ))}
             </ul>

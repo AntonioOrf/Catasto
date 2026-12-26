@@ -22,6 +22,7 @@ const LUOGO: LuogoMappa = {
   serie: "Contado Fiorentino",
   nome_moderno: null,
   fuochi: 30,
+  bocche: 120,
   imponibile_medio: null,
   quota_mestiere: 0,
   quota_migrazione: 0,

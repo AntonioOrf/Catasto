@@ -8,6 +8,12 @@ describe("mappa: scale e colori", () => {
     expect(raggio(1600)).toBeCloseTo(2 * raggio(400));
   });
 
+  it("con le bocche un luogo di famiglie medie resta grande uguale, e cresce solo se sono più numerose", () => {
+    expect(raggio(1760, "bocche")).toBeCloseTo(raggio(400));
+    expect(raggio(2400, "bocche")).toBeGreaterThan(raggio(400));
+    expect(raggio(0, "bocche")).toBe(3);
+  });
+
   it("le soglie a quantili dividono i valori in classi", () => {
     const valori = Array.from({ length: 100 }, (_, i) => i + 1);
     const soglie = soglieQuantili(valori);

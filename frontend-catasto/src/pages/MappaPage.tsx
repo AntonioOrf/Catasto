@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
-import type { FiltroLuogo, LuogoMappa } from "@catasto/shared";
+import { MISURE_MAPPA, type FiltroLuogo, type LuogoMappa, type MisuraMappa } from "@catasto/shared";
 import Header from "../components/layout/Header";
 import Footer from "../components/layout/Footer";
 import { useLanguage, useT } from "../i18n";
@@ -24,9 +24,11 @@ import {
   classe,
   mescola,
   pesoClasse,
+  raggio,
   soglieQuantili,
   type CertezzaMappa,
   type Indicatore,
+  type Misura,
 } from "../features/mappa/lib/mappa";
 import type { Citta } from "../features/mappa/lib/citta";
 import {
@@ -132,6 +134,7 @@ export default function MappaPage() {
   const { dati, loading, error, unavailable, retry } = useMappaLuoghi(ricerca, t("loading"));
   const colori = useColoriTema();
 
+  const [misuraScelta, setMisuraScelta] = useState<MisuraMappa>("fuochi");
   const [indicatore, setIndicatore] = useState<Indicatore>("certezza");
   const [certezze, setCertezze] = useState<Set<CertezzaMappa>>(() => new Set(CERTEZZE_MAPPA));
   const [sfondo, setSfondo] = useState<Sfondo>("osm");
@@ -165,6 +168,17 @@ export default function MappaPage() {
     [fmt, t],
   );
 
+  // Un backend che non dà ancora le bocche lascia solo i fuochi.
+  const conBocche = dati?.bocche !== undefined;
+  const chiave: MisuraMappa = conBocche ? misuraScelta : "fuochi";
+  const misura = useMemo<Misura>(() => {
+    const unita = t(`unit_${chiave}`);
+    return { chiave, unita, conta: (n) => (n === 1 ? t(`one_${chiave}`) : `${fmt(n)} ${unita}`) };
+  }, [chiave, fmt, t]);
+  const { conta } = misura;
+  /** I luoghi, dal più grande nella misura scelta: gli elenchi seguono quest'ordine. */
+  const luoghi = useMemo(() => [...(dati?.luoghi ?? [])].sort((a, b) => b[chiave] - a[chiave]), [dati, chiave]);
+
   const firenze = dati?.firenze ?? null;
   /** Città con le cappelle sotto i quartieri, se il server ne dà le somme. */
   const cittaACappelle = useMemo(
@@ -172,29 +186,30 @@ export default function MappaPage() {
       NOMI_CITTA_A_CAPPELLE.flatMap((citta) => {
         const mappa = dati?.[citta];
         if (!mappa) return [];
-        const luoghi = dati.luoghi.filter((l) => cittaDellaCappella(l.id) === citta);
-        return [{ citta, mappa, luoghi, quartieri: quartieriConDati(citta, mappa, luoghi) }];
+        const suoi = luoghi.filter((l) => cittaDellaCappella(l.id) === citta);
+        return [{ citta, mappa, luoghi: suoi, quartieri: quartieriConDati(citta, mappa, suoi) }];
       }),
-    [dati],
+    [dati, luoghi],
   );
   /** Città le cui zone sono luoghi, se la ricerca vi trova fuochi. */
   const cittaALuoghi = useMemo(
     () =>
       NOMI_CITTA_A_LUOGHI.map((citta) => {
-        const luoghi = (dati?.luoghi ?? []).filter((l) => cittaDelLuogo(l.id) === citta);
+        const suoi = luoghi.filter((l) => cittaDelLuogo(l.id) === citta);
         return {
           citta,
-          zone: zoneConDati(citta, luoghi),
-          fuochi: luoghi.reduce((s, l) => s + l.fuochi, 0),
-          senzaZona: luoghi.find((l) => l.id === CITTA_A_LUOGHI[citta].senzaZona)?.fuochi ?? 0,
+          zone: zoneConDati(citta, suoi),
+          totale: suoi.reduce((s, l) => s + l[chiave], 0),
+          senzaZona: suoi.find((l) => l.id === CITTA_A_LUOGHI[citta].senzaZona)?.[chiave] ?? 0,
+          vuota: suoi.length === 0,
         };
-      }).filter((c) => c.fuochi > 0),
-    [dati],
+      }).filter((c) => !c.vuota),
+    [luoghi, chiave],
   );
   // I luoghi di tutte queste città stanno quasi tutti sullo stesso punto, il centro: al loro posto c'è la città.
   const tutti = useMemo(
-    () => (dati?.luoghi ?? []).filter((l) => !cittaDelLuogo(l.id) && (conPosizionePropria(l) || !cittaACappelle.some((c) => c.citta === cittaDellaCappella(l.id)))),
-    [dati, cittaACappelle],
+    () => luoghi.filter((l) => !cittaDelLuogo(l.id) && (conPosizionePropria(l) || !cittaACappelle.some((c) => c.citta === cittaDellaCappella(l.id)))),
+    [luoghi, cittaACappelle],
   );
   const gonfaloni = useMemo(() => (firenze ? gonfaloniConDati(firenze) : []), [firenze]);
   // In città il pannello è quello dei gonfaloni, finché non si sceglie un luogo del contado.
@@ -249,17 +264,20 @@ export default function MappaPage() {
     [indicatore, colori, coloreValore],
   );
 
+  const raggioLuogo = useCallback((l: LuogoMappa) => raggio(l[chiave], chiave), [chiave]);
+  const conteggioLuogo = useCallback((l: LuogoMappa) => conta(l[chiave]), [conta, chiave]);
+
   const perCertezza = useMemo(() => {
-    const conti = Object.fromEntries(CERTEZZE_MAPPA.map((c) => [c, { luoghi: 0, fuochi: 0 }])) as Record<
+    const conti = Object.fromEntries(CERTEZZE_MAPPA.map((c) => [c, { luoghi: 0, totale: 0 }])) as Record<
       CertezzaMappa,
-      { luoghi: number; fuochi: number }
+      { luoghi: number; totale: number }
     >;
     for (const l of tutti) {
       conti[l.certezza].luoghi++;
-      conti[l.certezza].fuochi += l.fuochi;
+      conti[l.certezza].totale += l[chiave];
     }
     return conti;
-  }, [tutti]);
+  }, [tutti, chiave]);
 
   // `?luogo=`: una volta per URL si apre la scheda e si centra la mappa, poi l'utente è libero.
   const luogoFatto = useRef<string | null>(null);
@@ -359,13 +377,12 @@ export default function MappaPage() {
   const apriMenuLuogo = useCallback((l: LuogoMappa, punto: PuntoMappa) => apriMenu(soggettoLuogo(l), punto), [apriMenu]);
   const cittaSullaMappa = useMemo(() => {
     const citta: CittaSullaMappa[] = [];
-    const formato = (n: number) => fmt(n);
     if (firenze && firenze.fuochi > 0) {
       citta.push({
         citta: "firenze",
         zone: gonfaloni.flatMap((g) => {
           const confine = CONFINI.get(g.id);
-          return confine ? [{ id: g.id, nome: g.nome, fuochi: g.fuochi, colore: coloreGonfalone(g), confine, etichetta: g.etichetta }] : [];
+          return confine ? [{ id: g.id, nome: g.nome, fuochi: g.fuochi, conteggio: conta(g[chiave]), colore: coloreGonfalone(g), confine, etichetta: g.etichetta }] : [];
         }),
         bordi: BORDI_FIRENZE,
         nomiLontani: QUARTIERI_FIRENZE,
@@ -375,20 +392,20 @@ export default function MappaPage() {
           const g = gonfaloni.find((x) => x.id === id);
           if (g) apriMenu(soggettoGonfalone(g), punto);
         },
-        numero: fmt(firenze.fuochi),
-        etichettaSimbolo: t("openFlorence", { n: fmt(firenze.fuochi) }),
-        fmt: formato,
+        numero: fmt(firenze[chiave]),
+        etichettaSimbolo: t("openFlorence", { quanti: conta(firenze[chiave]) }),
       });
     }
-    for (const { citta: chiave, mappa, quartieri } of cittaACappelle) {
+    for (const { citta: nome, mappa, quartieri } of cittaACappelle) {
       if (mappa.fuochi === 0) continue;
-      const { confini, approssimati, nomiLontani } = CITTA_A_CAPPELLE[chiave];
+      const { confini, approssimati, nomiLontani } = CITTA_A_CAPPELLE[nome];
       citta.push({
-        citta: chiave,
+        citta: nome,
         zone: quartieri.map((q) => ({
           id: q.id,
           nome: q.nome,
           fuochi: q.fuochi,
+          conteggio: conta(q[chiave]),
           colore: coloreQuartiere(q),
           confine: confini.get(q.id) ?? [],
           etichetta: q.etichetta,
@@ -399,21 +416,21 @@ export default function MappaPage() {
         onScegli: scegliQuartiere,
         onMenu: (id, punto) => {
           const q = quartieri.find((x) => x.id === id);
-          if (q) apriMenu(soggettoQuartiere(chiave, q), punto);
+          if (q) apriMenu(soggettoQuartiere(nome, q), punto);
         },
-        numero: fmt(mappa.fuochi),
-        etichettaSimbolo: t(`open_${chiave}`, { n: fmt(mappa.fuochi) }),
-        fmt: formato,
+        numero: fmt(mappa[chiave]),
+        etichettaSimbolo: t(`open_${nome}`, { quanti: conta(mappa[chiave]) }),
       });
     }
-    for (const { citta: chiave, zone, fuochi } of cittaALuoghi) {
-      const { confini, approssimati, nomiLontani } = CITTA_A_LUOGHI[chiave];
+    for (const { citta: nome, zone, totale } of cittaALuoghi) {
+      const { confini, approssimati, nomiLontani } = CITTA_A_LUOGHI[nome];
       citta.push({
-        citta: chiave,
+        citta: nome,
         zone: zone.map((z) => ({
           id: z.id,
           nome: z.nome,
           fuochi: z.fuochi,
+          conteggio: conta(z[chiave]),
           colore: coloreZona(z),
           confine: confini.get(z.id) ?? [],
           etichetta: z.etichetta,
@@ -425,15 +442,14 @@ export default function MappaPage() {
         onScegli: scegliZona,
         onMenu: (id, punto) => {
           const z = zone.find((x) => x.id === id);
-          if (z) apriMenu(soggettoZona(chiave, z), punto);
+          if (z) apriMenu(soggettoZona(nome, z), punto);
         },
-        numero: fmt(fuochi),
-        etichettaSimbolo: t(`open_${chiave}`, { n: fmt(fuochi) }),
-        fmt: formato,
+        numero: fmt(totale),
+        etichettaSimbolo: t(`open_${nome}`, { quanti: conta(totale) }),
       });
     }
     return citta;
-  }, [firenze, gonfaloni, coloreGonfalone, gonfaloneScelto, scegliGonfalone, cittaACappelle, coloreQuartiere, quartiereScelto, scegliQuartiere, cittaALuoghi, coloreZona, zonaScelta, scegliZona, apriMenu, fmt, t]);
+  }, [firenze, gonfaloni, coloreGonfalone, gonfaloneScelto, scegliGonfalone, cittaACappelle, coloreQuartiere, quartiereScelto, scegliQuartiere, cittaALuoghi, coloreZona, zonaScelta, scegliZona, apriMenu, chiave, conta, fmt, t]);
   const inUnaCitta =
     (gonfaloneScelto !== null && !!firenze) ||
     cittaACappelle.some((c) => c.luoghi.some((l) => l.id === luogoRichiesto)) ||
@@ -478,10 +494,10 @@ export default function MappaPage() {
   }, [elenco]);
   const nFiltri = Object.keys(filtri).length;
   const nonInMappa = {
-    fuochi: (dati?.non_localizzati.fuochi ?? 0) - (firenze?.fuochi ?? 0),
+    totale: (dati?.non_localizzati[chiave] ?? 0) - (firenze?.[chiave] ?? 0),
     luoghi: (dati?.non_localizzati.luoghi ?? 0) - (firenze?.luoghi ?? 0),
   };
-  const inMappa = dati ? dati.fuochi - nonInMappa.fuochi : 0;
+  const totale = dati?.[chiave] ?? 0;
   const maxFuochi = Math.max(1, ...tutti.map((l) => l.fuochi));
 
   const toggleCertezza = (c: CertezzaMappa) =>
@@ -501,6 +517,23 @@ export default function MappaPage() {
         </Link>
       </div>
     );
+  const scegliMisura = conBocche && (
+    <fieldset className="flex flex-col gap-1.5">
+      <legend className="text-sm font-semibold mb-1">{t("measure")}</legend>
+      <div className="grid grid-cols-2 border border-border-strong rounded-ui overflow-hidden bg-bg-card">
+        {MISURE_MAPPA.map((m) => (
+          <label
+            key={m}
+            className="min-h-11 lg:min-h-10 flex items-center justify-center text-sm cursor-pointer hover:bg-item-hover has-[:checked]:bg-item-selected has-[:checked]:text-text-inverted has-[:checked]:font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-primary"
+          >
+            <input type="radio" name="mappa-misura" className="sr-only" checked={chiave === m} onChange={() => setMisuraScelta(m)} />
+            {t(`measure_${m}`)}
+          </label>
+        ))}
+      </div>
+      {chiave === "bocche" && <p className="text-xs text-text-accent">{t("measureNote")}</p>}
+    </fieldset>
+  );
   const coloraPer = (
     <div className="flex flex-col gap-1">
       <label htmlFor="mappa-indicatore" className="text-sm font-semibold">
@@ -582,11 +615,13 @@ export default function MappaPage() {
               colore={coloreGonfalone}
               coloreQuartiere={colori.quartieri}
               popoliDentro={popoliDentro}
+              misura={misura}
               fmt={fmt}
               fmtIndicatore={fmtIndicatore}
               nomeIndicatore={(ind) => t(`ind_${ind}`)}
             >
               {avvisoFiltri}
+              {scegliMisura}
               {coloraPer}
               {legenda}
               {fondo}
@@ -611,11 +646,13 @@ export default function MappaPage() {
               }}
               colore={coloreQuartiere}
               coloreQuartiere={colori.quartieriCitta}
+              misura={misura}
               fmt={fmt}
               fmtIndicatore={fmtIndicatore}
               nomeIndicatore={(ind) => t(`ind_${ind}`)}
             >
               {avvisoFiltri}
+              {scegliMisura}
               {coloraPer}
               {legenda}
               {fondo}
@@ -623,7 +660,7 @@ export default function MappaPage() {
           ) : inZone ? (
             <PannelloZone
               citta={inZone.citta}
-              fuochi={inZone.fuochi}
+              totale={inZone.totale}
               senzaZona={inZone.senzaZona}
               zone={inZone.zone}
               contado={contadoDentro}
@@ -634,11 +671,13 @@ export default function MappaPage() {
               onMostraFuochi={() => setElenco(true)}
               colore={coloreZona}
               coloreZona={colori.zone}
+              misura={misura}
               fmt={fmt}
               fmtIndicatore={fmtIndicatore}
               nomeIndicatore={(ind) => t(`ind_${ind}`)}
             >
               {avvisoFiltri}
+              {scegliMisura}
               {coloraPer}
               {legenda}
               {fondo}
@@ -647,11 +686,13 @@ export default function MappaPage() {
             <>
               <div className="flex flex-col gap-2">
                 <h2 className="text-2xl font-serif font-semibold text-accent-strong">{t("title")}</h2>
-                <p className="text-sm text-text-accent leading-relaxed">{t("lead")}</p>
+                <p className="text-sm text-text-accent leading-relaxed">{t(`lead_${chiave}`)}</p>
                 <p className="text-xs bg-bg-subtle/70 border border-border-base rounded-ui px-3 py-2 text-text-accent">{t("prototype")}</p>
               </div>
 
               {avvisoFiltri}
+
+              {scegliMisura}
 
               {coloraPer}
 
@@ -675,7 +716,7 @@ export default function MappaPage() {
                       <span className="font-semibold">{t(`cert_${c}`)}</span>
                       <span className="text-xs text-text-accent">{t(`cert_${c}_desc`)}</span>
                       <span className="text-xs tabular-nums text-text-accent">
-                        {t("countPlaces", { luoghi: fmt(perCertezza[c].luoghi), fuochi: fmt(perCertezza[c].fuochi) })}
+                        {t("countPlaces", { luoghi: fmt(perCertezza[c].luoghi), quanti: conta(perCertezza[c].totale) })}
                       </span>
                     </span>
                   </label>
@@ -705,9 +746,9 @@ export default function MappaPage() {
 
               {dati && (
                 <div className="text-sm flex flex-col gap-1 border-t border-border-base pt-3">
-                  <p className="font-semibold">{t("inMap", { pct: fmt(dati.fuochi ? (inMappa / dati.fuochi) * 100 : 0) })}</p>
+                  <p className="font-semibold">{t(`inMap_${chiave}`, { pct: fmt(totale ? ((totale - nonInMappa.totale) / totale) * 100 : 0) })}</p>
                   <p className="text-text-accent">
-                    {t(firenze ? "notLocated" : "notLocatedFlorence", { fuochi: fmt(nonInMappa.fuochi), luoghi: fmt(nonInMappa.luoghi) })}
+                    {t(firenze ? "notLocated" : "notLocatedFlorence", { quanti: conta(nonInMappa.totale), luoghi: fmt(nonInMappa.luoghi) })}
                   </p>
                 </div>
               )}
@@ -744,8 +785,12 @@ export default function MappaPage() {
                       )}
                       <dt className="text-text-accent">{t("certainty")}</dt>
                       <dd>{t(`cert_${scelto.certezza}`)}</dd>
-                      <dt className="text-text-accent">{t("fuochi")}</dt>
-                      <dd className="tabular-nums">{fmt(scelto.fuochi)}</dd>
+                      {MISURE_MAPPA.filter((m) => m === "fuochi" || conBocche).map((m) => (
+                        <span key={m} className="contents">
+                          <dt className="text-text-accent">{t(`measure_${m}`)}</dt>
+                          <dd className="tabular-nums">{fmt(scelto[m])}</dd>
+                        </span>
+                      ))}
                       {(["imponibile_medio", "quota_mestiere", "quota_migrazione", "ampiezza_media"] as const).map((ind) => (
                         <span key={ind} className="contents">
                           <dt className="text-text-accent">{t(`ind_${ind}`)}</dt>
@@ -778,8 +823,8 @@ export default function MappaPage() {
               </section>
 
               {visibili.length > 0 && (
-                <nav className="flex flex-col gap-1 border-t border-border-base pt-3" aria-label={t("top")}>
-                  <h3 className="font-semibold">{t("top")}</h3>
+                <nav className="flex flex-col gap-1 border-t border-border-base pt-3" aria-label={t(`top_${chiave}`)}>
+                  <h3 className="font-semibold">{t(`top_${chiave}`)}</h3>
                   <ul className="flex flex-col text-sm">
                     {cittaSullaMappa.map((c) => (
                       <li key={c.citta}>
@@ -793,23 +838,19 @@ export default function MappaPage() {
                         </button>
                       </li>
                     ))}
-                    {visibili
-                      .slice()
-                      .sort((a, b) => b.fuochi - a.fuochi)
-                      .slice(0, 8)
-                      .map((l) => (
-                        <li key={l.id}>
-                          <button
-                            type="button"
-                            onClick={() => setSelezionato(l.id)}
-                            aria-pressed={l.id === selezionato}
-                            className="w-full flex justify-between gap-2 px-2 py-1 text-left hover:bg-item-hover rounded-ui"
-                          >
-                            <span className="min-w-0 truncate">{l.nome}</span>
-                            <span className="tabular-nums text-text-accent">{fmt(l.fuochi)}</span>
-                          </button>
-                        </li>
-                      ))}
+                    {visibili.slice(0, 8).map((l) => (
+                      <li key={l.id}>
+                        <button
+                          type="button"
+                          onClick={() => setSelezionato(l.id)}
+                          aria-pressed={l.id === selezionato}
+                          className="w-full flex justify-between gap-2 px-2 py-1 text-left hover:bg-item-hover rounded-ui"
+                        >
+                          <span className="min-w-0 truncate">{l.nome}</span>
+                          <span className="tabular-nums text-text-accent">{fmt(l[chiave])}</span>
+                        </button>
+                      </li>
+                    ))}
                   </ul>
                 </nav>
               )}
@@ -854,6 +895,8 @@ export default function MappaPage() {
             <MappaLeaflet
               luoghi={visibili}
               colore={colore}
+              raggio={raggioLuogo}
+              conteggio={conteggioLuogo}
               sfondo={sfondo}
               selezionato={selezionato}
               onSeleziona={setSelezionato}

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type { LuogoMappa } from "@catasto/shared";
-import { raggio } from "./lib/mappa";
 import { CITTA, ZOOM_CITTA, type Citta } from "./lib/citta";
 import type { Punto } from "./lib/gonfaloni";
 import { RIGATURA } from "./lib/zone";
@@ -58,6 +57,8 @@ export interface ZonaSullaMappa {
   id: number;
   nome: string;
   fuochi: number;
+  /** Numero con la sua unità, da scrivere accanto al nome. */
+  conteggio: string;
   colore: string;
   confine: Punto[];
   /** Dove scrivere il nome. */
@@ -84,7 +85,6 @@ export interface CittaSullaMappa {
   /** Numero già formattato e nome accessibile del simbolo. */
   numero: string;
   etichettaSimbolo: string;
-  fmt: (n: number) => string;
 }
 
 /** Richiesta di inquadratura: ogni nuovo oggetto è una nuova richiesta. */
@@ -94,6 +94,10 @@ interface Props {
   luoghi: LuogoMappa[];
   /** Colore concreto (#rrggbb) di ogni luogo. */
   colore: (l: LuogoMappa) => string;
+  /** Raggio in pixel del cerchio di ogni luogo. */
+  raggio: (l: LuogoMappa) => number;
+  /** Numero con la sua unità, da scrivere accanto al nome del luogo. */
+  conteggio: (l: LuogoMappa) => string;
   sfondo: Sfondo;
   selezionato: number | null;
   onSeleziona: (id: number) => void;
@@ -177,7 +181,7 @@ const NESSUNA: CittaSullaMappa[] = [];
  * OpenStreetMap o Inghirami. La mappa si crea una volta; luoghi, colori e
  * fondo si aggiornano senza ricrearla.
  */
-export default function MappaLeaflet({ luoghi, colore, sfondo, selezionato, onSeleziona, coloreSelezione, etichetta, centraSu, onStatoSfondo, onMenu, onMuovi, suggerimento, citta = NESSUNA, inquadra, onDentro, onApriCitta }: Props) {
+export default function MappaLeaflet({ luoghi, colore, raggio, conteggio, sfondo, selezionato, onSeleziona, coloreSelezione, etichetta, centraSu, onStatoSfondo, onMenu, onMuovi, suggerimento, citta = NESSUNA, inquadra, onDentro, onApriCitta }: Props) {
   const contenitore = useRef<HTMLDivElement>(null);
   const mappa = useRef<L.Map | null>(null);
   const strati = useRef<{ osm: L.TileLayer; inghirami: L.TileLayer.WMS; cerchi: L.LayerGroup; zone: L.LayerGroup } | null>(null);
@@ -315,7 +319,7 @@ export default function MappaLeaflet({ luoghi, colore, sfondo, selezionato, onSe
           })
           .on("mouseover", (e) => (e.target as L.Polygon).setStyle({ fillOpacity: Math.min(0.9, pieno + 0.18) }))
           .on("mouseout", (e) => (e.target as L.Polygon).setStyle({ fillOpacity: pieno }))
-          .bindTooltip(() => targhetta(`${z.nome} · ${z.senzaDati ?? c.fmt(z.fuochi)}`, z.fuochi > 0 ? suggerimento : undefined), { sticky: true, direction: "top" })
+          .bindTooltip(() => targhetta(`${z.nome} · ${z.senzaDati ?? z.conteggio}`, z.fuochi > 0 ? suggerimento : undefined), { sticky: true, direction: "top" })
           .addTo(strato);
       }
       if (c.bordi) L.polyline(c.bordi, { ...stile, color: "#ffffff", weight: 4, interactive: false }).addTo(strato);
@@ -341,11 +345,11 @@ export default function MappaLeaflet({ luoghi, colore, sfondo, selezionato, onSe
     if (!s) return;
     s.cerchi.clearLayers();
     // Dal più grande al più piccolo: i luoghi piccoli restano cliccabili sopra i grandi.
-    for (const l of [...luoghi].sort((a, b) => b.fuochi - a.fuochi)) {
+    for (const l of [...luoghi].sort((a, b) => raggio(b) - raggio(a))) {
       const c = colore(l);
       const scelto = l.id === selezionato;
       L.circleMarker([l.lat, l.lng], {
-        radius: raggio(l.fuochi),
+        radius: raggio(l),
         color: scelto ? coloreSelezione : c,
         weight: scelto ? 3 : 1,
         fillColor: c,
@@ -357,10 +361,10 @@ export default function MappaLeaflet({ luoghi, colore, sfondo, selezionato, onSe
           (e.target as L.CircleMarker).closeTooltip();
           onMenuRef.current?.(l, e.containerPoint);
         })
-        .bindTooltip(() => targhetta(`${l.nome} · ${l.fuochi}`, suggerimento), { direction: "top" })
+        .bindTooltip(() => targhetta(`${l.nome} · ${conteggio(l)}`, suggerimento), { direction: "top" })
         .addTo(s.cerchi);
     }
-  }, [luoghi, colore, selezionato, coloreSelezione, suggerimento]);
+  }, [luoghi, colore, raggio, conteggio, selezionato, coloreSelezione, suggerimento]);
 
   return (
     <>

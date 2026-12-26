@@ -5,7 +5,7 @@ import { dentroPoligono, type Punto } from "./gonfaloni";
 import { CITTA_A_CAPPELLE, NOMI_CITTA_A_CAPPELLE, cittaDelQuartiere, cittaDellaCappella, conPosizionePropria, quartiereDelLuogo, quartieriConDati } from "./cappelle";
 
 const luogo = (id: number, fuochi: number, extra: Partial<LuogoMappa> = {}): LuogoMappa => ({
-  id, fuochi, lat: 43.7167, lng: 10.4, certezza: "solo_piviere", nome: `Cap. ${id}`, piviere: null, serie: "Città di Pisa", nome_moderno: null,
+  id, fuochi, bocche: fuochi * 4, lat: 43.7167, lng: 10.4, certezza: "solo_piviere", nome: `Cap. ${id}`, piviere: null, serie: "Città di Pisa", nome_moderno: null,
   imponibile_medio: 100, quota_mestiere: 0, quota_migrazione: 0, ampiezza_media: 4, ...extra,
 });
 
@@ -101,11 +101,11 @@ describe("quartieri di Pisa e di Pistoia", () => {
   });
 
   it("separa le cappelle fuori dalle mura; chi non ha fuochi resta a zero", () => {
-    const dati = { fuochi: 58, fuori_mura: 18, senza_quartiere: 0, quartieri: [{ id: 20, fuochi: 40, imponibile_medio: 175, quota_mestiere: 0, quota_migrazione: 0, ampiezza_media: 4 }] };
+    const dati = { fuochi: 58, bocche: 232, fuori_mura: 18, bocche_fuori_mura: 72, senza_quartiere: 0, bocche_senza_quartiere: 0, quartieri: [{ id: 20, fuochi: 40, bocche: 160, imponibile_medio: 175, quota_mestiere: 0, quota_migrazione: 0, ampiezza_media: 4 }] };
     const [kinzica, ponte] = quartieriConDati("pisa", dati, [luogo(1314, 40), luogo(1325, 18)]);
     expect(kinzica).toMatchObject({ nome: "Kinzica", fuochi: 40, fuochi_fuori: 18 });
     expect(kinzica.cappelle.map((l) => l.id)).toEqual([1314]);
-    expect(ponte).toMatchObject({ fuochi: 0, imponibile_medio: null, cappelle: [] });
+    expect(ponte).toMatchObject({ fuochi: 0, bocche: 0, imponibile_medio: null, cappelle: [] });
   });
 
   it("resta un cerchio solo la cappella fuori dalle mura con una posizione sua", () => {

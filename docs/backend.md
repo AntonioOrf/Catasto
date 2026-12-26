@@ -5,7 +5,7 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-03` |
-| Versione | 2.18 |
+| Versione | 2.19 |
 | Data | 2026-12-26 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -473,16 +473,18 @@ Un punto per luogo (`id_registrazione`) con gli aggregati dei fuochi della ricer
     { "id": 969, "lat": 43.59933, "lng": 11.572767, "certezza": "sicura",
       "nome": "Pop. S. Lorenzo a Persignano", "piviere": "Piv. di Gropina (I)",
       "serie": "Contado Fiorentino", "nome_moderno": "PERSIGNANO",
-      "fuochi": 21, "imponibile_medio": 18.4286, "quota_mestiere": 0.2381,
+      "fuochi": 21, "bocche": 84, "imponibile_medio": 18.4286, "quota_mestiere": 0.2381,
       "quota_migrazione": 0.1429, "ampiezza_media": 4,
       "filtro": { "serie": 3, "quartiere": 7, "piviere": 60, "popolo": 512 } }
   ],
   "fuochi": 60976,
-  "non_localizzati": { "fuochi": 13534, "luoghi": 208 },
+  "bocche": 268000,
+  "non_localizzati": { "fuochi": 13534, "bocche": 52800, "luoghi": 208 },
   "disponibile": true
 }
 ```
 
+- `bocche`: membri registrati nei fuochi, capofamiglia compreso (righe di `parenti`); un fuoco senza membri ne aggiunge zero. È un conteggio della fonte, non una stima della popolazione. Accompagna `fuochi` in ogni totale (`bocche_per_serie`, `bocche_fuori_mura`, `bocche_senza_quartiere`); i valori degli esempi sono inventati.
 - `quota_mestiere`: fuochi con mestiere diverso da «non specificato»; `quota_migrazione`: fuochi con un codice di immigrazione diverso da «Non specificato» (provenienza o residenza altrove); `ampiezza_media`: membri registrati per fuoco, compresi i fuochi senza membri.
 - I luoghi senza coordinate (`non_trovata`, o assenti da `luoghi_geo`) non compaiono in `luoghi` ma sono contati in `non_localizzati`.
 - Senza la tabella `luoghi_geo` la risposta ha `disponibile: false` e nessun luogo, invece di un errore.
@@ -493,9 +495,9 @@ Con la città di Firenze la risposta ha anche `firenze`, i fuochi per gonfalone 
 ```json
 {
   "firenze": {
-    "fuochi": 10004, "senza_gonfalone": 1, "luoghi": 48,
+    "fuochi": 10004, "bocche": 38000, "senza_gonfalone": 1, "luoghi": 48,
     "gonfaloni": [
-      { "id": 16, "fuochi": 570, "per_serie": [549, 10, 11], "imponibile_medio": 512.4,
+      { "id": 16, "fuochi": 570, "bocche": 2223, "per_serie": [549, 10, 11], "bocche_per_serie": [2141, 39, 43], "imponibile_medio": 512.4,
         "quota_mestiere": 0.41, "quota_migrazione": 0.02, "ampiezza_media": 3.9 }
     ]
   }
@@ -515,9 +517,10 @@ Per la città di Pisa (serie 18) c'è `pisa`, i fuochi per quartiere:
 ```json
 {
   "pisa": {
-    "fuochi": 1751, "fuori_mura": 161, "senza_quartiere": 61,
+    "fuochi": 1751, "bocche": 7700, "fuori_mura": 161, "bocche_fuori_mura": 710,
+    "senza_quartiere": 61, "bocche_senza_quartiere": 250,
     "quartieri": [
-      { "id": 20, "fuochi": 596, "imponibile_medio": 261.2,
+      { "id": 20, "fuochi": 596, "bocche": 2622, "imponibile_medio": 261.2,
         "quota_mestiere": 0.61, "quota_migrazione": 0.34, "ampiezza_media": 4.4 }
     ]
   }
@@ -1070,3 +1073,4 @@ L'import è transazionale e rifiuta il file intero se una riga è incoerente (ce
 | 2.16 | 2026-12-25 | Antonio Orfitelli | Posizione delle otto porte di Prato: migrazione `021` (§ 11.4), test (§ 10.3) |
 | 2.17 | 2026-12-26 | Antonio Orfitelli | Posizione di 22 luoghi del contado di Prato: migrazione `022` (§ 11.4), test (§ 10.3) |
 | 2.18 | 2026-12-26 | Antonio Orfitelli | Mappa: blocco `pistoia` con i fuochi per quartiere (§ 4.18) |
+| 2.19 | 2026-12-26 | Antonio Orfitelli | Mappa: `bocche` accanto a `fuochi` in ogni totale (§ 4.18) |
