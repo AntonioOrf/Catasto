@@ -32,7 +32,7 @@ describe("quartieri di Pisa e di Pistoia", () => {
     }
   });
 
-  // Posizione attuale delle chiese (Wikidata, OpenStreetMap), quartiere del catasto.
+  // Posizione delle chiese (Wikidata, OpenStreetMap; per Pistoia ricontrollata, docs/frontend.md § 6.11), quartiere del catasto.
   // Di San Michele in Bonaccio (1555), a Pistoia, si conosce solo la via.
   const CHIESE: [nome: string, id: number, dove: Punto][] = [
     ["San Martino", 1314, [43.71275, 10.40475]],
