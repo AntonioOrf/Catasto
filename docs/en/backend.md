@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-03` |
-| Version | 2.22 |
+| Version | 2.23 |
 | Date | 2026-12-26 |
 | Status | Approved |
 | Classification | Public |
@@ -68,7 +68,8 @@ backend-catasto/
 │   ├── 022_posizione_contado_prato.sql # 22 places in the Prato countryside (§ 11.4)
 │   ├── 023_posizione_tutto_il_contado.sql # 238 places, the whole map rechecked (§ 11.4)
 │   ├── 024_posizione_firenze_san_miniato.sql # 27 places, gates of Florence and San Miniato (§ 11.4)
-│   └── 025_nomi_tagliati_brunellesco.sql # Brunellesco, cut to 10 letters in three households (§ 8.2)
+│   ├── 025_nomi_tagliati_brunellesco.sql # Brunellesco, cut to 10 letters in three households (§ 8.2)
+│   └── 026_nome_giovanni_antellini.sql # Giovanni Antellini, transcribed as Rutellini (§ 8.3)
 └── src/
     ├── server.ts                  # Express bootstrap: helmet, CORS, rate limit, routes, /health
     ├── config/db.ts               # mysql2 pool (connectionLimit 50, optional TLS)
@@ -830,6 +831,12 @@ Migration `025` completes **Brunellesco** in households 7696, 8232 and 8242. The
 
 Migration `025` alters a dump table too: after a reimport, the caution about `014` applies (§ 8.1).
 
+### 8.3 Names corrected from a report
+
+Accepting a wrong-data report only changes its status: the data is corrected by a migration, which checks the expected value before changing it.
+
+Migration `026` corrects household 55915 (Montagna di Pistoia, Com. Piteglio, vol. 265, fol. 536): `GIOVANNI RUTELLINI` becomes `GIOVANNI ANTELLINI`. After a reimport of the dump, the caution about `014` applies (§ 8.1).
+
 ---
 
 ## 9. Environment variables
@@ -904,7 +911,7 @@ npm run test:integration -w catasto-backend
 
 The tests in `segnalazioni.test.ts` create a location report on a place of the test dump, check the stored current position and that accepting it leaves `luoghi_geo` unchanged, and that a non-existent place gives `400`. `correzione-luoghi.test.ts` runs migrations `012` and `013`, also twice in a row, on temporary tables holding the dump rows they concern.
 
-`eta-codici.test.ts` runs migration `014`, also twice in a row, on temporary tables holding the codes and labels of the real dump. `nomi-tagliati.test.ts` does the same with `025` and checks that only the three expected names change.
+`eta-codici.test.ts` runs migration `014`, also twice in a row, on temporary tables holding the codes and labels of the real dump. `nomi-tagliati.test.ts` does the same with `025` and checks that only the three expected names change, `nome-giovanni-antellini.test.ts` with `026` and its single household.
 
 `posizione-san-miniato.test.ts` runs migration `015` on the real coordinates of `007` and `011`, in a temporary table, and checks that only the 19 expected places move. `posizione-luoghi-sbagliati.test.ts` does the same with `016` and its 55 places, with `017` and its 72, with `018` and its 92, with `019` and its 46 and with `020` and its 140.
 
@@ -1091,3 +1098,4 @@ The import is transactional and rejects the whole file if a row is inconsistent 
 | 2.20 | 2026-12-26 | Antonio Orfitelli | Position of 27 places, gates of Florence and San Miniato: migration `024` (§ 11.4), tests (§ 10.3) |
 | 2.21 | 2026-12-26 | Antonio Orfitelli | Map: `bocche` next to `fuochi` in every total (§ 4.18) |
 | 2.22 | 2026-12-26 | Antonio Orfitelli | Brunellesco, name cut to 10 letters in three households: migration `025` (§ 8.2), test (§ 10.3) |
+| 2.23 | 2026-12-26 | Antonio Orfitelli | Giovanni Antellini, transcribed as Rutellini in household 55915: migration `026` (§ 8.3), test (§ 10.3) |
