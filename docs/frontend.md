@@ -5,7 +5,7 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-04` |
-| Versione | 2.14 |
+| Versione | 2.15 |
 | Data | 2026-12-26 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -285,7 +285,7 @@ Dopo l'invio compare la conferma "verificata dalla redazione": nulla viene pubbl
 
 **Collegamenti alla mappa.** Nella Consultazione il link **Vedi sulla mappa**, accanto alle schede Tabella e Statistiche, apre la mappa con la ricerca corrente (`urlMappa`: filtri semplici o AST; ordinamento e raccolta esclusi). Nella scheda del fuoco il link **Luogo sulla mappa** apre `/mappa?luogo=<id_registrazione>` (`urlLuogo`), se il fuoco ha un luogo.
 
-**Fuochi o bocche** (`Misura` in `lib/mappa.ts`). Lo switch **Conta** passa dai fuochi alle bocche, cioè ai membri registrati, capofamiglia compreso. Cambiano la grandezza dei cerchi, i numeri accanto ai nomi, i totali e le quote delle città, i conteggi per certezza e l'ordine degli elenchi. Restano in fuochi la soglia minima, così le due viste mostrano gli stessi luoghi, e **Mostra i fuochi**, che apre un elenco di famiglie. I cerchi delle bocche sono divisi per 4,4, le persone per fuoco in tutto il catasto: nelle due misure occupano circa la stessa area, e crescono solo dove le famiglie sono più grandi. Se il backend non dà `bocche`, lo switch non compare.
+**Fuochi o bocche** (`Misura` in `lib/mappa.ts`). Lo switch **Fuochi / Bocche**, una levetta (`role="switch"`) con le due parole ai lati, passa dai fuochi alle bocche, cioè ai membri registrati, capofamiglia compreso. Cambiano la grandezza dei cerchi, i numeri accanto ai nomi, i totali e le quote delle città, i conteggi per certezza e l'ordine degli elenchi. Restano in fuochi la soglia minima, così le due viste mostrano gli stessi luoghi, e **Mostra i fuochi**, che apre un elenco di famiglie. I cerchi delle bocche sono divisi per 4,4, le persone per fuoco in tutto il catasto: nelle due misure occupano circa la stessa area, e crescono solo dove le famiglie sono più grandi. Se il backend non dà `bocche`, lo switch non compare.
 
 **Limiti della mappa** (`LIMITI` in `MappaLeaflet.tsx`). La mappa resta sulla Toscana: non si trascina oltre i confini della regione e non si allontana più di quanto serve a vederla intera. Lo zoom minimo dipende dalla misura del riquadro e si ricalcola quando cambia; se il riquadro è più largo della regione, ai lati si vedono i territori vicini. Un luogo fuori da questi limiti non sarebbe raggiungibile: per localizzarne uno vanno allargati.
 
@@ -496,3 +496,4 @@ I problemi emersi dalla revisione di settembre 2026 sono stati corretti (storico
 | 2.12 | 2026-12-26 | Antonio Orfitelli | Mappa: Pistoia per quartiere, pannello comune a Pisa e Pistoia (§ 6.11) |
 | 2.13 | 2026-12-26 | Antonio Orfitelli | Mappa: limiti sulla Toscana (§ 6.11) |
 | 2.14 | 2026-12-26 | Antonio Orfitelli | Mappa: switch fra fuochi e bocche (§ 6.11) |
+| 2.15 | 2026-12-26 | Antonio Orfitelli | Mappa: switch fra fuochi e bocche su una riga sola (§ 6.11) |

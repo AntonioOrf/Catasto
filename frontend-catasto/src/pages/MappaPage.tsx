@@ -517,22 +517,31 @@ export default function MappaPage() {
         </Link>
       </div>
     );
+  // La parola attiva è in grassetto; la copia nascosta ne tiene il posto, così la levetta non si sposta.
+  const parolaMisura = (m: MisuraMappa) => (
+    <span className={`grid ${chiave === m ? "font-semibold" : "text-text-accent"}`}>
+      {t(`measure_${m}`)}
+      <span aria-hidden="true" className="invisible h-0 font-semibold">
+        {t(`measure_${m}`)}
+      </span>
+    </span>
+  );
   const scegliMisura = conBocche && (
-    <fieldset className="flex flex-col gap-1.5">
-      <legend className="text-sm font-semibold mb-1">{t("measure")}</legend>
-      <div className="grid grid-cols-2 border border-border-strong rounded-ui overflow-hidden bg-bg-card">
-        {MISURE_MAPPA.map((m) => (
-          <label
-            key={m}
-            className="min-h-11 lg:min-h-10 flex items-center justify-center text-sm cursor-pointer hover:bg-item-hover has-[:checked]:bg-item-selected has-[:checked]:text-text-inverted has-[:checked]:font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-primary"
-          >
-            <input type="radio" name="mappa-misura" className="sr-only" checked={chiave === m} onChange={() => setMisuraScelta(m)} />
-            {t(`measure_${m}`)}
-          </label>
-        ))}
-      </div>
-      {chiave === "bocche" && <p className="text-xs text-text-accent">{t("measureNote")}</p>}
-    </fieldset>
+    <div>
+      <label className="-my-2 min-h-11 inline-flex items-center gap-2.5 cursor-pointer">
+        {parolaMisura("fuochi")}
+        <input
+          type="checkbox"
+          role="switch"
+          aria-label={t("measureSwitch")}
+          checked={chiave === "bocche"}
+          onChange={(e) => setMisuraScelta(e.target.checked ? "bocche" : "fuochi")}
+          className="appearance-none relative w-9.5 h-5 flex-shrink-0 rounded-full bg-item-selected cursor-pointer after:absolute after:top-[3px] after:left-[3px] after:size-3.5 after:rounded-full after:bg-text-inverted after:transition-transform motion-reduce:after:transition-none checked:after:translate-x-[18px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        />
+        {parolaMisura("bocche")}
+      </label>
+      {chiave === "bocche" && <p className="mt-2 text-xs text-text-accent">{t("measureNote")}</p>}
+    </div>
   );
   const coloraPer = (
     <div className="flex flex-col gap-1">
