@@ -1,10 +1,10 @@
 import {
   CAPPELLE_FUORI_MURA_PISA,
+  type CittaPerQuartiereMappa,
   type FirenzeMappa,
   type FiltroLuogo,
   type LuogoMappa,
   type MappaLuoghi,
-  type PisaMappa,
   type QueryGroup,
   type ZonaMappa,
 } from "@catasto/shared";
@@ -136,22 +136,31 @@ export function componiFirenze(aggregati: AggregatoLuogo[], perId: Map<number, G
   return { ...totale, gonfaloni: gonfaloni.sort(perFuochi) };
 }
 
-/** Città di Pisa, e i suoi quartieri: Kinzica, Ponte, Mezzo, Fuori Porta (`id_quartiere`). */
-const SERIE_PISA = 18;
-const QUARTIERI_PISA = [20, 21, 22, 23];
+interface CittaPerQuartiere {
+  serie: number;
+  /** `id_quartiere` dei quartieri che stanno in un posto della città. */
+  quartieri: readonly number[];
+  /** Cappelle (`id_registrazione`) fuori dalle mura. */
+  fuoriMura: readonly number[];
+}
 
-/** Fuochi di Pisa sommati per quartiere; le cappelle fuori dalle mura restano a parte. */
-export function componiPisa(aggregati: AggregatoLuogo[], perId: Map<number, GeoLuogo>): PisaMappa {
+/** Kinzica, Ponte, Mezzo, Fuori Porta. */
+const PISA: CittaPerQuartiere = { serie: 18, quartieri: [20, 21, 22, 23], fuoriMura: CAPPELLE_FUORI_MURA_PISA };
+/** Porta Caldatica, Porta Sant'Andrea, Porta Guidi, Porta Lucchese. */
+const PISTOIA: CittaPerQuartiere = { serie: 20, quartieri: [27, 28, 29, 30], fuoriMura: [] };
+
+/** Fuochi della città sommati per quartiere; le cappelle fuori dalle mura restano a parte. */
+function componiPerQuartiere(citta: CittaPerQuartiere, aggregati: AggregatoLuogo[], perId: Map<number, GeoLuogo>): CittaPerQuartiereMappa {
   const gruppi = new Map<number, AggregatoLuogo[]>();
   const totale = { fuochi: 0, fuori_mura: 0, senza_quartiere: 0 };
   for (const a of aggregati) {
     const livelli = perId.get(a.id)?.livelli;
-    if (livelli?.serie !== SERIE_PISA) continue;
+    if (livelli?.serie !== citta.serie) continue;
     totale.fuochi += a.fuochi;
     const { quartiere } = livelli;
-    if (CAPPELLE_FUORI_MURA_PISA.includes(a.id)) totale.fuori_mura += a.fuochi;
-    // «Cittadini salvatici» nel database è un quartiere, ma non sta in nessun posto della città.
-    else if (quartiere === undefined || !QUARTIERI_PISA.includes(quartiere)) totale.senza_quartiere += a.fuochi;
+    if (citta.fuoriMura.includes(a.id)) totale.fuori_mura += a.fuochi;
+    // A Pisa «Cittadini salvatici» nel database è un quartiere, ma non sta in nessun posto della città.
+    else if (quartiere === undefined || !citta.quartieri.includes(quartiere)) totale.senza_quartiere += a.fuochi;
     else gruppi.set(quartiere, [...(gruppi.get(quartiere) ?? []), a]);
   }
   return { ...totale, quartieri: [...gruppi].map(([id, righe]) => sommaZona(id, righe)).sort(perFuochi) };
@@ -197,7 +206,9 @@ export function componiMappa(aggregati: AggregatoLuogo[], luoghi: GeoLuogo[], di
     fuochi,
     non_localizzati: nonLocalizzati,
     firenze: conCitta ? componiFirenze(aggregati, perId) : undefined,
-    pisa: conCitta ? componiPisa(aggregati, perId) : undefined,
+    pisa: conCitta ? componiPerQuartiere(PISA, aggregati, perId) : undefined,
+    // La 012 non tocca Pistoia: i suoi numeri sono giusti anche senza.
+    pistoia: componiPerQuartiere(PISTOIA, aggregati, perId),
     disponibile,
   };
 }

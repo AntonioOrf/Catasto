@@ -131,6 +131,21 @@ describe("Pisa per quartiere", () => {
   });
 });
 
+describe("Pistoia per quartiere", () => {
+  const cappella = (id: number, quartiere: number) => geo(id, { livelli: { serie: 20, quartiere, popolo: id } });
+
+  it("somma le cappelle di ogni porta, anche senza la migrazione 012", () => {
+    const m = componiMappa(
+      [agg(1549, 40), agg(1550, 10), agg(1551, 100), agg(1, 5)],
+      [cappella(1549, 29), cappella(1550, 29), cappella(1551, 30), geo(1)],
+      true,
+    );
+    expect(m.pistoia).toMatchObject({ fuochi: 150, fuori_mura: 0, senza_quartiere: 0 });
+    expect(m.pistoia?.quartieri.map((q) => [q.id, q.fuochi])).toEqual([[30, 100], [29, 50]]);
+    expect(m.pisa).toBeUndefined();
+  });
+});
+
 describe("filtriDeiLuoghi", () => {
   it("dà i livelli che isolano il luogo e tace quando prenderebbero anche altri fuochi", () => {
     const f = filtriDeiLuoghi([
