@@ -199,7 +199,11 @@ describe("pagina della mappa", () => {
 });
 
 describe("fuochi o bocche", () => {
-  const conta = (nome: "Fuochi" | "Bocche") => fireEvent.click(screen.getByRole("radio", { name: nome }));
+  const leva = () => screen.getByRole<HTMLInputElement>("switch", { name: "Conta le bocche invece dei fuochi" });
+  const conta = (misura: "Fuochi" | "Bocche") => {
+    fireEvent.click(leva());
+    expect(leva().checked).toBe(misura === "Bocche");
+  };
 
   beforeEach(() => {
     risposta.dati = null;
@@ -213,6 +217,7 @@ describe("fuochi o bocche", () => {
     renderPagina();
     expect(ricevuti.ids).toEqual([1, 2, 3]);
     expect(ricevuti.conteggi[0]).toBe("60 fuochi");
+    expect(leva().checked).toBe(false);
     conta("Bocche");
     expect(ricevuti.ids).toEqual([2, 1, 3]);
     expect(ricevuti.conteggi).toEqual(["270 bocche", "252 bocche", "20 bocche"]);
@@ -249,7 +254,7 @@ describe("fuochi o bocche", () => {
   it("se il server non dà le bocche lo switch non c'è", () => {
     risposta.dati = { ...DATI, bocche: undefined };
     renderPagina();
-    expect(screen.queryByRole("radio", { name: "Bocche" })).toBeNull();
+    expect(screen.queryByRole("switch")).toBeNull();
     expect(screen.getByText("83% dei fuochi in mappa")).toBeTruthy();
   });
 });
