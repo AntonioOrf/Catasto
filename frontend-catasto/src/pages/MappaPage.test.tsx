@@ -18,13 +18,14 @@ const ricevuti = vi.hoisted(() => ({
   pisa: null as null | { numero: string; scelto: number | null; zone: { nome: string; fuochi: number }[]; onMenu: (id: number, punto: { x: number; y: number }) => void },
   volterra: null as null | { numero: string; scelto: number | null; zone: { nome: string; fuochi: number }[]; onMenu: (id: number, punto: { x: number; y: number }) => void },
   sanMiniato: null as null | { numero: string; scelto: number | null; zone: { id: number; nome: string; fuochi: number; senzaDati?: string }[]; onScegli: (id: number) => void },
-  onDentro: (() => {}) as (dentro: "firenze" | "pisa" | "volterra" | "sanMiniato" | null) => void,
+  prato: null as null | { numero: string; scelto: number | null; zone: { nome: string; fuochi: number }[] },
+  onDentro: (() => {}) as (dentro: "firenze" | "pisa" | "volterra" | "sanMiniato" | "prato" | null) => void,
   destro: (() => {}) as (id: number) => void,
 }));
 vi.mock("../features/mappa/MappaLeaflet", () => ({
   default: ({ luoghi, centraSu, selezionato, citta, inquadra, onDentro, onMenu }: { luoghi: { id: number }[]; onMenu: (l: unknown, punto: { x: number; y: number }) => void; centraSu?: unknown; selezionato: number | null; citta: { citta: string }[] } & Pick<typeof ricevuti, "inquadra" | "onDentro">) => {
     const vista = (nome: string) => citta.find((c) => c.citta === nome) ?? null;
-    Object.assign(ricevuti, { firenze: vista("firenze"), pisa: vista("pisa"), volterra: vista("volterra"), sanMiniato: vista("sanMiniato"), inquadra, onDentro, destro: (id: number) => onMenu(luoghi.find((l) => l.id === id), { x: 100, y: 50 }) });
+    Object.assign(ricevuti, { firenze: vista("firenze"), pisa: vista("pisa"), volterra: vista("volterra"), sanMiniato: vista("sanMiniato"), prato: vista("prato"), inquadra, onDentro, destro: (id: number) => onMenu(luoghi.find((l) => l.id === id), { x: 100, y: 50 }) });
     ricevuti.ids = luoghi.map((l) => l.id);
     ricevuti.centraSu = centraSu ?? null;
     ricevuti.selezionato = selezionato;
@@ -600,5 +601,48 @@ describe("San Miniato per terziere", () => {
     fireEvent.click(screen.getByRole("button", { name: "Vil. Selva (4)" }));
     expect(ricevuti.selezionato).toBe(117);
     expect(screen.getByRole("button", { name: "Mostra i fuochi (4)" })).toBeTruthy();
+  });
+});
+
+describe("Prato per porta", () => {
+  const luogo = (id: number, nome: string, fuochi: number, extra = {}): MappaLuoghi["luoghi"][number] => ({
+    id, nome, fuochi, lat: 43.880622, lng: 11.096792, certezza: "solo_piviere", piviere: "Città e sobborghi di Prato", serie: "Contado Fiorentino", nome_moderno: null,
+    imponibile_medio: 100, quota_mestiere: 0, quota_migrazione: 0, ampiezza_media: 4, filtro: { serie: 2, popolo: id }, ...extra,
+  });
+
+  beforeEach(() => {
+    risposta.dati = {
+      ...DATI,
+      fuochi: 170,
+      luoghi: [
+        ...DATI.luoghi,
+        luogo(619, "Pop. Travaglio", 30),
+        // Una porta messa per errore fuori città entra comunque nella sua zona.
+        luogo(621, "Pop. Leone o Fuia", 10, { lat: 43.823705, lng: 11.090226, certezza: "localita" }),
+        luogo(653, "Vil. S. Giusto", 5, { piviere: "Contado di Prato" }),
+      ],
+    };
+    ricevuti.inquadra = null;
+    url.search = "?luogo=621";
+    url.hash = "";
+  });
+
+  it("le porte non sono cerchi ma zone, e ?luogo= apre la città con la scheda della porta", () => {
+    renderPagina();
+    expect(ricevuti.ids).toEqual([1, 2, 3, 653]);
+    expect(ricevuti.prato).toMatchObject({ numero: "40", scelto: 621 });
+    expect(ricevuti.prato?.zone).toHaveLength(8);
+    expect(ricevuti.inquadra).toEqual({ cosa: "prato" });
+    act(() => ricevuti.onDentro("prato"));
+    expect(screen.getByText(/fuochi, 25% della città/)).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Confini delle porte" })).toBeTruthy();
+    expect((screen.getByLabelText("Colora per") as HTMLSelectElement).selectedOptions[0].textContent).toBe("Porta");
+  });
+
+  it("i luoghi del contado senza posizione stanno nel pannello, non sopra le zone", () => {
+    renderPagina();
+    act(() => ricevuti.onDentro("prato"));
+    expect(ricevuti.ids).toEqual([1, 2, 3]);
+    expect(screen.getByRole("button", { name: "Vil. S. Giusto (5)" })).toBeTruthy();
   });
 });
