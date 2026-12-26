@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-03` |
-| Version | 2.21 |
+| Version | 2.22 |
 | Date | 2026-12-26 |
 | Status | Approved |
 | Classification | Public |
@@ -67,7 +67,8 @@ backend-catasto/
 │   ├── 021_posizione_porte_prato.sql # the eight gates of Prato (§ 11.4)
 │   ├── 022_posizione_contado_prato.sql # 22 places in the Prato countryside (§ 11.4)
 │   ├── 023_posizione_tutto_il_contado.sql # 238 places, the whole map rechecked (§ 11.4)
-│   └── 024_posizione_firenze_san_miniato.sql # 27 places, gates of Florence and San Miniato (§ 11.4)
+│   ├── 024_posizione_firenze_san_miniato.sql # 27 places, gates of Florence and San Miniato (§ 11.4)
+│   └── 025_nomi_tagliati_brunellesco.sql # Brunellesco, cut to 10 letters in three households (§ 8.2)
 └── src/
     ├── server.ts                  # Express bootstrap: helmet, CORS, rate limit, routes, /health
     ├── config/db.ts               # mysql2 pool (connectionLimit 50, optional TLS)
@@ -821,6 +822,14 @@ In searches, averages and the pyramid, 81, 91 and 99 count as numbers. Migration
 
 > **Caution** — Migration `014` alters dump tables. If the dump is reimported while keeping `schema_migrations`, the codes come back and the runner skips the migration: delete its row (`DELETE FROM schema_migrations WHERE name = '014_eta_codici_speciali.sql';`) and run `db:migrate` again. Running it again is safe.
 
+### 8.2 Names cut to 10 letters
+
+`Nome_Fuoco` joins given name, patronymic and surname. In the dump the first two almost always stop at 10 letters, and longer ones are cut: `FILIPPO BRUNELLESC` is Filippo di Brunellesco, the architect. The column is not the cause (`varchar(255)`).
+
+Migration `025` completes **Brunellesco** in households 7696, 8232 and 8242. The other names stay as in the source: 128 forms end in a consonant (`BALDASSARR`, `GIOVANNELL`) and are certainly cut, but the missing vowel is not always certain. Those cut after a vowel cannot be told apart from complete 10-letter names.
+
+Migration `025` alters a dump table too: after a reimport, the caution about `014` applies (§ 8.1).
+
 ---
 
 ## 9. Environment variables
@@ -895,7 +904,7 @@ npm run test:integration -w catasto-backend
 
 The tests in `segnalazioni.test.ts` create a location report on a place of the test dump, check the stored current position and that accepting it leaves `luoghi_geo` unchanged, and that a non-existent place gives `400`. `correzione-luoghi.test.ts` runs migrations `012` and `013`, also twice in a row, on temporary tables holding the dump rows they concern.
 
-`eta-codici.test.ts` runs migration `014`, also twice in a row, on temporary tables holding the codes and labels of the real dump.
+`eta-codici.test.ts` runs migration `014`, also twice in a row, on temporary tables holding the codes and labels of the real dump. `nomi-tagliati.test.ts` does the same with `025` and checks that only the three expected names change.
 
 `posizione-san-miniato.test.ts` runs migration `015` on the real coordinates of `007` and `011`, in a temporary table, and checks that only the 19 expected places move. `posizione-luoghi-sbagliati.test.ts` does the same with `016` and its 55 places, with `017` and its 72, with `018` and its 92, with `019` and its 46 and with `020` and its 140.
 
@@ -1081,3 +1090,4 @@ The import is transactional and rejects the whole file if a row is inconsistent 
 | 2.19 | 2026-12-26 | Antonio Orfitelli | The whole map rechecked, position of 238 places: migration `023` (§ 11.4), tests (§ 10.3) |
 | 2.20 | 2026-12-26 | Antonio Orfitelli | Position of 27 places, gates of Florence and San Miniato: migration `024` (§ 11.4), tests (§ 10.3) |
 | 2.21 | 2026-12-26 | Antonio Orfitelli | Map: `bocche` next to `fuochi` in every total (§ 4.18) |
+| 2.22 | 2026-12-26 | Antonio Orfitelli | Brunellesco, name cut to 10 letters in three households: migration `025` (§ 8.2), test (§ 10.3) |

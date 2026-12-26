@@ -5,7 +5,7 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-03` |
-| Versione | 2.21 |
+| Versione | 2.22 |
 | Data | 2026-12-26 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -67,7 +67,8 @@ backend-catasto/
 │   ├── 021_posizione_porte_prato.sql # le otto porte di Prato (§ 11.4)
 │   ├── 022_posizione_contado_prato.sql # 22 luoghi del contado di Prato (§ 11.4)
 │   ├── 023_posizione_tutto_il_contado.sql # 238 luoghi, tutta la mappa ricontrollata (§ 11.4)
-│   └── 024_posizione_firenze_san_miniato.sql # 27 luoghi, porte di Firenze e San Miniato (§ 11.4)
+│   ├── 024_posizione_firenze_san_miniato.sql # 27 luoghi, porte di Firenze e San Miniato (§ 11.4)
+│   └── 025_nomi_tagliati_brunellesco.sql # Brunellesco, tagliato a 10 lettere in tre fuochi (§ 8.2)
 └── src/
     ├── server.ts                  # bootstrap Express: helmet, CORS, rate limit, rotte, /health
     ├── config/db.ts               # pool mysql2 (connectionLimit 50, TLS opzionale)
@@ -818,6 +819,14 @@ Nella ricerca, nelle medie e nella piramide 81, 91 e 99 valgono come numeri. La 
 
 > **Attenzione** — La `014` modifica tabelle del dump. Se si reimporta il dump conservando `schema_migrations`, i codici tornano e il runner la salta: va cancellata la sua riga (`DELETE FROM schema_migrations WHERE name = '014_eta_codici_speciali.sql';`) e rilanciato `db:migrate`. Rieseguirla è sicuro.
 
+### 8.2 Nomi tagliati a 10 lettere
+
+`Nome_Fuoco` unisce prenome, patronimico e cognome. Nel dump i primi due si fermano quasi sempre a 10 lettere, e quelli più lunghi sono tagliati: `FILIPPO BRUNELLESC` è Filippo di Brunellesco, l'architetto. La colonna non c'entra (`varchar(255)`).
+
+La migrazione `025` completa **Brunellesco** nei fuochi 7696, 8232 e 8242. Gli altri nomi restano come nella fonte: 128 forme finiscono in consonante (`BALDASSARR`, `GIOVANNELL`) e sono di certo tagliate, ma la vocale mancante non è sempre sicura. Quelle tagliate dopo una vocale non si distinguono dai nomi interi di 10 lettere.
+
+Anche la `025` modifica una tabella del dump: dopo un reimport vale l'avvertenza della `014` (§ 8.1).
+
 ---
 
 ## 9. Variabili d'ambiente
@@ -892,7 +901,7 @@ npm run test:integration -w catasto-backend
 
 I test di `segnalazioni.test.ts` creano una segnalazione di localizzazione su un luogo del dump di prova, controllano la posizione attuale salvata e che accettarla non cambi `luoghi_geo`, e che un luogo inesistente dia `400`. `correzione-luoghi.test.ts` esegue le migrazioni `012` e `013`, anche due volte di seguito, su tabelle temporanee con le righe del dump che le riguardano.
 
-`eta-codici.test.ts` esegue la migrazione `014`, anche due volte di seguito, su tabelle temporanee con i codici e le etichette del dump reale.
+`eta-codici.test.ts` esegue la migrazione `014`, anche due volte di seguito, su tabelle temporanee con i codici e le etichette del dump reale. `nomi-tagliati.test.ts` fa lo stesso con la `025` e controlla che cambino solo i tre nomi attesi.
 
 `posizione-san-miniato.test.ts` esegue la migrazione `015` sulle coordinate vere della `007` e della `011`, in una tabella temporanea, e controlla che si spostino solo i 19 luoghi previsti. `posizione-luoghi-sbagliati.test.ts` fa lo stesso con la `016` e i suoi 55 luoghi, con la `017` e i suoi 72, con la `018` e i suoi 92, con la `019` e i suoi 46 e con la `020` e i suoi 140.
 
@@ -1078,3 +1087,4 @@ L'import è transazionale e rifiuta il file intero se una riga è incoerente (ce
 | 2.19 | 2026-12-26 | Antonio Orfitelli | Tutta la mappa ricontrollata, posizione di 238 luoghi: migrazione `023` (§ 11.4), test (§ 10.3) |
 | 2.20 | 2026-12-26 | Antonio Orfitelli | Posizione di 27 luoghi, porte di Firenze e San Miniato: migrazione `024` (§ 11.4), test (§ 10.3) |
 | 2.21 | 2026-12-26 | Antonio Orfitelli | Mappa: `bocche` accanto a `fuochi` in ogni totale (§ 4.18) |
+| 2.22 | 2026-12-26 | Antonio Orfitelli | Brunellesco, nome tagliato a 10 lettere in tre fuochi: migrazione `025` (§ 8.2), test (§ 10.3) |
