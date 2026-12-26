@@ -36,10 +36,11 @@ describe("migrazione 023: tutta la mappa ricontrollata", () => {
     1657, 1671, 1679, 1697, 1698, 1699, 1701, 1708, 1731,
   ];
   const LOCALITA = [
-    201, 214, 272, 328, 359, 381, 390, 391, 452, 509, 606, 689, 717, 783, 785, 830, 842, 852, 962,
-    1004,
+    214, 272, 359, 381, 390, 391, 509, 606, 689, 717, 783, 785, 830, 842, 852,
   ];
   const APPROSSIMATI = [117, 132, 143, 194, 196, 221, 478, 537, 591, 713, 769, 824, 932, 994, 1029, 1033];
+  /** Tavola mancante o luogo non riconoscibile sulle mappe del catasto ottocentesco. */
+  const SENZA_CASTORE = [152, 291, 326, 537, 591, 696, 769, 930, 932, 1493, 1610];
   const PRIMA = [
     "007_luoghi_geo_automatici.sql",
     "011_luoghi_geo_popoli.sql",
@@ -100,6 +101,10 @@ describe("migrazione 023: tutta la mappa ricontrollata", () => {
     expect(conCertezza(dopo, "approssimata")).toEqual(APPROSSIMATI);
     expect(conCertezza(dopo, "solo_piviere")).toEqual([930]);
     expect(conCertezza(dopo, "sicura")).toHaveLength(238 - LOCALITA.length - APPROSSIMATI.length - 1);
+  });
+
+  it("dichiara nella fonte i luoghi letti su CASTORE", () => {
+    expect(attesi.filter((id) => !dopo.get(id).fonte.endsWith("; CASTORE"))).toEqual(SENZA_CASTORE);
   });
 
   it("lascia sullo stesso punto solo le chiese dello stesso luogo", () => {
