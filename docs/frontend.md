@@ -330,8 +330,10 @@ Lo stemma è quello del Comune, in uso dalla prima metà del Trecento: rosso sem
 I confini stanno in `features/mappa/data/confini-quartieri-pistoia.json` (GeoJSON, `id` è `id_quartiere`). Non è stata trovata nessuna carta né descrizione dei limiti fra i quartieri: tutti quelli interni sono una ricostruzione, tratteggiata sulla carta. Passano sulle vie di oggi in modo che ogni chiesa cada nel quartiere che le dà il catasto; dove non ci sono chiese vicine sono solo un'ipotesi. Il bordo esterno segue in modo semplificato le mura di OpenStreetMap. `cappelle.test.ts` controlla 28 chiese, con la posizione presa da Wikidata, Wikipedia e OpenStreetMap. Restano tre dubbi:
 
 - San Michele in Bonaccio (1555) non è controllata: si sa solo che era in via degli Orafi, proprio lungo il confine fra Porta Lucchese e Porta Sant'Andrea.
-- Santa Maria «a Pietra Anselmi» (1542) è intesa come Santa Maria Presbiteri Anselmi, poi del Giglio. Il catasto la mette in Porta Sant'Andrea, un atto del 1256 in Porta Lucchese (P. Gualtieri, *Pistoia nei secoli XII-XIII*, tesi di dottorato, Università di Firenze, 2010, n. 176). La carta segue il catasto: per questo Porta Sant'Andrea ha una punta verso la Sala.
-- Santa Maria in Borgo (1546) è probabilmente Santa Liberata, in Borgo Bambini.
+- Santa Maria «a Pietra Anselmi» (1542) è Santa Maria Presbiteri Anselmi («del prete Anselmo»), poi del Giglio, [parrocchia dal Duecento](http://dati.san.beniculturali.it/SAN/produttore_SIUSA_san.cat.sogP.8420): il nome della banca dati è probabilmente una lettura sbagliata. Il catasto la mette in Porta Sant'Andrea, un atto del 1256 in Porta Lucchese (P. Gualtieri, *Pistoia nei secoli XII-XIII*, tesi di dottorato, Università di Firenze, 2010, n. 176). La carta segue il catasto: per questo Porta Sant'Andrea ha una punta verso la Sala.
+- San Vitale (1557) fu ricostruita nel 1610 per una nuova sistemazione urbanistica: il punto è quello della chiesa di oggi, quella del 1427 poteva essere poco lontano.
+
+Santa Maria in Borgo (1546) è Santa Liberata, che nel 1170 è detta [«Santa Maria in Borgo di Porta Guidi»](https://www.reportpistoia.com/santa-liberata-lex-chiesa-pistoiese-dai-molti-nomi/).
 
 Lo scaccato bianco e rosso dello stemma rappresenta Pistoia già nel Medioevo, secondo il testo riportato da [Flags of the World](https://crwflags.com/FoTW/FLAGS/it-pt-pt.html); il numero degli scacchi e la forma dello scudo sono una scelta grafica.
 

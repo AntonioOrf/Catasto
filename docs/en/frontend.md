@@ -330,8 +330,10 @@ The coat of arms is that of the Comune, in use since the first half of the fourt
 The boundaries are in `features/mappa/data/confini-quartieri-pistoia.json` (GeoJSON, `id` is `id_quartiere`). No map or description of the limits between the quarters has been found: all the inner ones are a reconstruction, dashed on the map. They follow today's streets so that each church falls in the quarter the catasto gives it; where no church is near they are only a hypothesis. The outer edge follows the OpenStreetMap walls in simplified form. `cappelle.test.ts` checks 28 churches, with positions from Wikidata, Wikipedia and OpenStreetMap. Three doubts remain:
 
 - San Michele in Bonaccio (1555) is not checked: all we know is that it stood in via degli Orafi, right along the boundary between Porta Lucchese and Porta Sant'Andrea.
-- Santa Maria "a Pietra Anselmi" (1542) is read as Santa Maria Presbiteri Anselmi, later del Giglio. The catasto puts it in Porta Sant'Andrea, a deed of 1256 in Porta Lucchese (P. Gualtieri, *Pistoia nei secoli XII-XIII*, doctoral thesis, Università di Firenze, 2010, n. 176). The map follows the catasto, which is why Porta Sant'Andrea has a tip towards the Sala.
-- Santa Maria in Borgo (1546) is probably Santa Liberata, in Borgo Bambini.
+- Santa Maria "a Pietra Anselmi" (1542) is Santa Maria Presbiteri Anselmi ("of the priest Anselmo"), later del Giglio, [a parish since the thirteenth century](http://dati.san.beniculturali.it/SAN/produttore_SIUSA_san.cat.sogP.8420): the database name is probably a misreading. The catasto puts it in Porta Sant'Andrea, a deed of 1256 in Porta Lucchese (P. Gualtieri, *Pistoia nei secoli XII-XIII*, doctoral thesis, Università di Firenze, 2010, n. 176). The map follows the catasto, which is why Porta Sant'Andrea has a tip towards the Sala.
+- San Vitale (1557) was rebuilt in 1610 as part of a new street layout: the point is that of today's church, and the one of 1427 may have stood slightly elsewhere.
+
+Santa Maria in Borgo (1546) is Santa Liberata, called ["Santa Maria in Borgo di Porta Guidi"](https://www.reportpistoia.com/santa-liberata-lex-chiesa-pistoiese-dai-molti-nomi/) in 1170.
 
 The white and red chequers of the coat of arms already represented Pistoia in the Middle Ages, according to the text quoted by [Flags of the World](https://crwflags.com/FoTW/FLAGS/it-pt-pt.html); the number of chequers and the shape of the shield are a graphic choice.
 
