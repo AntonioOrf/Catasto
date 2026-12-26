@@ -54,6 +54,7 @@ export function zoneConDati(citta: CittaALuoghi, luoghi: LuogoMappa[]): ZonaConD
     return {
       ...z,
       fuochi: l?.fuochi ?? 0,
+      bocche: l?.bocche ?? 0,
       imponibile_medio: l?.imponibile_medio ?? null,
       quota_mestiere: l?.quota_mestiere ?? null,
       quota_migrazione: l?.quota_migrazione ?? null,

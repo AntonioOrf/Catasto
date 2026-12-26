@@ -1,4 +1,4 @@
-import type { CertezzaLuogo, LuogoMappa } from "@catasto/shared";
+import type { CertezzaLuogo, LuogoMappa, MisuraMappa } from "@catasto/shared";
 import { SIMPLE_FILTER_PARAMS } from "../../catasto/lib/simple-filters";
 
 /**
@@ -26,8 +26,25 @@ export function valoreIndicatore(l: LuogoMappa, indicatore: Exclude<Indicatore, 
   return l[indicatore];
 }
 
-/** Raggio in pixel: area proporzionale ai fuochi, con un minimo leggibile. */
-export const raggio = (fuochi: number): number => Math.max(3, Math.sqrt(fuochi) * 1.1);
+/** Che cosa conta la mappa, con le parole per dirlo nella lingua della pagina. */
+export interface Misura {
+  chiave: MisuraMappa;
+  /** «fuochi» o «bocche». */
+  unita: string;
+  /** Il numero con la sua unità: «1 fuoco», «1.250 bocche». */
+  conta: (n: number) => string;
+}
+
+/**
+ * Persone per fuoco in tutto il catasto (circa 270.000 su 61.000). Riporta le
+ * bocche alla scala dei fuochi: cambiando misura i cerchi occupano in tutto
+ * la stessa area, e crescono solo dove le famiglie sono più grandi.
+ */
+const BOCCHE_PER_FUOCO = 4.4;
+
+/** Raggio in pixel: area proporzionale alla misura, con un minimo leggibile. */
+export const raggio = (n: number, misura: MisuraMappa = "fuochi"): number =>
+  Math.max(3, Math.sqrt(misura === "bocche" ? n / BOCCHE_PER_FUOCO : n) * 1.1);
 
 /** Cinque classi a quantili: soglie superiori delle prime quattro. */
 export function soglieQuantili(valori: number[], classi = 5): number[] {

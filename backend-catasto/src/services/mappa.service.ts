@@ -99,14 +99,16 @@ const luoghiCorretti = (perId: Map<number, GeoLuogo>) => {
 function sommaZona(id: number, righe: AggregatoLuogo[]): ZonaMappa {
   const somma = (valore: (a: AggregatoLuogo) => number) => righe.reduce((s, a) => s + valore(a), 0);
   const fuochi = somma((a) => a.fuochi);
+  const bocche = somma((a) => a.bocche);
   const conImponibile = somma((a) => a.con_imponibile);
   return {
     id,
     fuochi,
+    bocche,
     imponibile_medio: conImponibile > 0 ? somma((a) => (a.imponibile_medio ?? 0) * a.con_imponibile) / conImponibile : null,
     quota_mestiere: somma((a) => a.con_mestiere) / fuochi,
     quota_migrazione: somma((a) => a.con_migrazione) / fuochi,
-    ampiezza_media: somma((a) => a.ampiezza_media * a.fuochi) / fuochi,
+    ampiezza_media: bocche / fuochi,
   };
 }
 
@@ -114,25 +116,31 @@ const perFuochi = (x: ZonaMappa, y: ZonaMappa) => y.fuochi - x.fuochi || x.id - 
 
 /** Fuochi della città sommati per gonfalone (`id_piviere`, uguale nelle tre serie). */
 export function componiFirenze(aggregati: AggregatoLuogo[], perId: Map<number, GeoLuogo>): FirenzeMappa {
-  const gruppi = new Map<number, { righe: AggregatoLuogo[]; perSerie: [number, number, number] }>();
-  const totale = { fuochi: 0, senza_gonfalone: 0, luoghi: 0 };
+  const gruppi = new Map<number, { righe: AggregatoLuogo[]; perSerie: [number, number, number]; bocchePerSerie: [number, number, number] }>();
+  const totale = { fuochi: 0, bocche: 0, senza_gonfalone: 0, luoghi: 0 };
   for (const a of aggregati) {
     const g = perId.get(a.id);
     const serie = serieFirenze(g);
     if (serie < 0) continue;
     totale.fuochi += a.fuochi;
+    totale.bocche += a.bocche;
     totale.luoghi += 1;
     const gonfalone = g?.livelli.piviere;
     if (gonfalone === undefined) {
       totale.senza_gonfalone += a.fuochi;
       continue;
     }
-    const gruppo = gruppi.get(gonfalone) ?? { righe: [], perSerie: [0, 0, 0] };
+    const gruppo = gruppi.get(gonfalone) ?? { righe: [], perSerie: [0, 0, 0], bocchePerSerie: [0, 0, 0] };
     gruppo.righe.push(a);
     gruppo.perSerie[serie] += a.fuochi;
+    gruppo.bocchePerSerie[serie] += a.bocche;
     gruppi.set(gonfalone, gruppo);
   }
-  const gonfaloni = [...gruppi].map(([id, { righe, perSerie }]) => ({ ...sommaZona(id, righe), per_serie: perSerie }));
+  const gonfaloni = [...gruppi].map(([id, { righe, perSerie, bocchePerSerie }]) => ({
+    ...sommaZona(id, righe),
+    per_serie: perSerie,
+    bocche_per_serie: bocchePerSerie,
+  }));
   return { ...totale, gonfaloni: gonfaloni.sort(perFuochi) };
 }
 
@@ -152,16 +160,22 @@ const PISTOIA: CittaPerQuartiere = { serie: 20, quartieri: [27, 28, 29, 30], fuo
 /** Fuochi della città sommati per quartiere; le cappelle fuori dalle mura restano a parte. */
 function componiPerQuartiere(citta: CittaPerQuartiere, aggregati: AggregatoLuogo[], perId: Map<number, GeoLuogo>): CittaPerQuartiereMappa {
   const gruppi = new Map<number, AggregatoLuogo[]>();
-  const totale = { fuochi: 0, fuori_mura: 0, senza_quartiere: 0 };
+  const totale = { fuochi: 0, bocche: 0, fuori_mura: 0, bocche_fuori_mura: 0, senza_quartiere: 0, bocche_senza_quartiere: 0 };
   for (const a of aggregati) {
     const livelli = perId.get(a.id)?.livelli;
     if (livelli?.serie !== citta.serie) continue;
     totale.fuochi += a.fuochi;
+    totale.bocche += a.bocche;
     const { quartiere } = livelli;
-    if (citta.fuoriMura.includes(a.id)) totale.fuori_mura += a.fuochi;
+    if (citta.fuoriMura.includes(a.id)) {
+      totale.fuori_mura += a.fuochi;
+      totale.bocche_fuori_mura += a.bocche;
+    }
     // A Pisa «Cittadini salvatici» nel database è un quartiere, ma non sta in nessun posto della città.
-    else if (quartiere === undefined || !citta.quartieri.includes(quartiere)) totale.senza_quartiere += a.fuochi;
-    else gruppi.set(quartiere, [...(gruppi.get(quartiere) ?? []), a]);
+    else if (quartiere === undefined || !citta.quartieri.includes(quartiere)) {
+      totale.senza_quartiere += a.fuochi;
+      totale.bocche_senza_quartiere += a.bocche;
+    } else gruppi.set(quartiere, [...(gruppi.get(quartiere) ?? []), a]);
   }
   return { ...totale, quartieri: [...gruppi].map(([id, righe]) => sommaZona(id, righe)).sort(perFuochi) };
 }
@@ -172,14 +186,17 @@ export function componiMappa(aggregati: AggregatoLuogo[], luoghi: GeoLuogo[], di
   const conCitta = luoghiCorretti(perId);
   const risultato: LuogoMappa[] = [];
   let fuochi = 0;
-  const nonLocalizzati = { fuochi: 0, luoghi: 0 };
+  let bocche = 0;
+  const nonLocalizzati = { fuochi: 0, bocche: 0, luoghi: 0 };
   for (const a of aggregati) {
     fuochi += a.fuochi;
+    bocche += a.bocche;
     const g = perId.get(a.id);
     // La città sta tutta in `firenze`: un suo luogo con coordinate sarebbe contato due volte.
     const inFirenze = conCitta && serieFirenze(g) >= 0;
     if (!g || inFirenze || g.lat === null || g.lng === null || g.certezza === "non_trovata") {
       nonLocalizzati.fuochi += a.fuochi;
+      nonLocalizzati.bocche += a.bocche;
       nonLocalizzati.luoghi += 1;
       continue;
     }
@@ -193,10 +210,11 @@ export function componiMappa(aggregati: AggregatoLuogo[], luoghi: GeoLuogo[], di
       serie: g.serie,
       nome_moderno: g.nome_moderno,
       fuochi: a.fuochi,
+      bocche: a.bocche,
       imponibile_medio: a.imponibile_medio,
       quota_mestiere: a.fuochi > 0 ? a.con_mestiere / a.fuochi : 0,
       quota_migrazione: a.fuochi > 0 ? a.con_migrazione / a.fuochi : 0,
-      ampiezza_media: a.ampiezza_media,
+      ampiezza_media: a.fuochi > 0 ? a.bocche / a.fuochi : 0,
       filtro: filtri.get(a.id),
     });
   }
@@ -204,6 +222,7 @@ export function componiMappa(aggregati: AggregatoLuogo[], luoghi: GeoLuogo[], di
   return {
     luoghi: risultato,
     fuochi,
+    bocche,
     non_localizzati: nonLocalizzati,
     firenze: conCitta ? componiFirenze(aggregati, perId) : undefined,
     pisa: conCitta ? componiPerQuartiere(PISA, aggregati, perId) : undefined,

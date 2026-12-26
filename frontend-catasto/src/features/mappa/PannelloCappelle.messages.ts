@@ -3,10 +3,10 @@ import { defineMessages } from "../../i18n";
 export const pannelloCappelleMessages = defineMessages({
   it: {
     back: "Torna alla Toscana",
-    summary: "{fuochi} fuochi, 4 quartieri",
+    summary: "{quanti}, 4 quartieri",
     selected: "Quartiere scelto",
-    inside: "fuochi dentro le mura, {pct}% della città",
-    share: "fuochi, {pct}% della città",
+    inside: "{unita} dentro le mura, {pct}% della città",
+    share: "{unita}, {pct}% della città",
     seeHouseholds: "Mostra i fuochi ({n})",
     withOutside: "Compresi i {n} delle sue cappelle fuori dalle mura.",
     chapels: "Cappelle dentro le mura",
@@ -26,10 +26,10 @@ export const pannelloCappelleMessages = defineMessages({
   },
   en: {
     back: "Back to Tuscany",
-    summary: "{fuochi} households, 4 quarters",
+    summary: "{quanti}, 4 quarters",
     selected: "Selected quarter",
-    inside: "households inside the walls, {pct}% of the city",
-    share: "households, {pct}% of the city",
+    inside: "{unita} inside the walls, {pct}% of the city",
+    share: "{unita}, {pct}% of the city",
     seeHouseholds: "Show the households ({n})",
     withOutside: "Including the {n} of its parishes outside the walls.",
     chapels: "Parishes inside the walls",

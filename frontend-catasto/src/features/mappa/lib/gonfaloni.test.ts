@@ -14,9 +14,9 @@ describe("gonfaloni", () => {
   });
 
   it("chi non ha fuochi nella ricerca resta, a zero", () => {
-    const tutti = gonfaloniConDati({ fuochi: 0, senza_gonfalone: 0, luoghi: 0, gonfaloni: [] });
+    const tutti = gonfaloniConDati({ fuochi: 0, bocche: 0, senza_gonfalone: 0, luoghi: 0, gonfaloni: [] });
     expect(tutti).toHaveLength(16);
-    expect(tutti.every((g) => g.fuochi === 0 && g.imponibile_medio === null)).toBe(true);
+    expect(tutti.every((g) => g.fuochi === 0 && g.bocche === 0 && g.imponibile_medio === null)).toBe(true);
   });
 
   // Il file dei confini è facoltativo: se c'è, deve essere completo.

@@ -67,6 +67,7 @@ export type QuartiereConDati = QuartiereCitta &
 
 const VUOTO: Omit<ZonaMappa, "id"> = {
   fuochi: 0,
+  bocche: 0,
   imponibile_medio: null,
   quota_mestiere: null,
   quota_migrazione: null,

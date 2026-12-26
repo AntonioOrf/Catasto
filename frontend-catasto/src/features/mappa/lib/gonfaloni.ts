@@ -144,7 +144,9 @@ export function confiniQuartieri(confini: ReadonlyMap<number, Punto[]> = CONFINI
 
 const VUOTO: Omit<GonfaloneMappa, "id"> = {
   fuochi: 0,
+  bocche: 0,
   per_serie: [0, 0, 0],
+  bocche_per_serie: [0, 0, 0],
   imponibile_medio: null,
   quota_mestiere: null,
   quota_migrazione: null,

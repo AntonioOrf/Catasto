@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-03` |
-| Version | 2.20 |
+| Version | 2.21 |
 | Date | 2026-12-26 |
 | Status | Approved |
 | Classification | Public |
@@ -476,16 +476,18 @@ One point per place (`id_registrazione`) with aggregates of the search's househo
     { "id": 969, "lat": 43.59933, "lng": 11.572767, "certezza": "sicura",
       "nome": "Pop. S. Lorenzo a Persignano", "piviere": "Piv. di Gropina (I)",
       "serie": "Contado Fiorentino", "nome_moderno": "PERSIGNANO",
-      "fuochi": 21, "imponibile_medio": 18.4286, "quota_mestiere": 0.2381,
+      "fuochi": 21, "bocche": 84, "imponibile_medio": 18.4286, "quota_mestiere": 0.2381,
       "quota_migrazione": 0.1429, "ampiezza_media": 4,
       "filtro": { "serie": 3, "quartiere": 7, "piviere": 60, "popolo": 512 } }
   ],
   "fuochi": 60976,
-  "non_localizzati": { "fuochi": 13534, "luoghi": 208 },
+  "bocche": 268000,
+  "non_localizzati": { "fuochi": 13534, "bocche": 52800, "luoghi": 208 },
   "disponibile": true
 }
 ```
 
+- `bocche` (mouths): members recorded in the households, head included (rows of `parenti`); a household with no members adds zero. It is a count of the source, not an estimate of the population. It goes with `fuochi` in every total (`bocche_per_serie`, `bocche_fuori_mura`, `bocche_senza_quartiere`); the values in the examples are made up.
 - `quota_mestiere`: households with a trade other than "non specificato"; `quota_migrazione`: households with an immigration code other than "Non specificato" (origin or residence elsewhere); `ampiezza_media`: recorded members per household, households without members included.
 - Places without coordinates (`non_trovata`, or missing from `luoghi_geo`) are not in `luoghi` but are counted in `non_localizzati`.
 - Without the `luoghi_geo` table the response has `disponibile: false` and no places, instead of an error.
@@ -496,9 +498,9 @@ For the city of Florence the response also has `firenze`, the households by gonf
 ```json
 {
   "firenze": {
-    "fuochi": 10004, "senza_gonfalone": 1, "luoghi": 48,
+    "fuochi": 10004, "bocche": 38000, "senza_gonfalone": 1, "luoghi": 48,
     "gonfaloni": [
-      { "id": 16, "fuochi": 570, "per_serie": [549, 10, 11], "imponibile_medio": 512.4,
+      { "id": 16, "fuochi": 570, "bocche": 2223, "per_serie": [549, 10, 11], "bocche_per_serie": [2141, 39, 43], "imponibile_medio": 512.4,
         "quota_mestiere": 0.41, "quota_migrazione": 0.02, "ampiezza_media": 3.9 }
     ]
   }
@@ -518,9 +520,10 @@ For the city of Pisa (series 18) there is `pisa`, the households by quarter:
 ```json
 {
   "pisa": {
-    "fuochi": 1751, "fuori_mura": 161, "senza_quartiere": 61,
+    "fuochi": 1751, "bocche": 7700, "fuori_mura": 161, "bocche_fuori_mura": 710,
+    "senza_quartiere": 61, "bocche_senza_quartiere": 250,
     "quartieri": [
-      { "id": 20, "fuochi": 596, "imponibile_medio": 261.2,
+      { "id": 20, "fuochi": 596, "bocche": 2622, "imponibile_medio": 261.2,
         "quota_mestiere": 0.61, "quota_migrazione": 0.34, "ampiezza_media": 4.4 }
     ]
   }
@@ -1077,3 +1080,4 @@ The import is transactional and rejects the whole file if a row is inconsistent 
 | 2.18 | 2026-12-26 | Antonio Orfitelli | Map: `pistoia` block with households by quarter (§ 4.18) |
 | 2.19 | 2026-12-26 | Antonio Orfitelli | The whole map rechecked, position of 238 places: migration `023` (§ 11.4), tests (§ 10.3) |
 | 2.20 | 2026-12-26 | Antonio Orfitelli | Position of 27 places, gates of Florence and San Miniato: migration `024` (§ 11.4), tests (§ 10.3) |
+| 2.21 | 2026-12-26 | Antonio Orfitelli | Map: `bocche` next to `fuochi` in every total (§ 4.18) |

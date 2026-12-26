@@ -5,6 +5,7 @@ import { useT } from "../../i18n";
 import type { IndicatoreFirenze } from "./PannelloFirenze";
 import { CITTA_A_CAPPELLE, fuoriMura, quartiereDelLuogo, type CittaACappelle, type QuartiereConDati } from "./lib/cappelle";
 import { CITTA } from "./lib/citta";
+import type { Misura } from "./lib/mappa";
 import { pannelloCappelleMessages } from "./PannelloCappelle.messages";
 
 const INDICATORI_SCHEDA: IndicatoreFirenze[] = ["imponibile_medio", "quota_mestiere", "quota_migrazione", "ampiezza_media"];
@@ -25,6 +26,7 @@ interface Props {
   colore: (q: QuartiereConDati) => string;
   /** Colore di ogni quartiere, qualunque sia l'indicatore. */
   coloreQuartiere: Record<number, string>;
+  misura: Misura;
   fmt: (n: number, cifre?: number) => string;
   fmtIndicatore: (ind: IndicatoreFirenze, v: number | null) => string;
   nomeIndicatore: (ind: IndicatoreFirenze) => string;
@@ -36,10 +38,11 @@ interface Props {
 export default function PannelloCappelle(p: Props) {
   const t = useT(pannelloCappelleMessages);
   const { citta, mappa, quartieri, fmt } = p;
+  const { chiave, unita, conta } = p.misura;
   const { nome, simbolo } = CITTA[citta];
   // Le parole «dentro le mura» servono solo dove qualche cappella sta fuori.
   const tutteDentro = CITTA_A_CAPPELLE[citta].fuoriMura.length === 0;
-  const massimo = Math.max(1, ...quartieri.map((q) => q.fuochi));
+  const massimo = Math.max(1, ...quartieri.map((q) => q[chiave]));
   const q = quartieri.find((x) => x.id === p.scelto) ?? null;
   const fuori = p.luoghi.filter((l) => fuoriMura(l.id));
   const senza = p.luoghi.filter((l) => quartiereDelLuogo(l.id) === null);
@@ -69,17 +72,17 @@ export default function PannelloCappelle(p: Props) {
                 {l.nome}
                 {quartiere && <span className="block text-xs text-text-accent">{quartiere.nome}</span>}
               </span>
-              <span className="tabular-nums">{fmt(l.fuochi)}</span>
+              <span className="tabular-nums">{fmt(l[chiave])}</span>
             </button>
           </li>
         );
       })}
     </ul>
   );
-  const titolo = (testo: string, fuochi: number) => (
+  const titolo = (testo: string, totale: number) => (
     <h3 className="flex font-semibold border-b border-border-base pb-1">
       <span className="flex-1">{testo}</span>
-      <span className="tabular-nums">{fmt(fuochi)}</span>
+      <span className="tabular-nums">{fmt(totale)}</span>
     </h3>
   );
 
@@ -98,7 +101,7 @@ export default function PannelloCappelle(p: Props) {
           <img src={simbolo} alt="" className="h-14 w-auto" />
           <div>
             <h2 className="text-2xl font-serif font-semibold text-accent-strong leading-tight">{nome}</h2>
-            <p className="text-sm text-text-accent tabular-nums">{t("summary", { fuochi: fmt(mappa.fuochi) })}</p>
+            <p className="text-sm text-text-accent tabular-nums">{t("summary", { quanti: conta(mappa[chiave]) })}</p>
           </div>
         </div>
       </div>
@@ -111,8 +114,8 @@ export default function PannelloCappelle(p: Props) {
               {q.nome}
             </p>
             <p className="tabular-nums">
-              <span className="text-2xl font-semibold">{fmt(q.fuochi)}</span>{" "}
-              {t(tutteDentro ? "share" : "inside", { pct: fmt(mappa.fuochi ? (q.fuochi / mappa.fuochi) * 100 : 0, 1) })}
+              <span className="text-2xl font-semibold">{fmt(q[chiave])}</span>{" "}
+              {t(tutteDentro ? "share" : "inside", { unita, pct: fmt(mappa[chiave] ? (q[chiave] / mappa[chiave]) * 100 : 0, 1) })}
             </p>
             <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm">
               {INDICATORI_SCHEDA.map((ind) => (
@@ -160,9 +163,9 @@ export default function PannelloCappelle(p: Props) {
               >
                 <span>{x.nome}</span>
                 <span aria-hidden="true" className="h-2">
-                  <span className="block h-full" style={{ width: `${(100 * x.fuochi) / massimo}%`, background: x.id === p.scelto ? "currentColor" : p.colore(x) }} />
+                  <span className="block h-full" style={{ width: `${(100 * x[chiave]) / massimo}%`, background: x.id === p.scelto ? "currentColor" : p.colore(x) }} />
                 </span>
-                <span className="tabular-nums text-right">{fmt(x.fuochi)}</span>
+                <span className="tabular-nums text-right">{fmt(x[chiave])}</span>
               </button>
             </li>
           ))}
@@ -171,14 +174,14 @@ export default function PannelloCappelle(p: Props) {
 
       {fuori.length > 0 && (
         <section aria-label={t("outside")} className="flex flex-col gap-1">
-          {titolo(t("outside"), mappa.fuori_mura)}
+          {titolo(t("outside"), chiave === "bocche" ? mappa.bocche_fuori_mura : mappa.fuori_mura)}
           {elenco(fuori, true)}
           <p className="text-xs text-text-accent">{t("outsideNote")}</p>
         </section>
       )}
       {senza.length > 0 && (
         <section aria-label={t("without")}>
-          {titolo(t("without"), mappa.senza_quartiere)}
+          {titolo(t("without"), chiave === "bocche" ? mappa.bocche_senza_quartiere : mappa.senza_quartiere)}
           {elenco(senza)}
         </section>
       )}

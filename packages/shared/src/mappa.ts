@@ -6,6 +6,10 @@
 export const CERTEZZE_LUOGO = ["sicura", "localita", "approssimata", "solo_piviere", "non_trovata"] as const;
 export type CertezzaLuogo = (typeof CERTEZZE_LUOGO)[number];
 
+/** Che cosa conta la mappa: i fuochi, o le persone registrate nei fuochi. */
+export const MISURE_MAPPA = ["fuochi", "bocche"] as const;
+export type MisuraMappa = (typeof MISURE_MAPPA)[number];
+
 export interface LuogoMappa {
   id: number;
   lat: number;
@@ -18,6 +22,8 @@ export interface LuogoMappa {
   /** Voce del Repetti o nome attuale del luogo. */
   nome_moderno: string | null;
   fuochi: number;
+  /** Membri registrati nei fuochi, capofamiglia compreso; un fuoco senza membri ne aggiunge zero. */
+  bocche: number;
   imponibile_medio: number | null;
   /** Quota dei fuochi con un mestiere indicato (0–1). */
   quota_mestiere: number;
@@ -36,6 +42,7 @@ export type FiltroLuogo = Partial<Record<"serie" | "quartiere" | "piviere" | "po
 export interface ZonaMappa {
   id: number;
   fuochi: number;
+  bocche: number;
   imponibile_medio: number | null;
   quota_mestiere: number | null;
   quota_migrazione: number | null;
@@ -49,11 +56,15 @@ export interface ZonaMappa {
 export interface GonfaloneMappa extends ZonaMappa {
   /** Fuochi di ogni serie, nell'ordine 1427, 1428-29, 1429-30. */
   per_serie: [number, number, number];
+  /** Bocche di ogni serie, nello stesso ordine. */
+  bocche_per_serie: [number, number, number];
 }
 
 export interface FirenzeMappa {
   /** Tutti i fuochi della città nella ricerca, compresi quelli senza gonfalone. */
   fuochi: number;
+  /** Bocche di quei fuochi. */
+  bocche: number;
   senza_gonfalone: number;
   /** Luoghi (`id_registrazione`) con fuochi: sono compresi in `non_localizzati`. */
   luoghi: number;
@@ -73,10 +84,14 @@ export const CAPPELLE_FUORI_MURA_PISA: readonly number[] = [1311, 1325, 1327, 13
 export interface CittaPerQuartiereMappa {
   /** Tutti i fuochi della città nella ricerca: quartieri, fuori mura e senza quartiere. */
   fuochi: number;
+  /** Bocche di quei fuochi. */
+  bocche: number;
   /** Fuochi delle cappelle fuori dalle mura: non sono sommati ai quartieri. Zero a Pistoia. */
   fuori_mura: number;
+  bocche_fuori_mura: number;
   /** Fuochi della città senza quartiere: a Pisa i cittadini salvatici e quelli registrati solo come «Città di Pisa». */
   senza_quartiere: number;
+  bocche_senza_quartiere: number;
   /** Solo i quartieri con almeno un fuoco dentro le mura; `id` è `id_quartiere`. */
   quartieri: ZonaMappa[];
 }
@@ -85,8 +100,10 @@ export interface MappaLuoghi {
   luoghi: LuogoMappa[];
   /** Tutti i fuochi della ricerca, localizzati e no. */
   fuochi: number;
+  /** Tutte le bocche della ricerca; assente se il backend non le offre ancora. */
+  bocche?: number;
   /** Fuochi della ricerca in luoghi senza coordinate; comprende la città di Firenze, che sta in `firenze`. */
-  non_localizzati: { fuochi: number; luoghi: number };
+  non_localizzati: { fuochi: number; bocche: number; luoghi: number };
   /** Città di Firenze per gonfalone; assente se il backend non la offre o i gonfaloni non sono ancora corretti (migrazione 012). */
   firenze?: FirenzeMappa;
   /** Città di Pisa per quartiere; assente nelle stesse condizioni di `firenze`. */
