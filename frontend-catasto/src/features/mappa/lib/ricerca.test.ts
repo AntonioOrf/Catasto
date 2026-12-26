@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { emptyGroup, type QueryGroup } from "@catasto/shared";
 import { encodeAst } from "../../catasto/lib/query-share";
 import { EMPTY_SIMPLE_FILTERS, type SearchParams } from "../../catasto/lib/simple-filters";
-import { astDelLuogo, conGonfalone, conLuogo, conQuartierePisa, filtriDelLuogo, ricercaDaUrl, urlLuogo, urlMappa } from "./ricerca";
+import { astDelLuogo, conGonfalone, conLuogo, conQuartiere, filtriDelLuogo, ricercaDaUrl, urlLuogo, urlMappa } from "./ricerca";
 
 const ast: QueryGroup = {
   kind: "group",
@@ -21,7 +21,7 @@ const search = (extra: Partial<SearchParams> = {}): SearchParams => ({
 
 describe("ricercaDaUrl", () => {
   it("legge i filtri semplici e separa il luogo", () => {
-    expect(ricercaDaUrl("?mestiere=3&luogo=420", "")).toEqual({ filtri: { mestiere: "3" }, ast: null, luogo: 420, gonfalone: null, quartierePisa: null });
+    expect(ricercaDaUrl("?mestiere=3&luogo=420", "")).toEqual({ filtri: { mestiere: "3" }, ast: null, luogo: 420, gonfalone: null, quartiere: null });
   });
 
   it("ignora un luogo non valido", () => {
@@ -79,11 +79,17 @@ describe("gonfalone", () => {
     expect(conGonfalone("?gonfalone=14", null)).toBe("");
   });
 
-  it("il quartiere di Pisa si legge dall'URL o da una sua cappella, senza toccare il filtro `quartiere`", () => {
-    expect(ricercaDaUrl("?pisa=22&quartiere=3", "")).toMatchObject({ filtri: { quartiere: "3" }, quartierePisa: 22 });
-    expect(ricercaDaUrl("?luogo=1314", "")).toMatchObject({ luogo: 1314, quartierePisa: 20, gonfalone: null });
-    expect(conQuartierePisa("?mestiere=3&gonfalone=14", 22)).toBe("?mestiere=3&pisa=22");
+  it("il quartiere di Pisa o di Pistoia si legge dall'URL o da una sua cappella, senza toccare il filtro `quartiere`", () => {
+    expect(ricercaDaUrl("?pisa=22&quartiere=3", "")).toMatchObject({ filtri: { quartiere: "3" }, quartiere: 22 });
+    expect(ricercaDaUrl("?luogo=1314", "")).toMatchObject({ luogo: 1314, quartiere: 20, gonfalone: null });
+    expect(conQuartiere("?mestiere=3&gonfalone=14", 22)).toBe("?mestiere=3&pisa=22");
     expect(conLuogo("?pisa=22", 1314)).toBe("?luogo=1314");
+    expect(ricercaDaUrl("?pistoia=29", "").quartiere).toBe(29);
+    expect(ricercaDaUrl("?luogo=1549", "").quartiere).toBe(29);
+    expect(conQuartiere("?pisa=22", 29)).toBe("?pistoia=29");
+    expect(conQuartiere("?mestiere=3&pistoia=29", null)).toBe("?mestiere=3");
+    // Un quartiere di un'altra città non apre niente.
+    expect(ricercaDaUrl("?pisa=29", "").quartiere).toBeNull();
   });
 
   it("la Consultazione riceve i filtri della mappa più il gonfalone", () => {

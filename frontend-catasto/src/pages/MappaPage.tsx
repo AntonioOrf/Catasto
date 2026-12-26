@@ -14,7 +14,7 @@ import MenuMappa from "../features/mappa/MenuMappa";
 import type { Soggetto } from "../features/mappa/lib/soggetto";
 import { DESKTOP_QUERY } from "../hooks/useMediaQuery";
 import PannelloFirenze from "../features/mappa/PannelloFirenze";
-import PannelloPisa from "../features/mappa/PannelloPisa";
+import PannelloCappelle from "../features/mappa/PannelloCappelle";
 import PannelloZone from "../features/mappa/PannelloZone";
 import SegnalazioneLuogoModal from "../features/segnalazioni/components/SegnalazioneLuogoModal";
 import {
@@ -42,14 +42,15 @@ import {
   type Quartiere,
 } from "../features/mappa/lib/gonfaloni";
 import {
-  CONFINI_PISA,
-  QUARTIERI_PISA,
-  SERIE_PISA,
+  CITTA_A_CAPPELLE,
+  NOMI_CITTA_A_CAPPELLE,
+  cittaDelQuartiere,
+  cittaDellaCappella,
   conPosizionePropria,
-  luogoDiPisa,
   quartieriConDati,
+  type CittaACappelle,
   type QuartiereConDati,
-} from "../features/mappa/lib/pisa";
+} from "../features/mappa/lib/cappelle";
 import {
   CITTA_A_LUOGHI,
   NOMI_CITTA_A_LUOGHI,
@@ -60,7 +61,7 @@ import {
   type CittaALuoghi,
   type ZonaConDati,
 } from "../features/mappa/lib/zone";
-import { astDelLuogo, conGonfalone, conLuogo, conQuartierePisa, filtriDelLuogo, ricercaDaUrl } from "../features/mappa/lib/ricerca";
+import { astDelLuogo, conGonfalone, conLuogo, conQuartiere, filtriDelLuogo, ricercaDaUrl } from "../features/mappa/lib/ricerca";
 import { mappaPageMessages } from "./MappaPage.messages";
 
 /** Colori del tema letti dalle variabili CSS; si rileggono quando cambia il tema (classe `dark`). */
@@ -78,7 +79,7 @@ function useColoriTema() {
       testo: v("--color-text-main"),
       sfumato: v("--chart-8"),
       quartieri: Object.fromEntries(QUARTIERI.map((q) => [q, v(COLORE_QUARTIERE[q])])) as Record<Quartiere, string>,
-      quartieriPisa: Object.fromEntries(QUARTIERI_PISA.map((q) => [q.id, v(q.colore)])) as Record<number, string>,
+      quartieriCitta: Object.fromEntries(NOMI_CITTA_A_CAPPELLE.flatMap((c) => CITTA_A_CAPPELLE[c].quartieri.map((q) => [q.id, v(q.colore)]))) as Record<number, string>,
       zone: Object.fromEntries(NOMI_CITTA_A_LUOGHI.flatMap((c) => CITTA_A_LUOGHI[c].zone.map((z) => [z.id, v(z.colore)]))) as Record<number, string>,
     };
   };
@@ -101,12 +102,12 @@ const soggettoGonfalone = (g: GonfaloneConDati): Soggetto => ({
 });
 
 /** I filtri del quartiere prendono anche le sue cappelle fuori dalle mura: il numero le comprende. */
-const soggettoQuartiere = (q: QuartiereConDati): Soggetto => ({
+const soggettoQuartiere = (citta: CittaACappelle, q: QuartiereConDati): Soggetto => ({
   tipo: "quartiere",
   id: q.id,
   nome: q.nome,
   fuochi: q.fuochi + q.fuochi_fuori,
-  livelli: { serie: SERIE_PISA, quartiere: q.id },
+  livelli: { serie: CITTA_A_CAPPELLE[citta].serie, quartiere: q.id },
 });
 
 const soggettoZona = (citta: CittaALuoghi, z: ZonaConDati): Soggetto => ({
@@ -117,7 +118,7 @@ const soggettoZona = (citta: CittaALuoghi, z: ZonaConDati): Soggetto => ({
   livelli: z.filtro,
 });
 
-const NOME_CITTA = { firenze: "cityOfFlorence", pisa: "cityOfPisa", volterra: "cityOfVolterra", sanMiniato: "cityOfSanMiniato", prato: "cityOfPrato" } as const;
+const NOME_CITTA = { firenze: "cityOfFlorence", pisa: "cityOfPisa", volterra: "cityOfVolterra", sanMiniato: "cityOfSanMiniato", prato: "cityOfPrato", pistoia: "cityOfPistoia" } as const;
 
 const BORDI_FIRENZE = confiniQuartieri();
 const QUARTIERI_FIRENZE = QUARTIERI.map((q) => ({ nome: NOME_QUARTIERE[q], dove: ETICHETTA_QUARTIERE[q] }));
@@ -141,8 +142,8 @@ export default function MappaPage() {
   selezionatoRef.current = selezionato;
   const [centra, setCentra] = useState<{ lat: number; lng: number } | null>(null);
   const [dentro, setDentro] = useState<Citta | null>(null);
-  /** Cappella di Pisa aperta per ultima: resta segnata nel pannello. */
-  const [cappella, setCappella] = useState<number | null>(() => (luogoDiPisa(ricerca.luogo) ? ricerca.luogo : null));
+  /** Cappella di Pisa o di Pistoia aperta per ultima: resta segnata nel pannello. */
+  const [cappella, setCappella] = useState<number | null>(() => (cittaDellaCappella(ricerca.luogo) ? ricerca.luogo : null));
   /** Il pannello mostra le famiglie del luogo scelto; scegliendone un altro l'elenco lo segue. */
   const [elenco, setElenco] = useState(false);
   const [menu, setMenu] = useState<{ soggetto: Soggetto; punto: PuntoMappa } | null>(null);
@@ -165,9 +166,17 @@ export default function MappaPage() {
   );
 
   const firenze = dati?.firenze ?? null;
-  const pisa = dati?.pisa ?? null;
-  const luoghiPisa = useMemo(() => (pisa ? (dati?.luoghi ?? []).filter((l) => luogoDiPisa(l.id)) : []), [dati, pisa]);
-  const quartieriPisa = useMemo(() => (pisa ? quartieriConDati(pisa, luoghiPisa) : []), [pisa, luoghiPisa]);
+  /** Città con le cappelle sotto i quartieri, se il server ne dà le somme. */
+  const cittaACappelle = useMemo(
+    () =>
+      NOMI_CITTA_A_CAPPELLE.flatMap((citta) => {
+        const mappa = dati?.[citta];
+        if (!mappa) return [];
+        const luoghi = dati.luoghi.filter((l) => cittaDellaCappella(l.id) === citta);
+        return [{ citta, mappa, luoghi, quartieri: quartieriConDati(citta, mappa, luoghi) }];
+      }),
+    [dati],
+  );
   /** Città le cui zone sono luoghi, se la ricerca vi trova fuochi. */
   const cittaALuoghi = useMemo(
     () =>
@@ -182,15 +191,16 @@ export default function MappaPage() {
       }).filter((c) => c.fuochi > 0),
     [dati],
   );
-  // I luoghi di queste città e di Pisa stanno quasi tutti sullo stesso punto, il centro: al loro posto c'è la città.
+  // I luoghi di tutte queste città stanno quasi tutti sullo stesso punto, il centro: al loro posto c'è la città.
   const tutti = useMemo(
-    () => (dati?.luoghi ?? []).filter((l) => !cittaDelLuogo(l.id) && (!pisa || !luogoDiPisa(l.id) || conPosizionePropria(l))),
-    [dati, pisa],
+    () => (dati?.luoghi ?? []).filter((l) => !cittaDelLuogo(l.id) && (conPosizionePropria(l) || !cittaACappelle.some((c) => c.citta === cittaDellaCappella(l.id)))),
+    [dati, cittaACappelle],
   );
   const gonfaloni = useMemo(() => (firenze ? gonfaloniConDati(firenze) : []), [firenze]);
   // In città il pannello è quello dei gonfaloni, finché non si sceglie un luogo del contado.
   const inCitta = dentro === "firenze" && !!firenze && selezionato === null;
-  const inPisa = dentro === "pisa" && !!pisa && selezionato === null;
+  const vistaCappelle = cittaACappelle.find((c) => c.citta === dentro) ?? null;
+  const inCappelle = selezionato === null ? vistaCappelle : null;
   const vistaZone = cittaALuoghi.find((c) => c.citta === dentro) ?? null;
   const inZone = selezionato === null ? vistaZone : null;
   const popoliDentro = useMemo(() => (firenze ? tutti.filter((l) => dentroFirenze([l.lat, l.lng])) : []), [firenze, tutti]);
@@ -205,8 +215,8 @@ export default function MappaPage() {
     () =>
       indicatore === "certezza"
         ? []
-        : soglieQuantili((inCitta ? gonfaloni : inPisa ? quartieriPisa : (inZone?.zone ?? visibili)).map((l) => l[indicatore]).filter((v): v is number => v !== null)),
-    [visibili, gonfaloni, quartieriPisa, inCitta, inPisa, inZone, indicatore],
+        : soglieQuantili((inCitta ? gonfaloni : (inCappelle?.quartieri ?? inZone?.zone ?? visibili)).map((l) => l[indicatore]).filter((v): v is number => v !== null)),
+    [visibili, gonfaloni, inCitta, inCappelle, inZone, indicatore],
   );
 
   const coloreValore = useCallback(
@@ -219,18 +229,18 @@ export default function MappaPage() {
   const colore = useCallback(
     (l: LuogoMappa) => {
       // Intorno alla città i cerchi del contado si smorzano: i loro colori vorrebbero dire altro da quelli delle zone.
-      if (inCitta || inPisa || inZone) return colori.sfumato;
+      if (inCitta || inCappelle || inZone) return colori.sfumato;
       return indicatore === "certezza" ? colori[l.certezza] : coloreValore(l[indicatore]);
     },
-    [inCitta, inPisa, inZone, indicatore, colori, coloreValore],
+    [inCitta, inCappelle, inZone, indicatore, colori, coloreValore],
   );
   const coloreGonfalone = useCallback(
     (g: GonfaloneConDati) => (indicatore === "certezza" ? colori.quartieri[g.quartiere] : coloreValore(g[indicatore])),
     [indicatore, colori, coloreValore],
   );
 
-  const coloreQuartierePisa = useCallback(
-    (q: QuartiereConDati) => (indicatore === "certezza" ? colori.quartieriPisa[q.id] : coloreValore(q[indicatore])),
+  const coloreQuartiere = useCallback(
+    (q: QuartiereConDati) => (indicatore === "certezza" ? colori.quartieriCitta[q.id] : coloreValore(q[indicatore])),
     [indicatore, colori, coloreValore],
   );
 
@@ -265,21 +275,21 @@ export default function MappaPage() {
   }, [dati, tutti, luogoRichiesto, chiaveUrl]);
   // `?gonfalone=`: all'arrivo si inquadra la città; poi l'URL segue la scelta, così «indietro» la ritrova.
   const gonfaloneScelto = ricerca.gonfalone;
-  const quartiereScelto = ricerca.quartierePisa;
+  const quartiereScelto = ricerca.quartiere;
   /** Zona che il catasto non registra: non è un luogo, e nell'URL non c'è. */
   const [zonaVuota, setZonaVuota] = useState<number | null>(null);
   const zonaScelta = zonaVuota ?? luogoRichiesto;
   const arrivo = useRef<Citta | null>(
-    gonfaloneScelto !== null ? "firenze" : quartiereScelto !== null || luogoDiPisa(luogoRichiesto) ? "pisa" : cittaDelLuogo(luogoRichiesto),
+    gonfaloneScelto !== null ? "firenze" : (cittaDelQuartiere(quartiereScelto) ?? cittaDellaCappella(luogoRichiesto) ?? cittaDelLuogo(luogoRichiesto)),
   );
   useEffect(() => {
     const citta = arrivo.current;
-    if (!citta || !(citta === "firenze" ? firenze : citta === "pisa" ? pisa : cittaALuoghi.some((c) => c.citta === citta))) return;
+    if (!citta || !(citta === "firenze" ? firenze : [...cittaACappelle, ...cittaALuoghi].some((c) => c.citta === citta))) return;
     arrivo.current = null;
     // Una cappella con una posizione sua si apre come gli altri luoghi, senza inquadrare la città.
     if (tutti.some((l) => l.id === luogoRichiesto)) return;
     setInquadra({ cosa: citta });
-  }, [firenze, pisa, cittaALuoghi, tutti, luogoRichiesto]);
+  }, [firenze, cittaACappelle, cittaALuoghi, tutti, luogoRichiesto]);
   const scegliGonfalone = useCallback(
     (id: number | null) => {
       setSelezionato(null);
@@ -291,7 +301,7 @@ export default function MappaPage() {
     (id: number | null) => {
       setSelezionato(null);
       setCappella(null);
-      navigate({ search: conQuartierePisa(location.search, id), hash: location.hash }, { replace: true });
+      navigate({ search: conQuartiere(location.search, id), hash: location.hash }, { replace: true });
     },
     [navigate, location.search, location.hash],
   );
@@ -335,7 +345,7 @@ export default function MappaPage() {
   );
   const consultazione = (x: Soggetto) => {
     if (!x.livelli) return;
-    const conScheda = { luogo: conLuogo, gonfalone: conGonfalone, quartiere: conQuartierePisa, contrada: conLuogo, terziere: conLuogo, porta: conLuogo }[x.tipo];
+    const conScheda = { luogo: conLuogo, gonfalone: conGonfalone, quartiere: conQuartiere, contrada: conLuogo, terziere: conLuogo, porta: conLuogo }[x.tipo];
     apriFuochi(x.livelli, conScheda(location.search, x.id));
   };
   const scegliSoggetto = (x: Soggetto) => {
@@ -370,25 +380,29 @@ export default function MappaPage() {
         fmt: formato,
       });
     }
-    if (pisa && pisa.fuochi > 0) {
+    for (const { citta: chiave, mappa, quartieri } of cittaACappelle) {
+      if (mappa.fuochi === 0) continue;
+      const { confini, approssimati, nomiLontani } = CITTA_A_CAPPELLE[chiave];
       citta.push({
-        citta: "pisa",
-        zone: quartieriPisa.map((q) => ({
+        citta: chiave,
+        zone: quartieri.map((q) => ({
           id: q.id,
           nome: q.nome,
           fuochi: q.fuochi,
-          colore: coloreQuartierePisa(q),
-          confine: CONFINI_PISA.get(q.id) ?? [],
+          colore: coloreQuartiere(q),
+          confine: confini.get(q.id) ?? [],
           etichetta: q.etichetta,
         })),
-        scelto: quartiereScelto,
+        approssimati,
+        nomiLontani,
+        scelto: quartieri.some((q) => q.id === quartiereScelto) ? quartiereScelto : null,
         onScegli: scegliQuartiere,
         onMenu: (id, punto) => {
-          const q = quartieriPisa.find((x) => x.id === id);
-          if (q) apriMenu(soggettoQuartiere(q), punto);
+          const q = quartieri.find((x) => x.id === id);
+          if (q) apriMenu(soggettoQuartiere(chiave, q), punto);
         },
-        numero: fmt(pisa.fuochi),
-        etichettaSimbolo: t("openPisa", { n: fmt(pisa.fuochi) }),
+        numero: fmt(mappa.fuochi),
+        etichettaSimbolo: t(`open_${chiave}`, { n: fmt(mappa.fuochi) }),
         fmt: formato,
       });
     }
@@ -419,10 +433,10 @@ export default function MappaPage() {
       });
     }
     return citta;
-  }, [firenze, gonfaloni, coloreGonfalone, gonfaloneScelto, scegliGonfalone, pisa, quartieriPisa, coloreQuartierePisa, quartiereScelto, scegliQuartiere, cittaALuoghi, coloreZona, zonaScelta, scegliZona, apriMenu, fmt, t]);
+  }, [firenze, gonfaloni, coloreGonfalone, gonfaloneScelto, scegliGonfalone, cittaACappelle, coloreQuartiere, quartiereScelto, scegliQuartiere, cittaALuoghi, coloreZona, zonaScelta, scegliZona, apriMenu, fmt, t]);
   const inUnaCitta =
     (gonfaloneScelto !== null && !!firenze) ||
-    luoghiPisa.some((l) => l.id === luogoRichiesto) ||
+    cittaACappelle.some((c) => c.luoghi.some((l) => l.id === luogoRichiesto)) ||
     cittaALuoghi.some((c) => c.citta === cittaDelLuogo(luogoRichiesto));
   const luogoMancante = !!dati && luogoRichiesto !== null && !inUnaCitta && !tutti.some((l) => l.id === luogoRichiesto);
 
@@ -433,16 +447,16 @@ export default function MappaPage() {
     if (selezionato !== null && !elenco) scheda.current?.scrollIntoView?.({ block: "nearest" });
   }, [selezionato, elenco]);
   const gonfaloneMostrato = inCitta ? (gonfaloni.find((g) => g.id === gonfaloneScelto) ?? null) : null;
-  const cappellaMostrata = inPisa ? (luoghiPisa.find((l) => l.id === cappella) ?? null) : null;
-  const quartiereMostrato = inPisa ? (quartieriPisa.find((q) => q.id === quartiereScelto) ?? null) : null;
+  const cappellaMostrata = inCappelle?.luoghi.find((l) => l.id === cappella) ?? null;
+  const quartiereMostrato = inCappelle?.quartieri.find((q) => q.id === quartiereScelto) ?? null;
   const zonaMostrata = inZone?.zone.find((z) => z.id === zonaScelta) ?? null;
   const luogoMostrato = scelto ?? cappellaMostrata;
   const soggetto = luogoMostrato
     ? soggettoLuogo(luogoMostrato)
     : gonfaloneMostrato
       ? soggettoGonfalone(gonfaloneMostrato)
-      : quartiereMostrato
-        ? soggettoQuartiere(quartiereMostrato)
+      : inCappelle && quartiereMostrato
+        ? soggettoQuartiere(inCappelle.citta, quartiereMostrato)
         : inZone && zonaMostrata
           ? soggettoZona(inZone.citta, zonaMostrata)
           : null;
@@ -500,7 +514,7 @@ export default function MappaPage() {
       >
         {INDICATORI.map((i) => (
           <option key={i} value={i}>
-            {t(i !== "certezza" ? `ind_${i}` : inCitta || inPisa ? "ind_quartiere" : inZone ? `ind_${CITTA_A_LUOGHI[inZone.citta].tipo}` : "ind_certezza")}
+            {t(i !== "certezza" ? `ind_${i}` : inCitta || inCappelle ? "ind_quartiere" : inZone ? `ind_${CITTA_A_LUOGHI[inZone.citta].tipo}` : "ind_certezza")}
           </option>
         ))}
       </select>
@@ -577,11 +591,12 @@ export default function MappaPage() {
               {legenda}
               {fondo}
             </PannelloFirenze>
-          ) : inPisa && pisa ? (
-            <PannelloPisa
-              pisa={pisa}
-              quartieri={quartieriPisa}
-              luoghi={luoghiPisa}
+          ) : inCappelle ? (
+            <PannelloCappelle
+              citta={inCappelle.citta}
+              mappa={inCappelle.mappa}
+              quartieri={inCappelle.quartieri}
+              luoghi={inCappelle.luoghi}
               scelto={quartiereScelto}
               onScegli={scegliQuartiere}
               cappella={cappella}
@@ -594,8 +609,8 @@ export default function MappaPage() {
                 setCappella(l.id);
                 setElenco(true);
               }}
-              colore={coloreQuartierePisa}
-              coloreQuartiere={colori.quartieriPisa}
+              colore={coloreQuartiere}
+              coloreQuartiere={colori.quartieriCitta}
               fmt={fmt}
               fmtIndicatore={fmtIndicatore}
               nomeIndicatore={(ind) => t(`ind_${ind}`)}
@@ -604,7 +619,7 @@ export default function MappaPage() {
               {coloraPer}
               {legenda}
               {fondo}
-            </PannelloPisa>
+            </PannelloCappelle>
           ) : inZone ? (
             <PannelloZone
               citta={inZone.citta}
@@ -833,7 +848,8 @@ export default function MappaPage() {
               }}
             />
           )}
-          {vistaZone && <LegendaConfini citta={vistaZone.citta} />}
+          {vistaZone && <LegendaConfini tipo={CITTA_A_LUOGHI[vistaZone.citta].tipo} conRigata={vistaZone.zone.some(nonRegistrata)} />}
+          {vistaCappelle && CITTA_A_CAPPELLE[vistaCappelle.citta].approssimati && <LegendaConfini tipo="quartiere" />}
           <div className="absolute inset-0">
             <MappaLeaflet
               luoghi={visibili}

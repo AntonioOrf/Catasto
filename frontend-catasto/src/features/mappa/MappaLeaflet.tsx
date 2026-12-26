@@ -18,6 +18,11 @@ const TOSCANA: L.LatLngBoundsExpression = [
   [42.9, 10.2],
   [44.25, 12.2],
 ];
+/** Confini della regione, dalla Lunigiana all'Argentario: la mappa non si sposta e non si allontana oltre. */
+const LIMITI: L.LatLngBoundsExpression = [
+  [42.35, 9.65],
+  [44.5, 12.4],
+];
 
 /**
  * Il server della Regione chiude a volte la connessione prima di rispondere e
@@ -129,6 +134,15 @@ const cittaInVista = (m: L.Map): Citta | null =>
     ? null
     : ((Object.keys(CITTA) as Citta[]).find((c) => m.getBounds().intersects(L.latLngBounds(CITTA[c].riquadro))) ?? null);
 
+/** Lo zoom minimo è quello in cui la regione sta tutta nel riquadro: dipende dalla sua misura. */
+function limitaZoom(m: L.Map) {
+  const { x, y } = m.getSize();
+  if (x === 0 || y === 0) return;
+  // getBoundsZoom non scende sotto il minimo in vigore: senza azzerarlo potrebbe solo salire.
+  m.options.minZoom = 0;
+  m.setMinZoom(m.getBoundsZoom(LIMITI));
+}
+
 function vai(m: L.Map, riquadro: L.LatLngBoundsExpression) {
   if (senzaAnimazione()) m.fitBounds(riquadro, { animate: false });
   else m.flyToBounds(riquadro, { duration: 1.1 });
@@ -184,7 +198,9 @@ export default function MappaLeaflet({ luoghi, colore, sfondo, selezionato, onSe
 
   useEffect(() => {
     if (!contenitore.current) return;
-    const m = L.map(contenitore.current, { preferCanvas: true, minZoom: 7, maxZoom: 17, zoomSnap: 0.25 }).fitBounds(TOSCANA);
+    const m = L.map(contenitore.current, { preferCanvas: true, maxZoom: 17, zoomSnap: 0.25, maxBounds: LIMITI, maxBoundsViscosity: 1 }).fitBounds(TOSCANA);
+    limitaZoom(m);
+    m.on("resize", () => limitaZoom(m));
     m.attributionControl.setPrefix(false);
     const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,

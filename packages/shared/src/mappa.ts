@@ -69,13 +69,13 @@ export interface FirenzeMappa {
  */
 export const CAPPELLE_FUORI_MURA_PISA: readonly number[] = [1311, 1325, 1327, 1328, 1367, 1368];
 
-/** Città di Pisa per quartiere. Le singole cappelle sono in `luoghi`. */
-export interface PisaMappa {
+/** Città divisa in quartieri, con le cappelle sotto: Pisa e Pistoia. Le singole cappelle sono in `luoghi`. */
+export interface CittaPerQuartiereMappa {
   /** Tutti i fuochi della città nella ricerca: quartieri, fuori mura e senza quartiere. */
   fuochi: number;
-  /** Fuochi delle cappelle fuori dalle mura: non sono sommati ai quartieri. */
+  /** Fuochi delle cappelle fuori dalle mura: non sono sommati ai quartieri. Zero a Pistoia. */
   fuori_mura: number;
-  /** Cittadini salvatici e fuochi registrati solo come «Città di Pisa». */
+  /** Fuochi della città senza quartiere: a Pisa i cittadini salvatici e quelli registrati solo come «Città di Pisa». */
   senza_quartiere: number;
   /** Solo i quartieri con almeno un fuoco dentro le mura; `id` è `id_quartiere`. */
   quartieri: ZonaMappa[];
@@ -90,7 +90,9 @@ export interface MappaLuoghi {
   /** Città di Firenze per gonfalone; assente se il backend non la offre o i gonfaloni non sono ancora corretti (migrazione 012). */
   firenze?: FirenzeMappa;
   /** Città di Pisa per quartiere; assente nelle stesse condizioni di `firenze`. */
-  pisa?: PisaMappa;
+  pisa?: CittaPerQuartiereMappa;
+  /** Città di Pistoia per quartiere (le quattro porte); assente se il backend non la offre. */
+  pistoia?: CittaPerQuartiereMappa;
   /** false se la tabella delle coordinate manca (migrazioni 006–007 non applicate). */
   disponibile: boolean;
 }

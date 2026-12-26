@@ -19,13 +19,14 @@ const ricevuti = vi.hoisted(() => ({
   volterra: null as null | { numero: string; scelto: number | null; zone: { nome: string; fuochi: number }[]; onMenu: (id: number, punto: { x: number; y: number }) => void },
   sanMiniato: null as null | { numero: string; scelto: number | null; zone: { id: number; nome: string; fuochi: number; senzaDati?: string }[]; onScegli: (id: number) => void },
   prato: null as null | { numero: string; scelto: number | null; zone: { nome: string; fuochi: number }[] },
-  onDentro: (() => {}) as (dentro: "firenze" | "pisa" | "volterra" | "sanMiniato" | "prato" | null) => void,
+  pistoia: null as null | { numero: string; scelto: number | null; approssimati?: unknown[]; zone: { nome: string; fuochi: number }[] },
+  onDentro: (() => {}) as (dentro: "firenze" | "pisa" | "pistoia" | "volterra" | "sanMiniato" | "prato" | null) => void,
   destro: (() => {}) as (id: number) => void,
 }));
 vi.mock("../features/mappa/MappaLeaflet", () => ({
   default: ({ luoghi, centraSu, selezionato, citta, inquadra, onDentro, onMenu }: { luoghi: { id: number }[]; onMenu: (l: unknown, punto: { x: number; y: number }) => void; centraSu?: unknown; selezionato: number | null; citta: { citta: string }[] } & Pick<typeof ricevuti, "inquadra" | "onDentro">) => {
     const vista = (nome: string) => citta.find((c) => c.citta === nome) ?? null;
-    Object.assign(ricevuti, { firenze: vista("firenze"), pisa: vista("pisa"), volterra: vista("volterra"), sanMiniato: vista("sanMiniato"), prato: vista("prato"), inquadra, onDentro, destro: (id: number) => onMenu(luoghi.find((l) => l.id === id), { x: 100, y: 50 }) });
+    Object.assign(ricevuti, { firenze: vista("firenze"), pisa: vista("pisa"), pistoia: vista("pistoia"), volterra: vista("volterra"), sanMiniato: vista("sanMiniato"), prato: vista("prato"), inquadra, onDentro, destro: (id: number) => onMenu(luoghi.find((l) => l.id === id), { x: 100, y: 50 }) });
     ricevuti.ids = luoghi.map((l) => l.id);
     ricevuti.centraSu = centraSu ?? null;
     ricevuti.selezionato = selezionato;
@@ -432,6 +433,61 @@ describe("Pisa per quartiere", () => {
     renderPagina();
     expect(ricevuti.pisa).toBeNull();
     expect(ricevuti.ids).toHaveLength(9);
+  });
+});
+
+describe("Pistoia per quartiere", () => {
+  const cappella = (id: number, nome: string, fuochi: number, quartiere: number): MappaLuoghi["luoghi"][number] => ({
+    id, nome, fuochi, lat: 43.933333, lng: 10.9, certezza: "solo_piviere", piviere: null, serie: "Città di Pistoia", nome_moderno: null,
+    imponibile_medio: 100, quota_mestiere: 0, quota_migrazione: 0, ampiezza_media: 4, filtro: { serie: 20, quartiere, popolo: id },
+  });
+  const zona = (id: number, fuochi: number) => ({ id, fuochi, imponibile_medio: 100, quota_mestiere: 0, quota_migrazione: 0, ampiezza_media: 4 });
+
+  beforeEach(() => {
+    risposta.dati = {
+      ...DATI,
+      luoghi: [...DATI.luoghi, cappella(1549, "Cap. di San Zelone", 30, 29), cappella(1551, "Cap. di San Giovanni Fuorcivitas", 50, 30)],
+      pistoia: { fuochi: 80, fuori_mura: 0, senza_quartiere: 0, quartieri: [zona(30, 50), zona(29, 30)] },
+    };
+    ricevuti.inquadra = null;
+    naviga.mockClear();
+    url.search = "";
+    url.hash = "";
+    fetchFuochi.mockReset();
+    fetchFuochi.mockResolvedValue({ data: [], pagination: { total: 0, page: 1, limit: 20, totalPages: 0 } });
+  });
+
+  it("al posto delle cappelle c'è il simbolo, con i confini tratteggiati e nessun'altra città", () => {
+    renderPagina();
+    expect(ricevuti.ids).toEqual([1, 2, 3]);
+    expect(ricevuti.pisa).toBeNull();
+    expect(ricevuti.pistoia?.numero).toBe("80");
+    expect(ricevuti.pistoia?.approssimati).toHaveLength(5);
+    expect(ricevuti.pistoia?.zone.map((z) => [z.nome, z.fuochi])).toEqual([["Porta Lucchese", 50], ["Porta Guidi", 30], ["Porta Caldatica", 0], ["Porta Sant'Andrea", 0]]);
+    fireEvent.click(screen.getByRole("button", { name: /Città di Pistoia/ }));
+    expect(ricevuti.inquadra).toEqual({ cosa: "pistoia" });
+  });
+
+  it("il pannello non parla di cappelle fuori dalle mura, e la legenda dice che i confini sono approssimati", () => {
+    url.search = "?pistoia=29";
+    renderPagina();
+    expect(ricevuti.pistoia?.scelto).toBe(29);
+    act(() => ricevuti.onDentro("pistoia"));
+    expect(screen.getByText(/fuochi, 37,5% della città/)).toBeTruthy();
+    expect(screen.queryByText(/dentro le mura/)).toBeNull();
+    expect(screen.queryByRole("region", { name: "Fuori dalle mura" })).toBeNull();
+    expect(within(screen.getByRole("region", { name: "Quartiere scelto" })).getByRole("button", { name: /San Zelone/ })).toBeTruthy();
+    expect(screen.getByText("Confini dei quartieri")).toBeTruthy();
+    expect(screen.queryByText("descritto dalle fonti")).toBeNull();
+  });
+
+  it("dal quartiere e dalla cappella si vedono i fuochi giusti", async () => {
+    url.search = "?luogo=1549";
+    renderPagina();
+    expect(ricevuti.inquadra).toEqual({ cosa: "pistoia" });
+    act(() => ricevuti.onDentro("pistoia"));
+    fireEvent.click(screen.getByRole("button", { name: /San Zelone/ }));
+    await vi.waitFor(() => expect(fetchFuochi.mock.lastCall?.[0]).toMatchObject({ filterSerie: "20", filterQuartiere: "29", filterPopolo: "1549" }));
   });
 });
 

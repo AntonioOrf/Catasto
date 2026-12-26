@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useT } from "../../i18n";
 import { legendaConfiniMessages } from "./LegendaConfini.messages";
-import { CITTA_A_LUOGHI, nonRegistrata, RIGATURA, type CittaALuoghi } from "./lib/zone";
+import { RIGATURA, type DatiCitta } from "./lib/zone";
 
 /** I segni sono quelli della carta, chiara in entrambi i temi. */
 const Voce = ({ campione, children }: { campione: ReactNode; children: string }) => (
@@ -21,15 +21,20 @@ const dueZone = (
   </>
 );
 
+interface Props {
+  tipo: DatiCitta["tipo"] | "quartiere";
+  /** La città ha una zona che il catasto non registra. */
+  conRigata?: boolean;
+}
+
 /** Legenda dei confini, in basso a sinistra sulla mappa. */
-export default function LegendaConfini({ citta }: { citta: CittaALuoghi }) {
+export default function LegendaConfini({ tipo, conRigata }: Props) {
   const t = useT(legendaConfiniMessages);
-  const { tipo, zone } = CITTA_A_LUOGHI[citta];
   const titolo = t(`title_${tipo}`);
   return (
     <section aria-label={titolo} className="absolute left-3 bottom-3 z-[500] px-3 py-2 flex flex-col gap-1 bg-bg-card/95 border border-border-base rounded-lg shadow-md text-xs text-text-main">
       <h3 className="text-sm font-semibold">{titolo}</h3>
-      <Voce campione={dueZone}>{t("described")}</Voce>
+      <Voce campione={dueZone}>{t(tipo === "quartiere" ? "walls" : "described")}</Voce>
       <Voce
         campione={
           <>
@@ -40,7 +45,7 @@ export default function LegendaConfini({ citta }: { citta: CittaALuoghi }) {
       >
         {t("approximate")}
       </Voce>
-      {zone.some(nonRegistrata) && <Voce campione={<rect width="36" height="16" fill={`url(#${RIGATURA})`} />}>{t("notRecorded")}</Voce>}
+      {conRigata && <Voce campione={<rect width="36" height="16" fill={`url(#${RIGATURA})`} />}>{t("notRecorded")}</Voce>}
     </section>
   );
 }
