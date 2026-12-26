@@ -20,9 +20,9 @@ export const pannelloCappelleMessages = defineMessages({
     borders_pisa: "Confini indicativi: possono scostarsi di 75 metri, e di oltre 200 verso la Cittadella. Quello di Mezzo è adattato alle chiese che il catasto gli assegna.",
     source_pisa: "Divisione da «I quartieri storici pisani», Compagnia dello StilePisano; mura e strade da OpenStreetMap.",
     borders_pistoia:
-      "Confini indicativi: nessuna carta né descrizione dei limiti fra i quartieri è stata trovata. Il catasto dà il quartiere di ogni cappella; i limiti tratteggiati passano sulle vie di oggi che separano le loro chiese, e lontano da queste sono solo un'ipotesi. Santa Maria «a Pietra Anselmi» è intesa come Santa Maria Presbiteri Anselmi, poi del Giglio. Di San Michele in Bonaccio si conosce solo la via, degli Orafi.",
+      "Confini indicativi: nessuna carta né descrizione dei limiti fra i quartieri è stata trovata. Il catasto dà il quartiere di ogni cappella; i limiti tratteggiati passano sulle vie di oggi che separano le loro chiese, e lontano da queste sono solo un'ipotesi. La loro disposizione torna con i luoghi intorno alla città, che il catasto divide per porta. Santa Maria «a Pietra Anselmi» è Santa Maria Presbiteri Anselmi, poi del Giglio. Di San Michele in Bonaccio si conosce solo la via, degli Orafi.",
     source_pistoia:
-      "Posizione delle chiese da Wikidata, Wikipedia e OpenStreetMap; mura e porte da S. Leporatti, tesi di dottorato, Università di Bologna, e P. Gualtieri, «Pistoia nei secoli XII-XIII», tesi di dottorato, Università di Firenze, 2010; mura e strade da OpenStreetMap.",
+      "Posizione delle chiese da Wikidata, Wikipedia e OpenStreetMap; nomi antichi e parrocchie da SIUSA (Sistema informativo unificato per le Soprintendenze archivistiche) e Reportpistoia; mura e porte da S. Leporatti, «La costruzione della città medievale», tesi di dottorato, Università di Bologna, 2013, e P. Gualtieri, «Pistoia nei secoli XII-XIII», tesi di dottorato, Università di Firenze, 2010; divisione della campagna per porte dal catasto e da M. Ronzani, «L'inquadramento pastorale della diocesi di Pistoia nei secoli XI-XIII», 2004; mura e strade da OpenStreetMap; stemma da Flags of the World.",
   },
   en: {
     back: "Back to Tuscany",
@@ -43,8 +43,8 @@ export const pannelloCappelleMessages = defineMessages({
     borders_pisa: "Boundaries are indicative: they may be off by 75 metres, and by more than 200 near the Cittadella. Mezzo's boundary is adapted to the churches the catasto assigns to it.",
     source_pisa: "Division from “I quartieri storici pisani”, Compagnia dello StilePisano; walls and streets from OpenStreetMap.",
     borders_pistoia:
-      "Indicative boundaries: no map or description of the limits between the quarters has been found. The catasto gives the quarter of each parish; the dashed limits follow the present-day streets that separate their churches, and away from these they are only a hypothesis. Santa Maria “a Pietra Anselmi” is read as Santa Maria Presbiteri Anselmi, later del Giglio. For San Michele in Bonaccio only the street is known, via degli Orafi.",
+      "Indicative boundaries: no map or description of the limits between the quarters has been found. The catasto gives the quarter of each parish; the dashed limits follow the present-day streets that separate their churches, and away from these they are only a hypothesis. Their arrangement agrees with the places around the city, which the catasto divides by gate. Santa Maria “a Pietra Anselmi” is Santa Maria Presbiteri Anselmi, later del Giglio. For San Michele in Bonaccio only the street is known, via degli Orafi.",
     source_pistoia:
-      "Church positions from Wikidata, Wikipedia and OpenStreetMap; walls and gates from S. Leporatti, doctoral thesis, Università di Bologna, and P. Gualtieri, “Pistoia nei secoli XII-XIII”, doctoral thesis, Università di Firenze, 2010; walls and streets from OpenStreetMap.",
+      "Church positions from Wikidata, Wikipedia and OpenStreetMap; old names and parishes from SIUSA (the Italian archival information system) and Reportpistoia; walls and gates from S. Leporatti, “La costruzione della città medievale”, doctoral thesis, Università di Bologna, 2013, and P. Gualtieri, “Pistoia nei secoli XII-XIII”, doctoral thesis, Università di Firenze, 2010; division of the countryside by gate from the catasto and M. Ronzani, “L'inquadramento pastorale della diocesi di Pistoia nei secoli XI-XIII”, 2004; walls and streets from OpenStreetMap; coat of arms from Flags of the World.",
   },
 });
