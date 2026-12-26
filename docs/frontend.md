@@ -6,7 +6,7 @@
 |---|---|
 | Identificativo | `CAT-DOC-04` |
 | Versione | 2.11 |
-| Data | 2026-12-25 |
+| Data | 2026-12-26 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
 | Responsabili | Antonio Orfitelli, Pasquale Ruotolo |
@@ -303,7 +303,25 @@ I confini stanno in `features/mappa/data/confini-terzieri-san-miniato.json`. Son
 
 **Prato per porta** (`lib/prato.ts`). Da lontano lo scudo rosso con i gigli d'oro, da vicino le otto porte del cerchio vecchio, con cui il catasto divide la città. Ogni porta è già un luogo del database (`id_registrazione` 618-625), quindi la zona non dipende dalla posizione del luogo. I fuochi comprendono i sobborghi fuori dalle mura, che non sono disegnati. I 16 luoghi del contado che hanno come posizione la città sono elencati nel pannello.
 
-I confini stanno in `features/mappa/data/confini-porte-prato.json`. Il bordo esterno segue le mura trecentesche di OpenStreetMap; a nord, dove sono scomparse, il catasto ottocentesco (CASTORE). L'ordine e il posto delle porte vengono da E. Repetti, *Dizionario geografico fisico storico della Toscana*, vol. IV (1841). **I confini fra una porta e l'altra non hanno una fonte**: partono da piazza del Comune, passano a metà fra due porte vicine e arrivano alle mura, seguendo le strade dove ci sono. Per questo sono tutti in `approssimati`, tratteggiati, e il pannello lo dice. Vanno rifatti quando si trova una descrizione delle circoscrizioni, a cominciare da E. Fiumi, *Demografia, movimento urbanistico e classi sociali in Prato* (1968). Anche lo stemma va controllato su una fonte. `prato.test.ts` controlla 10 luoghi noti.
+I confini stanno in `features/mappa/data/confini-porte-prato.json`. Il bordo esterno segue le mura trecentesche di OpenStreetMap; a nord, dove sono scomparse, il catasto ottocentesco (CASTORE). L'ordine e il posto delle porte vengono da E. Repetti, *Dizionario geografico fisico storico della Toscana*, vol. IV (1841). **I confini fra una porta e l'altra sono ricostruiti dalle case del catasto**: molte dichiarazioni dicono in quale porta e in quale via sta la casa. Se due porte nominano la stessa via, il confine passa lì o vicino; negli altri casi il luogo resta tutto dalla parte della sua porta. Fra un punto e l'altro la linea segue le strade di OpenStreetMap.
+
+| Confine | Appoggio (ASFi, Catasto; del volume 135 si dà la foto) | Grado |
+|---|---|---|
+| Tiezi, Capo di Ponte | Via degli Ammannati, due case una di fronte all'altra (176, c. 533); vicolo Fior di Vetta (176, cc. 472v, 559v, 625) | Buono |
+| Santa Trinita, Leone | Via Cambioni (176, cc. 352, 373, 379v, 418; 135, foto 617 e 657) | Buono |
+| San Giovanni, Tiezi | Via dei Lanaioli (176, cc. 606, 612v); Mercatale (176, cc. 547, 588, 629; 175, cc. 22, 25) | Discreto |
+| Travaglio, San Giovanni | Piazza della pieve (176, cc. 529, 594v) | Discreto |
+| Capo di Ponte, A Corte | Calimala (176, cc. 476, 482v, 485, 508v); Santa Chiara (176, c. 428v) | Discreto |
+| Leone, Gualdimare | Porcellatico e chiasso del Tignoso, in Leone (135, foto 451 e 463) | Da un lato |
+| Santa Trinita, A Corte | San Jacopo e le Carbonaie, in Santa Trinita (176, cc. 368v, 369v, 375) | Da un lato |
+| Travaglio, Capo di Ponte | Loggia dei Guazzalotti e San Girolamo, in Capo di Ponte (176, cc. 375, 485v) | Da un lato |
+| Gualdimare, Travaglio; Travaglio, Tiezi; Santa Trinita, Capo di Ponte | Nessuna casa letta | Ipotesi |
+
+I nomi antichi sono collegati alle vie di oggi con G. Miniati, *Narrazione e disegno della terra di Prato* (1596), e con le schede *Storia delle strade* del Comune di Prato.
+
+**Perché sono approssimati.** Le case danno dei punti, non una linea. Verso le mura nuove i punti mancano quasi del tutto. Le case sono state lette per cinque porte: mancano A Corte, Gualdimare e Travaglio. Le carte sono state trascritte con un modello automatico, quasi sempre una sola volta, e vanno ricontrollate. Le linee sono disegnate per rispettare i luoghi noti, quindi il loro accordo non è una prova indipendente. Restano due contraddizioni: il vicolo della Zecca, che il Comune mette in Porta Fuia, cade in Santa Trinita; il chiasso Sambucaio, in Santa Trinita, confina con una casa di Gualdimare (135, foto 25), ma qui le due porte non si toccano. Per questo i confini interni sono tutti in `approssimati`, tratteggiati, e il pannello lo dice.
+
+Vanno rivisti con le case delle tre porte mancanti e con la «Descrizione della terra di Prato […] in octo porte» del 1555 (copia in Archivio di Stato di Prato, Buonamici, fasc. 3471), non ancora consultata. Anche lo stemma va controllato su una fonte. `prato.test.ts` controlla 16 luoghi noti.
 
 **Aggiungere una città** le cui zone sono già luoghi del database, come Volterra, San Miniato e Prato: i suoi dati in `lib/zone.ts` (`CITTA_A_LUOGHI`) e `lib/citta.ts`, i testi in `PannelloZone.messages.ts` e `MappaPage.messages.ts`. Pannello (`PannelloZone.tsx`), disegno e URL sono comuni.
 
@@ -432,4 +450,4 @@ I problemi emersi dalla revisione di settembre 2026 sono stati corretti (storico
 | 2.8 | 2026-12-23 | Antonio Orfitelli | Mappa: Pisa per quartiere (§ 6.11) |
 | 2.9 | 2026-12-23 | Pasquale Ruotolo | Mappa: Volterra per contrada (§ 6.11) |
 | 2.10 | 2026-12-23 | Pasquale Ruotolo | Mappa: San Miniato per terziere, pannello comune alle città le cui zone sono luoghi (§ 6.11) |
-| 2.11 | 2026-12-25 | Antonio Orfitelli | Mappa: Prato per porta (§ 6.11) |
+| 2.11 | 2026-12-26 | Antonio Orfitelli | Mappa: Prato per porta (§ 6.11) |

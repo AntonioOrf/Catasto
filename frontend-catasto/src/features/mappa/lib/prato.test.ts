@@ -16,6 +16,13 @@ describe("porte di Prato", () => {
     ["La targa di Porta Fuia", "Leone o Fuia", [43.87978, 11.09355]],
     ["San Pier Forelli", "Leone o Fuia", [43.87955, 11.0937]],
     ["La torre di Porta Gualdimari", "Gualdimare", [43.88153, 11.09512]],
+    // Case del catasto del 1427 in luoghi che si riconoscono ancora (ASFi, Catasto, 135 e 176).
+    ["Palazzuolo, oggi via Mazzini", "Capo di Ponte", [43.8788, 11.10055]],
+    ["Le Carbonaie, oggi via Carbonaia", "Santa Trinita", [43.8773, 11.0962]],
+    ["Lo spedale della Misericordia", "Leone o Fuia", [43.87995, 11.0912]],
+    ["L'Aiale, oggi via dell'Aiale", "Leone o Fuia", [43.87981, 11.09444]],
+    ["Il Mercatale", "Tiezi", [43.88076, 11.10175]],
+    ["Le Fornaci, al canto alle Tre Gore", "San Giovanni", [43.8825, 11.09876]],
   ];
   it.each(LUOGHI)("%s cade in %s, e solo lì", (_nome, porta, dove) => {
     expect(zoneIn(PRATO, dove)).toEqual([porta]);

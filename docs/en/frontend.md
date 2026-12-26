@@ -6,7 +6,7 @@
 |---|---|
 | Identifier | `CAT-DOC-04` |
 | Version | 2.11 |
-| Date | 2026-12-25 |
+| Date | 2026-12-26 |
 | Status | Approved |
 | Classification | Public |
 | Owners | Antonio Orfitelli, Pasquale Ruotolo |
@@ -303,7 +303,25 @@ The boundaries are in `features/mappa/data/confini-terzieri-san-miniato.json`. T
 
 **Prato by gate** (`lib/prato.ts`). From afar the red shield with golden lilies; up close the eight gates of the old circuit, by which the catasto divides the city. Each gate is already a place in the database (`id_registrazione` 618-625), so the area does not depend on the position of the place. The households include the suburbs outside the walls, which are not drawn. The 16 places of the countryside positioned on the city are listed in the panel.
 
-The boundaries are in `features/mappa/data/confini-porte-prato.json`. The outer edge follows the fourteenth-century walls of OpenStreetMap; to the north, where they have disappeared, the nineteenth-century cadastre (CASTORE). The order and place of the gates come from E. Repetti, *Dizionario geografico fisico storico della Toscana*, vol. IV (1841). **The boundaries between one gate and the next have no source**: they start from piazza del Comune, pass halfway between two neighbouring gates and reach the walls, following the streets where there are any. This is why they are all in `approssimati`, dashed, and the panel says so. They must be redrawn once a description of the districts is found, starting with E. Fiumi, *Demografia, movimento urbanistico e classi sociali in Prato* (1968). The coat of arms also needs checking against a source. `prato.test.ts` checks 10 known places.
+The boundaries are in `features/mappa/data/confini-porte-prato.json`. The outer edge follows the fourteenth-century walls of OpenStreetMap; to the north, where they have disappeared, the nineteenth-century cadastre (CASTORE). The order and place of the gates come from E. Repetti, *Dizionario geografico fisico storico della Toscana*, vol. IV (1841). **The boundaries between one gate and the next are reconstructed from the houses in the catasto**: many declarations say in which gate and in which street the house stands. If two gates name the same street, the boundary passes there or nearby; otherwise the place stays entirely on the side of its gate. Between one point and the next the line follows the streets of OpenStreetMap.
+
+| Boundary | Evidence (ASFi, Catasto; for volume 135 the photo number is given) | Grade |
+|---|---|---|
+| Tiezi, Capo di Ponte | Via degli Ammannati, two houses facing each other (176, f. 533); vicolo Fior di Vetta (176, ff. 472v, 559v, 625) | Good |
+| Santa Trinita, Leone | Via Cambioni (176, ff. 352, 373, 379v, 418; 135, photos 617 and 657) | Good |
+| San Giovanni, Tiezi | Via dei Lanaioli (176, ff. 606, 612v); Mercatale (176, ff. 547, 588, 629; 175, ff. 22, 25) | Fair |
+| Travaglio, San Giovanni | Piazza della pieve (176, ff. 529, 594v) | Fair |
+| Capo di Ponte, A Corte | Calimala (176, ff. 476, 482v, 485, 508v); Santa Chiara (176, f. 428v) | Fair |
+| Leone, Gualdimare | Porcellatico and chiasso del Tignoso, in Leone (135, photos 451 and 463) | One side only |
+| Santa Trinita, A Corte | San Jacopo and the Carbonaie, in Santa Trinita (176, ff. 368v, 369v, 375) | One side only |
+| Travaglio, Capo di Ponte | Loggia dei Guazzalotti and San Girolamo, in Capo di Ponte (176, ff. 375, 485v) | One side only |
+| Gualdimare, Travaglio; Travaglio, Tiezi; Santa Trinita, Capo di Ponte | No house read | Hypothesis |
+
+The old names are linked to today's streets through G. Miniati, *Narrazione e disegno della terra di Prato* (1596), and the *Storia delle strade* entries of the Comune di Prato.
+
+**Why they are approximate.** The houses give points, not a line. Towards the new walls there are almost no points. The houses have been read for five gates: A Corte, Gualdimare and Travaglio are missing. The pages were transcribed with an automatic model, almost always only once, and need checking. The lines are drawn to respect the known places, so their agreement is not independent proof. Two contradictions remain: vicolo della Zecca, which the Comune places in Porta Fuia, falls in Santa Trinita; chiasso Sambucaio, in Santa Trinita, borders a house of Gualdimare (135, photo 25), but here the two gates do not touch. This is why all the inner boundaries are in `approssimati`, dashed, and the panel says so.
+
+They must be revised with the houses of the three missing gates and with the "Descrizione della terra di Prato […] in octo porte" of 1555 (copy in Archivio di Stato di Prato, Buonamici, fasc. 3471), not yet consulted. The coat of arms also needs checking against a source. `prato.test.ts` checks 16 known places.
 
 **Adding a city** whose areas are already places in the database, like Volterra, San Miniato and Prato: its data in `lib/zone.ts` (`CITTA_A_LUOGHI`) and `lib/citta.ts`, its texts in `PannelloZone.messages.ts` and `MappaPage.messages.ts`. Panel (`PannelloZone.tsx`), drawing and URL are shared.
 
@@ -432,4 +450,4 @@ The issues raised by the September 2026 review have been fixed (history in [Code
 | 2.8 | 2026-12-23 | Antonio Orfitelli | Map: Pisa by quarter (§ 6.11) |
 | 2.9 | 2026-12-23 | Pasquale Ruotolo | Map: Volterra by contrada (§ 6.11) |
 | 2.10 | 2026-12-23 | Pasquale Ruotolo | Map: San Miniato by terziere, panel shared by the cities whose areas are places (§ 6.11) |
-| 2.11 | 2026-12-25 | Antonio Orfitelli | Map: Prato by gate (§ 6.11) |
+| 2.11 | 2026-12-26 | Antonio Orfitelli | Map: Prato by gate (§ 6.11) |

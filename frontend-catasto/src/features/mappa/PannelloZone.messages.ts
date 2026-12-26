@@ -24,8 +24,9 @@ export const pannelloZoneMessages = defineMessages({
     list_porta: "Porte",
     hint_porta: "Scegli una zona sulla mappa o una porta dall'elenco.",
     borders_prato:
-      "Il catasto conta le famiglie di Prato per porta. Le mura e le porte vengono dalle fonti; i confini fra una porta e l'altra no. I limiti tratteggiati sono un'ipotesi: partono a metà strada fra due porte vicine e seguono le vie. I fuochi comprendono i sobborghi fuori dalle mura, qui non disegnati.",
-    source_prato: "Porte da E. Repetti, «Dizionario geografico fisico storico della Toscana», vol. IV, 1841; mura e strade da OpenStreetMap.",
+      "Il catasto conta le famiglie di Prato per porta. Confini indicativi: non esiste una carta del Quattrocento. I limiti tratteggiati sono ricostruiti dalle vie in cui le dichiarazioni del 1427-30 mettono le case di ogni porta; fra un punto e l'altro, e verso le mura, sono ipotetici. Per A Corte, Gualdimare e Travaglio i dati sono pochi. I fuochi comprendono i sobborghi fuori dalle mura, qui non disegnati.",
+    source_prato:
+      "Case da Archivio di Stato di Firenze, Catasto, 135, 175 e 176; porte da E. Repetti, «Dizionario geografico fisico storico della Toscana», vol. IV, 1841; nomi antichi delle vie da G. Miniati, 1596, e dal Comune di Prato; mura e strade da OpenStreetMap.",
 
     summary_sanMiniato: "{fuochi} fuochi in 2 terzieri su 3",
     selected_terziere: "Terziere scelto",
@@ -59,8 +60,9 @@ export const pannelloZoneMessages = defineMessages({
     list_porta: "Gates",
     hint_porta: "Choose an area on the map or a gate from the list.",
     borders_prato:
-      "The catasto counts the families of Prato by gate. The walls and the gates come from the sources; the limits between one gate and the next do not. Dashed limits are a hypothesis: they start halfway between two neighbouring gates and follow the streets. The households include the suburbs outside the walls, not drawn here.",
-    source_prato: "Gates from E. Repetti, “Dizionario geografico fisico storico della Toscana”, vol. IV, 1841; walls and streets from OpenStreetMap.",
+      "The catasto counts the families of Prato by gate. Indicative boundaries: no fifteenth-century map exists. Dashed limits are reconstructed from the streets where the declarations of 1427-30 place the houses of each gate; between one point and the next, and towards the walls, they are hypothetical. There is little data for A Corte, Gualdimare and Travaglio. The households include the suburbs outside the walls, not drawn here.",
+    source_prato:
+      "Houses from Archivio di Stato di Firenze, Catasto, 135, 175 and 176; gates from E. Repetti, “Dizionario geografico fisico storico della Toscana”, vol. IV, 1841; old street names from G. Miniati, 1596, and the Comune di Prato; walls and streets from OpenStreetMap.",
 
     summary_sanMiniato: "{fuochi} households in 2 of 3 terzieri",
     selected_terziere: "Selected terziere",
