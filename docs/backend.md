@@ -5,8 +5,8 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-03` |
-| Versione | 2.16 |
-| Data | 2026-12-25 |
+| Versione | 2.17 |
+| Data | 2026-12-26 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
 | Responsabili | Antonio Orfitelli, Pasquale Ruotolo |
@@ -526,6 +526,7 @@ Per la città di Pisa (serie 18) c'è `pisa`, i fuochi per quartiere:
 - `id` è `id_quartiere`. I quartieri sommano solo le cappelle dentro le mura, con medie pesate come per Firenze; `fuori_mura` sono i fuochi delle sei cappelle di `CAPPELLE_FUORI_MURA_PISA`, `senza_quartiere` i «Cittadini salvatici» e «Città di Pisa». Le tre parti sommano a `fuochi`.
 - Le singole cappelle restano in `luoghi`, con il loro `filtro`: i fuochi di `pisa` non sono in `non_localizzati`.
 - `pisa` manca quando manca `firenze`: anche le cappelle di Fuori Porta e i Cittadini salvatici sono corretti dalla `012`.
+- `pistoia` ha la stessa forma per la città di Pistoia (serie 20): i quartieri sono le quattro porte, `fuori_mura` e `senza_quartiere` sono zero. La `012` non la riguarda, quindi non dipende da `firenze`.
 
 ---
 
@@ -1066,3 +1067,4 @@ L'import è transazionale e rifiuta il file intero se una riga è incoerente (ce
 | 2.14 | 2026-12-25 | Pasquale Ruotolo | Posizione di 46 luoghi dei contadi di Arezzo, Cortona e Castiglion Fiorentino: migrazione `019` (§ 11.4), correzioni ai punti del Repetti (§ 11.2), test (§ 10.3) |
 | 2.15 | 2026-12-25 | Antonio Orfitelli | Posizione di 140 luoghi del contado senza punto o fuori posto: migrazione `020` (§ 11.4), test (§ 10.3) |
 | 2.16 | 2026-12-25 | Antonio Orfitelli | Posizione delle otto porte di Prato: migrazione `021` (§ 11.4), test (§ 10.3) |
+| 2.17 | 2026-12-26 | Antonio Orfitelli | Mappa: blocco `pistoia` con i fuochi per quartiere (§ 4.18) |

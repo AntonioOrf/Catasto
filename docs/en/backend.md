@@ -5,8 +5,8 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-03` |
-| Version | 2.16 |
-| Date | 2026-12-25 |
+| Version | 2.17 |
+| Date | 2026-12-26 |
 | Status | Approved |
 | Classification | Public |
 | Owners | Antonio Orfitelli, Pasquale Ruotolo |
@@ -527,6 +527,7 @@ For the city of Pisa (series 18) there is `pisa`, the households by quarter:
 - `id` is `id_quartiere`. Quarters add up only the parishes inside the walls, with weighted averages as for Florence; `fuori_mura` are the households of the six parishes in `CAPPELLE_FUORI_MURA_PISA`, `senza_quartiere` the "Cittadini salvatici" and "Città di Pisa". The three parts add up to `fuochi`.
 - The single parishes stay in `luoghi`, with their `filtro`: the households in `pisa` are not in `non_localizzati`.
 - `pisa` is missing when `firenze` is missing: migration `012` also corrects the Fuori Porta parishes and the Cittadini salvatici.
+- `pistoia` has the same shape for the city of Pistoia (series 20): the quarters are the four gates, `fuori_mura` and `senza_quartiere` are zero. Migration `012` does not affect it, so it does not depend on `firenze`.
 
 ---
 
@@ -1069,3 +1070,4 @@ The import is transactional and rejects the whole file if a row is inconsistent 
 | 2.14 | 2026-12-25 | Pasquale Ruotolo | Position of 46 places in the countryside of Arezzo, Cortona and Castiglion Fiorentino: migration `019` (§ 11.4), corrections to the Repetti points (§ 11.2), tests (§ 10.3) |
 | 2.15 | 2026-12-25 | Antonio Orfitelli | Position of 140 countryside places without a point or misplaced: migration `020` (§ 11.4), tests (§ 10.3) |
 | 2.16 | 2026-12-25 | Antonio Orfitelli | Position of the eight gates of Prato: migration `021` (§ 11.4), tests (§ 10.3) |
+| 2.17 | 2026-12-26 | Antonio Orfitelli | Map: `pistoia` block with households by quarter (§ 4.18) |

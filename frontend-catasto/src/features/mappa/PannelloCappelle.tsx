@@ -1,16 +1,17 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import type { LuogoMappa, PisaMappa } from "@catasto/shared";
-import croce from "../../assets/croce-pisana.svg";
+import type { CittaPerQuartiereMappa, LuogoMappa } from "@catasto/shared";
 import { useT } from "../../i18n";
 import type { IndicatoreFirenze } from "./PannelloFirenze";
-import { fuoriMura, quartiereDelLuogo, type QuartiereConDati } from "./lib/pisa";
-import { pannelloPisaMessages } from "./PannelloPisa.messages";
+import { CITTA_A_CAPPELLE, fuoriMura, quartiereDelLuogo, type CittaACappelle, type QuartiereConDati } from "./lib/cappelle";
+import { CITTA } from "./lib/citta";
+import { pannelloCappelleMessages } from "./PannelloCappelle.messages";
 
 const INDICATORI_SCHEDA: IndicatoreFirenze[] = ["imponibile_medio", "quota_mestiere", "quota_migrazione", "ampiezza_media"];
 
 interface Props {
-  pisa: PisaMappa;
+  citta: CittaACappelle;
+  mappa: CittaPerQuartiereMappa;
   quartieri: QuartiereConDati[];
   /** Tutti i luoghi della città con fuochi nella ricerca. */
   luoghi: LuogoMappa[];
@@ -31,10 +32,13 @@ interface Props {
   children: ReactNode;
 }
 
-/** Pannello di Pisa: quartiere scelto con le sue cappelle, i quattro quartieri e, a parte, le cappelle fuori dalle mura. */
-export default function PannelloPisa(p: Props) {
-  const t = useT(pannelloPisaMessages);
-  const { pisa, quartieri, fmt } = p;
+/** Pannello di Pisa e di Pistoia: quartiere scelto con le sue cappelle, i quattro quartieri e, a parte, le cappelle fuori dalle mura. */
+export default function PannelloCappelle(p: Props) {
+  const t = useT(pannelloCappelleMessages);
+  const { citta, mappa, quartieri, fmt } = p;
+  const { nome, simbolo } = CITTA[citta];
+  // Le parole «dentro le mura» servono solo dove qualche cappella sta fuori.
+  const tutteDentro = CITTA_A_CAPPELLE[citta].fuoriMura.length === 0;
   const massimo = Math.max(1, ...quartieri.map((q) => q.fuochi));
   const q = quartieri.find((x) => x.id === p.scelto) ?? null;
   const fuori = p.luoghi.filter((l) => fuoriMura(l.id));
@@ -91,10 +95,10 @@ export default function PannelloPisa(p: Props) {
           {t("back")}
         </button>
         <div className="flex items-center gap-3">
-          <img src={croce} alt="" className="h-14 w-auto" />
+          <img src={simbolo} alt="" className="h-14 w-auto" />
           <div>
-            <h2 className="text-2xl font-serif font-semibold text-accent-strong leading-tight">Pisa</h2>
-            <p className="text-sm text-text-accent tabular-nums">{t("summary", { fuochi: fmt(pisa.fuochi) })}</p>
+            <h2 className="text-2xl font-serif font-semibold text-accent-strong leading-tight">{nome}</h2>
+            <p className="text-sm text-text-accent tabular-nums">{t("summary", { fuochi: fmt(mappa.fuochi) })}</p>
           </div>
         </div>
       </div>
@@ -108,7 +112,7 @@ export default function PannelloPisa(p: Props) {
             </p>
             <p className="tabular-nums">
               <span className="text-2xl font-semibold">{fmt(q.fuochi)}</span>{" "}
-              {t("inside", { pct: fmt(pisa.fuochi ? (q.fuochi / pisa.fuochi) * 100 : 0, 1) })}
+              {t(tutteDentro ? "share" : "inside", { pct: fmt(mappa.fuochi ? (q.fuochi / mappa.fuochi) * 100 : 0, 1) })}
             </p>
             <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm">
               {INDICATORI_SCHEDA.map((ind) => (
@@ -131,7 +135,7 @@ export default function PannelloPisa(p: Props) {
             {q.fuochi_fuori > 0 && <p className="text-xs text-text-accent">{t("withOutside", { n: fmt(q.fuochi_fuori) })}</p>}
             {q.cappelle.length > 0 && (
               <div>
-                <h3 className="text-sm font-semibold border-b border-border-base pb-1">{t("chapels")}</h3>
+                <h3 className="text-sm font-semibold border-b border-border-base pb-1">{t(tutteDentro ? "allChapels" : "chapels")}</h3>
                 {elenco(q.cappelle)}
               </div>
             )}
@@ -143,8 +147,8 @@ export default function PannelloPisa(p: Props) {
 
       {p.children}
 
-      <nav aria-label={t("list")}>
-        <h3 className="font-semibold border-b border-border-base pb-1">{t("list")}</h3>
+      <nav aria-label={t(tutteDentro ? "listAll" : "list")}>
+        <h3 className="font-semibold border-b border-border-base pb-1">{t(tutteDentro ? "listAll" : "list")}</h3>
         <ul>
           {quartieri.map((x) => (
             <li key={x.id}>
@@ -152,7 +156,7 @@ export default function PannelloPisa(p: Props) {
                 type="button"
                 aria-pressed={x.id === p.scelto}
                 onClick={() => p.onScegli(x.id === p.scelto ? null : x.id)}
-                className="w-full min-h-11 lg:min-h-8 grid grid-cols-[6.5rem_1fr_3rem] items-center gap-2 px-1.5 text-sm text-left rounded-ui hover:bg-item-hover aria-pressed:bg-item-selected aria-pressed:text-text-inverted aria-pressed:font-semibold"
+                className="w-full min-h-11 lg:min-h-8 grid grid-cols-[8.5rem_1fr_3rem] items-center gap-2 px-1.5 text-sm text-left rounded-ui hover:bg-item-hover aria-pressed:bg-item-selected aria-pressed:text-text-inverted aria-pressed:font-semibold"
               >
                 <span>{x.nome}</span>
                 <span aria-hidden="true" className="h-2">
@@ -167,21 +171,21 @@ export default function PannelloPisa(p: Props) {
 
       {fuori.length > 0 && (
         <section aria-label={t("outside")} className="flex flex-col gap-1">
-          {titolo(t("outside"), pisa.fuori_mura)}
+          {titolo(t("outside"), mappa.fuori_mura)}
           {elenco(fuori, true)}
           <p className="text-xs text-text-accent">{t("outsideNote")}</p>
         </section>
       )}
       {senza.length > 0 && (
         <section aria-label={t("without")}>
-          {titolo(t("without"), pisa.senza_quartiere)}
+          {titolo(t("without"), mappa.senza_quartiere)}
           {elenco(senza)}
         </section>
       )}
 
       <div className="flex flex-col gap-2 text-xs text-text-accent border-t border-border-base pt-3">
-        <p>{t("borders")}</p>
-        <p>{t("source")}</p>
+        <p>{t(`borders_${citta}`)}</p>
+        <p>{t(`source_${citta}`)}</p>
       </div>
     </>
   );

@@ -1,12 +1,13 @@
 import croce from "../../../assets/croce-pisana.svg";
 import giglio from "../../../assets/giglio-fiorentino.svg";
 import grifone from "../../../assets/grifone-volterrano.svg";
+import scacchi from "../../../assets/scacchi-pistoiesi.svg";
 import leone from "../../../assets/leone-samminiatese.svg";
 import gigli from "../../../assets/gigli-pratesi.svg";
 import { CENTRO_FIRENZE, RIQUADRO_FIRENZE, type Punto } from "./gonfaloni";
 
 /** Città con una vista propria: da lontano un simbolo, da vicino le sue zone. */
-export type Citta = "firenze" | "pisa" | "volterra" | "sanMiniato" | "prato";
+export type Citta = "firenze" | "pisa" | "volterra" | "sanMiniato" | "prato" | "pistoia";
 
 export const CITTA: Record<Citta, { nome: string; simbolo: string; centro: Punto; riquadro: [Punto, Punto] }> = {
   firenze: { nome: "Firenze", simbolo: giglio, centro: CENTRO_FIRENZE, riquadro: RIQUADRO_FIRENZE },
@@ -44,6 +45,15 @@ export const CITTA: Record<Citta, { nome: string; simbolo: string; centro: Punto
     riquadro: [
       [43.8757, 11.0888],
       [43.8858, 11.1042],
+    ],
+  },
+  pistoia: {
+    nome: "Pistoia",
+    simbolo: scacchi,
+    centro: [43.9333, 10.9168],
+    riquadro: [
+      [43.9284, 10.9072],
+      [43.939, 10.9254],
     ],
   },
 };
