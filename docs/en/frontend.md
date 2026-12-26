@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-04` |
-| Version | 2.15 |
+| Version | 2.16 |
 | Date | 2026-12-26 |
 | Status | Approved |
 | Classification | Public |
@@ -283,7 +283,7 @@ After sending, the confirmation "checked by the editorial team" appears: nothing
 
 **Wrong location** (`SegnalazioneLuogoModal`). It opens from the place card on the **Map** page, not from the household card: the household dialog offers only the types in `TIPI_SEGNALAZIONE_FUOCO`. It shows the place and its current position with the certainty, and asks where the place is (max 300 characters), optional coordinates (two numbers separated by a comma, semicolon or space; latitude 42–45, longitude 9–13), source or notes, optional email. At least one of place, coordinates and notes is required. The text and the coordinates form `valore_proposto` ("Ginestra Fiorentina — 43.7412, 11.1534"); the server records the current position. Accepting the report does not move the point on the map: the editorial team imports the correction with `db:import-luoghi` (see `backend.md`).
 
-**Links to the map.** In Browse, the **See on the map** link next to the Table and Statistics tabs opens the map with the current search (`urlMappa`: simple filters or AST; sorting and collection excluded). In the household card, the **Place on the map** link opens `/mappa?luogo=<id_registrazione>` (`urlLuogo`) when the household has a place.
+**Links to the map.** In Browse, the **See on the map** link next to the Table and Statistics tabs opens the map with the current search (`urlMappa`: simple filters or AST; sorting and collection excluded). In the household card, the **Place on the map** link opens `/mappa?luogo=<id_registrazione>` (`urlLuogo`) when the household has a place. The map centres at zoom 15 (`ZOOM_LUOGO` in `MappaLeaflet.tsx`), close enough to read the hamlets and roads around it. The selected place has a circle of at least 9 px in radius, its name always written next to it, and stays visible above the zones of a town.
 
 **Households or mouths** (`Misura` in `lib/mappa.ts`). The **Households / Mouths** switch, a small toggle (`role="switch"`) with the two words at its sides, goes from households to mouths (*bocche*), that is, the recorded members, head included. It changes the size of the circles, the numbers next to the names, the totals and shares of the cities, the counts by certainty and the order of the lists. The minimum threshold stays in households, so that both views show the same places, and so does **Show the households**, which opens a list of families. The circles for mouths are divided by 4.4, the people per household in the whole catasto: they cover about the same area in both measures, and grow only where families are larger. If the backend does not return `bocche`, the switch does not appear.
 
@@ -497,3 +497,4 @@ The issues raised by the September 2026 review have been fixed (history in [Code
 | 2.13 | 2026-12-26 | Antonio Orfitelli | Map: limits on Tuscany (§ 6.11) |
 | 2.14 | 2026-12-26 | Antonio Orfitelli | Map: switch between households and mouths (§ 6.11) |
 | 2.15 | 2026-12-26 | Antonio Orfitelli | Map: switch between households and mouths on a single line (§ 6.11) |
+| 2.16 | 2026-12-26 | Antonio Orfitelli | Map: closer zoom and written name for the place opened from the household card (§ 6.11) |

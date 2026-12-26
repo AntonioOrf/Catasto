@@ -5,7 +5,7 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-04` |
-| Versione | 2.15 |
+| Versione | 2.16 |
 | Data | 2026-12-26 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -283,7 +283,7 @@ Dopo l'invio compare la conferma "verificata dalla redazione": nulla viene pubbl
 
 **Localizzazione errata** (`SegnalazioneLuogoModal`). Si apre dalla scheda del luogo nella pagina **Mappa**, non da quella del fuoco: la finestra dei fuochi propone solo i tipi di `TIPI_SEGNALAZIONE_FUOCO`. Mostra il luogo e la posizione attuale con la certezza, e chiede dove si trova il luogo (max 300 caratteri), le coordinate facoltative (due numeri separati da virgola, punto e virgola o spazio; latitudine 42–45, longitudine 9–13), fonte o note, email facoltativa. Serve almeno uno fra luogo, coordinate e note. Il testo e le coordinate formano `valore_proposto` («Ginestra Fiorentina — 43.7412, 11.1534»); la posizione attuale la registra il server. Accettare la segnalazione non sposta il punto sulla mappa: la redazione importa la correzione con `db:import-luoghi` (vedi `backend.md`).
 
-**Collegamenti alla mappa.** Nella Consultazione il link **Vedi sulla mappa**, accanto alle schede Tabella e Statistiche, apre la mappa con la ricerca corrente (`urlMappa`: filtri semplici o AST; ordinamento e raccolta esclusi). Nella scheda del fuoco il link **Luogo sulla mappa** apre `/mappa?luogo=<id_registrazione>` (`urlLuogo`), se il fuoco ha un luogo.
+**Collegamenti alla mappa.** Nella Consultazione il link **Vedi sulla mappa**, accanto alle schede Tabella e Statistiche, apre la mappa con la ricerca corrente (`urlMappa`: filtri semplici o AST; ordinamento e raccolta esclusi). Nella scheda del fuoco il link **Luogo sulla mappa** apre `/mappa?luogo=<id_registrazione>` (`urlLuogo`), se il fuoco ha un luogo. La mappa si centra a zoom 15 (`ZOOM_LUOGO` in `MappaLeaflet.tsx`), da cui si leggono le frazioni e le strade intorno. Il luogo selezionato ha un cerchio di almeno 9 px di raggio, il nome sempre scritto accanto, e resta visibile anche sopra le zone di una città.
 
 **Fuochi o bocche** (`Misura` in `lib/mappa.ts`). Lo switch **Fuochi / Bocche**, una levetta (`role="switch"`) con le due parole ai lati, passa dai fuochi alle bocche, cioè ai membri registrati, capofamiglia compreso. Cambiano la grandezza dei cerchi, i numeri accanto ai nomi, i totali e le quote delle città, i conteggi per certezza e l'ordine degli elenchi. Restano in fuochi la soglia minima, così le due viste mostrano gli stessi luoghi, e **Mostra i fuochi**, che apre un elenco di famiglie. I cerchi delle bocche sono divisi per 4,4, le persone per fuoco in tutto il catasto: nelle due misure occupano circa la stessa area, e crescono solo dove le famiglie sono più grandi. Se il backend non dà `bocche`, lo switch non compare.
 
@@ -497,3 +497,4 @@ I problemi emersi dalla revisione di settembre 2026 sono stati corretti (storico
 | 2.13 | 2026-12-26 | Antonio Orfitelli | Mappa: limiti sulla Toscana (§ 6.11) |
 | 2.14 | 2026-12-26 | Antonio Orfitelli | Mappa: switch fra fuochi e bocche (§ 6.11) |
 | 2.15 | 2026-12-26 | Antonio Orfitelli | Mappa: switch fra fuochi e bocche su una riga sola (§ 6.11) |
+| 2.16 | 2026-12-26 | Antonio Orfitelli | Mappa: zoom più vicino e nome scritto sul luogo aperto dalla scheda del fuoco (§ 6.11) |

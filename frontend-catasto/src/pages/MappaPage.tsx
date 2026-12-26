@@ -221,9 +221,10 @@ export default function MappaPage() {
   const popoliDentro = useMemo(() => (firenze ? tutti.filter((l) => dentroFirenze([l.lat, l.lng])) : []), [firenze, tutti]);
   const contadoDentro = useMemo(() => (vistaZone ? contadoSullaCitta(vistaZone.citta, tutti) : []), [vistaZone, tutti]);
   const visibili = useMemo(() => {
-    const nascosti = new Set((dentro === "firenze" ? popoliDentro : contadoDentro).map((l) => l.id));
+    // Il luogo selezionato resta: arrivandoci da un fuoco la mappa è già abbastanza vicina da aprire la città.
+    const nascosti = new Set((dentro === "firenze" ? popoliDentro : contadoDentro).map((l) => l.id).filter((id) => id !== selezionato));
     return tutti.filter((l) => certezze.has(l.certezza) && l.fuochi >= soglia && !nascosti.has(l.id));
-  }, [tutti, certezze, soglia, dentro, popoliDentro, contadoDentro]);
+  }, [tutti, certezze, soglia, dentro, popoliDentro, contadoDentro, selezionato]);
 
   // In città le classi si calcolano sulle sue zone: con quelle del contado finirebbero quasi tutti nella più alta.
   const soglie = useMemo(
