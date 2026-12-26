@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-03` |
-| Version | 2.17 |
+| Version | 2.18 |
 | Date | 2026-12-26 |
 | Status | Approved |
 | Classification | Public |
@@ -64,7 +64,8 @@ backend-catasto/
 │   ├── 018_posizione_contado_pisa.sql # 92 places: Pisan countryside and last homonyms (§ 11.4)
 │   ├── 019_posizione_arezzo_cortona.sql # 46 places: Arezzo, Cortona and Castiglion Fiorentino (§ 11.4)
 │   ├── 020_posizione_luoghi_senza_punto.sql # 140 countryside places without a point or misplaced (§ 11.4)
-│   └── 021_posizione_porte_prato.sql # the eight gates of Prato (§ 11.4)
+│   ├── 021_posizione_porte_prato.sql # the eight gates of Prato (§ 11.4)
+│   └── 022_posizione_contado_prato.sql # 22 places in the Prato countryside (§ 11.4)
 └── src/
     ├── server.ts                  # Express bootstrap: helmet, CORS, rate limit, routes, /health
     ├── config/db.ts               # mysql2 pool (connectionLimit 50, optional TLS)
@@ -893,7 +894,7 @@ The tests in `segnalazioni.test.ts` create a location report on a place of the t
 
 `posizione-san-miniato.test.ts` runs migration `015` on the real coordinates of `007` and `011`, in a temporary table, and checks that only the 19 expected places move. `posizione-luoghi-sbagliati.test.ts` does the same with `016` and its 55 places, with `017` and its 72, with `018` and its 92, with `019` and its 46 and with `020` and its 140.
 
-`posizione-porte-prato.test.ts` runs `021` in the same way and checks that only the eight gates of Prato move, each to a point of its own.
+`posizione-porte-prato.test.ts` runs `021` in the same way and checks that only the eight gates of Prato move, each to a point of its own. `posizione-contado-prato.test.ts` does the same with `022` and its 22 places, and checks that none is left on the point of the city.
 
 In CI they run in a dedicated job with the GitHub Actions `mysql:8.0` service.
 
@@ -1024,7 +1025,7 @@ For each place the CSV lists the source, the chosen entry, the pieve, the distan
 
 ### 11.4 Coordinates in the database: `luoghi_geo`
 
-Migration `006` creates `luoghi_geo` (outside the dump, like the other application tables): one row per `id_registrazione` with `lat`, `lng`, `certezza`, `nome_moderno`, `fonte`, `chiave_nomi` (series|quarter|piviere|parish at matching time, to detect renumbering after a reimport), `note` and `revisionato`. Migration `007` fills it with the automatic matches of § 11.3, not reviewed: the map prototype works as soon as the migrations are applied. Migration `010` adds the `localita` certainty and `011` updates only the places that change with the place names and the centres of the pivieri (§ 11.3). `015` moves San Miniato to its place: the two terzieri, the 15 countryside places that take its position and the two computed from it, Leporaia and Montebicchieri. `016` corrects 55 places set on the wrong point (degrees misprinted in Repetti, homonyms mixed up, and places that took their position), checked one by one and therefore `revisionato = 1`. `017` does the same with 72 places mixed up with a homonym outside their district; three that cannot be found become `non_trovata`. `018` moves the places of the Pisan countryside to their own villages, since most of them were on the point of the main town of their podesteria, and corrects the last 12 homonyms: 92 places, one of which becomes `non_trovata`. `019` does the same with 46 places in the countryside of Arezzo, Cortona and Castiglion Fiorentino; the point of Montepetroso comes from OpenStreetMap, because RETORE does not have its name. `020` covers 140 places: 122 had no point and 18 were misplaced, almost all around San Gimignano. 17 of them stay `approssimata`; twenty names cannot be found and stay `non_trovata`. The point of Fontanella comes from OpenStreetMap. `021` puts the eight entries of Prato (618-625) in their place: they are the eight gates of the old walls described by Repetti. The coordinates are estimated on the nineteenth-century cadastre, to about 50-100 m, and four stay `approssimata`.
+Migration `006` creates `luoghi_geo` (outside the dump, like the other application tables): one row per `id_registrazione` with `lat`, `lng`, `certezza`, `nome_moderno`, `fonte`, `chiave_nomi` (series|quarter|piviere|parish at matching time, to detect renumbering after a reimport), `note` and `revisionato`. Migration `007` fills it with the automatic matches of § 11.3, not reviewed: the map prototype works as soon as the migrations are applied. Migration `010` adds the `localita` certainty and `011` updates only the places that change with the place names and the centres of the pivieri (§ 11.3). `015` moves San Miniato to its place: the two terzieri, the 15 countryside places that take its position and the two computed from it, Leporaia and Montebicchieri. `016` corrects 55 places set on the wrong point (degrees misprinted in Repetti, homonyms mixed up, and places that took their position), checked one by one and therefore `revisionato = 1`. `017` does the same with 72 places mixed up with a homonym outside their district; three that cannot be found become `non_trovata`. `018` moves the places of the Pisan countryside to their own villages, since most of them were on the point of the main town of their podesteria, and corrects the last 12 homonyms: 92 places, one of which becomes `non_trovata`. `019` does the same with 46 places in the countryside of Arezzo, Cortona and Castiglion Fiorentino; the point of Montepetroso comes from OpenStreetMap, because RETORE does not have its name. `020` covers 140 places: 122 had no point and 18 were misplaced, almost all around San Gimignano. 17 of them stay `approssimata`; twenty names cannot be found and stay `non_trovata`. The point of Fontanella comes from OpenStreetMap. `021` puts the eight entries of Prato (618-625) in their place: they are the eight gates of the old walls described by Repetti. The coordinates are estimated on the nineteenth-century cadastre, to about 50-100 m, and four stay `approssimata`. `022` corrects 22 places in the Prato countryside: 16 were on the point of the city and six were misplaced (Solano e Capraia was at Capraia on the Arno). The points come from RETORE, set on the church or the hamlet in the CASTORE maps, and are checked against the city's map of the sixteenth-century parishes. Two stay `approssimata`: Gello, whose church no longer exists, and Monterubiolo, identified by inference as Montalbiolo.
 
 Coordinates are also corrected starting from accepted location reports (§ 6.5): the editors check them and import them with the same command.
 
@@ -1070,4 +1071,5 @@ The import is transactional and rejects the whole file if a row is inconsistent 
 | 2.14 | 2026-12-25 | Pasquale Ruotolo | Position of 46 places in the countryside of Arezzo, Cortona and Castiglion Fiorentino: migration `019` (§ 11.4), corrections to the Repetti points (§ 11.2), tests (§ 10.3) |
 | 2.15 | 2026-12-25 | Antonio Orfitelli | Position of 140 countryside places without a point or misplaced: migration `020` (§ 11.4), tests (§ 10.3) |
 | 2.16 | 2026-12-25 | Antonio Orfitelli | Position of the eight gates of Prato: migration `021` (§ 11.4), tests (§ 10.3) |
-| 2.17 | 2026-12-26 | Antonio Orfitelli | Map: `pistoia` block with households by quarter (§ 4.18) |
+| 2.17 | 2026-12-26 | Antonio Orfitelli | Position of 22 places in the Prato countryside: migration `022` (§ 11.4), tests (§ 10.3) |
+| 2.18 | 2026-12-26 | Antonio Orfitelli | Map: `pistoia` block with households by quarter (§ 4.18) |
