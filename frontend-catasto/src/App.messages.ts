@@ -8,6 +8,7 @@ export const appMessages = defineMessages({
     contacts: "Contatti",
     glossary: "Glossario",
     banco: "Banco di lavoro",
+    admin: "Redazione",
     loadingPage: "Caricamento pagina",
   },
   en: {
@@ -16,6 +17,7 @@ export const appMessages = defineMessages({
     contacts: "Contact",
     glossary: "Glossary",
     banco: "Workbench",
+    admin: "Redazione",
     loadingPage: "Loading page",
   },
 });

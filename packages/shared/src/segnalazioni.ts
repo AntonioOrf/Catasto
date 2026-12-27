@@ -1,3 +1,5 @@
+import type { Fuoco, PaginationInfo } from "./index.js";
+
 /**
  * Segnalazioni degli utenti su dati errati o mancanti.
  *
@@ -37,12 +39,16 @@ export const STATO_SEGNALAZIONE_LABELS: Record<StatoSegnalazione, string> = {
  */
 export const SEGNATURA_PREFISSO = "ASFi, Catasto";
 
+/** Stati ancora da decidere; gli altri due sono decisioni prese. */
+export const isDaModerare = (stato: StatoSegnalazione): boolean => stato === "nuova" || stato === "in_esame";
+
 /** Limiti di lunghezza: replicati nello schema zod del backend e negli input. */
 export const SEGNALAZIONE_LIMITS = {
   campo: 64,
   valore: 500,
   note: 2000,
   email: 255,
+  nota_interna: 2000,
 } as const;
 
 export interface SegnalazioneInput {
@@ -78,4 +84,68 @@ export interface Segnalazione {
   email: string | null;
   stato: StatoSegnalazione;
   created_at: string;
+}
+
+/**
+ * Chiavi del FIELD_REGISTRY che nel Fuoco hanno un nome diverso. Le altre
+ * chiavi segnalabili coincidono con la proprietà (nome, volume, credito_m, ...).
+ */
+const FUOCO_PROPERTY: Partial<Record<string, keyof Fuoco>> = {
+  rapporto: "rapporto_mestiere",
+};
+
+/** Valore mostrato sulla scheda per un campo segnalabile; "" se manca. */
+export const valoreCampo = (fuoco: Fuoco | null, campo: string): string => {
+  const raw = (fuoco as Record<string, unknown> | null)?.[FUOCO_PROPERTY[campo] ?? campo];
+  return raw === null || raw === undefined || raw === "" ? "" : String(raw);
+};
+
+/** Chi modera dal pannello /admin. */
+export interface Redattore {
+  id: number;
+  nome: string;
+}
+
+/** Riga dell'elenco del pannello: `copie` conta le altre identiche ancora da decidere. */
+export interface SegnalazioneRiga extends Segnalazione {
+  copie: number;
+}
+
+export interface SegnalazioniElenco {
+  data: SegnalazioneRiga[];
+  pagination: PaginationInfo;
+  /** Quante per stato, con gli stessi filtri di tipo e testo. */
+  conteggi: Record<StatoSegnalazione, number>;
+}
+
+/** Una decisione presa: `redattore` è null per i link dell'email. */
+export interface DecisioneSegnalazione {
+  id: number;
+  stato: StatoSegnalazione;
+  origine: "pannello" | "email";
+  redattore: string | null;
+  created_at: string;
+}
+
+export interface SegnalazioneDettaglio extends Segnalazione {
+  nota_interna: string | null;
+  decisa_at: string | null;
+  /** Il fuoco com'è adesso nel database, non al momento della segnalazione. */
+  fuoco: Fuoco | null;
+  /** Solo `localizzazione`: posizione del luogo adesso sulla mappa. */
+  posizione_attuale: string | null;
+  /** Volume digitalizzato della segnatura proposta, se è del fondo Catasto. */
+  codice_archivio_proposta: string | null;
+  /** Altre segnalazioni identiche ancora da decidere. */
+  copie: Pick<Segnalazione, "id" | "note" | "email" | "created_at">[];
+  decisioni: DecisioneSegnalazione[];
+}
+
+export interface SegnalazioneDecisione {
+  stato: StatoSegnalazione;
+  /** Stato letto all'apertura: se nel frattempo è cambiato la risposta è 409. */
+  stato_atteso: StatoSegnalazione;
+  nota_interna?: string | null;
+  /** Decidendo questa, respinge anche le copie identiche ancora aperte. */
+  chiudi_copie?: boolean;
 }

@@ -7,13 +7,13 @@
   <div style="display: flex; justify-content: center; gap: 10px; margin-top: 20px; margin-bottom: 20px;">
     <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
     <img src="https://img.shields.io/badge/React_18-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" alt="React" />
-    <img src="https://img.shields.io/badge/Vite_6-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite" />
+    <img src="https://img.shields.io/badge/Vite_7-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite" />
     <img src="https://img.shields.io/badge/Tailwind_CSS_v4-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white" alt="Tailwind" />
     <img src="https://img.shields.io/badge/Node.js_20-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js" />
     <img src="https://img.shields.io/badge/MySQL_8-005C84?style=for-the-badge&logo=mysql&logoColor=white" alt="MySQL" />
   </div>
 
-  <img src="https://cdn.imgchest.com/files/bab7c9a2309e.png" alt="Schermata del portale" style="border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); max-width: 100%;" />
+  <img src="docs/immagini/portale.png" alt="Schermata del portale: la scheda di Filippo Brunellesco, con i dati economici e la famiglia" style="border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); max-width: 100%;" />
 </div>
 
 ---
@@ -21,8 +21,8 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-README` |
-| Versione | 2.1 |
-| Data | 2026-11-01 |
+| Versione | 2.2 |
+| Data | 2026-12-27 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
 | Responsabili | Antonio Orfitelli, Pasquale Ruotolo |
@@ -47,7 +47,7 @@
 | Dato della fonte | Circa 61.000 fuochi e 270.000 parenti della ricerca Herlihy–Klapisch-Zuber, digitalizzati da [ACRH](https://journals.openedition.org/acrh/7458) |
 | Dato contribuito | Segnatura della portata (forma `ASFi, Catasto, …`), proposta dagli utenti e pubblicata solo dopo la verifica della redazione |
 | Dato derivato | Statistiche, traduzioni dei valori, ordinamenti calcolati dal portale |
-| Immagini | Servizio IIIF dell'Portale Archivi Nazionali / ASFi |
+| Immagini | Servizio IIIF del Portale Archivi Nazionali / ASFi |
 
 I dati assenti nella fonte restano assenti: il portale non li stima né li ricostruisce.
 
@@ -67,10 +67,14 @@ I dati assenti nella fonte restano assenti: il portale non li stima né li ricos
 | 👪 | **Scheda del fuoco** | Dati economici, mestiere, località e composizione familiare (parentela, età, stato civile) |
 | 🖼️ | **Visore delle carte** | Apre il volume IIIF sulla carta del fuoco (campione e, quando nota, portata), con zoom, trascinamento e gesti touch |
 | 📊 | **Statistiche** | Totali, medie, mediane e quartili dei dati economici (con i valori assenti a parte), distribuzioni per mestiere, quartiere e serie territoriale, piramide delle età, sulla stessa ricerca della tabella |
+| 🧮 | **Banco di lavoro** | Query scritta come una frase, colonne a scelta, grafici sui risultati e raccolte di fuochi salvate sul dispositivo |
+| 🗺️ | **Mappa** | I fuochi sui luoghi del catasto, colorati per certezza della posizione o per indicatore, con la stessa ricerca della tabella |
 | 📥 | **Export** | Tutte le righe della ricerca in CSV (UTF-8 con BOM) o Excel, con i parenti in formato lungo e i metadati della query |
 | ⚖️ | **Confronto** | Da 2 a 5 fuochi affiancati, anche da ricerche diverse, con le differenze economiche e un link condivisibile (`#confronta=…`) |
 | 📖 | **Glossario e guida** | Suggerimenti accanto ai termini tecnici, pagina del glossario, percorso guidato alla prima visita, ricerche d'esempio |
-| ✍️ | **Segnalazioni** | Dato errato, segnatura della portata o altro, con moderazione della redazione tramite link firmati via email o API |
+| ✍️ | **Segnalazioni** | Dato errato, segnatura della portata, luogo fuori posto o altro |
+| 🗂️ | **Pannello della redazione** | `/admin`: accesso personale, segnalazioni con la carta accanto alla proposta, nota interna e registro delle decisioni; le segnature si moderano anche dai link firmati nelle email |
+| 🌍 | **Italiano e inglese** | Interfaccia ed etichette dei dati nelle due lingue |
 | 🌓 | **Tema chiaro e scuro** | Con obiettivo di accessibilità WCAG 2.1 AA |
 
 ## 3. Architettura in breve
@@ -78,7 +82,7 @@ I dati assenti nella fonte restano assenti: il portale non li stima né li ricos
 ```mermaid
 flowchart LR
     B[Browser<br/>React SPA] -->|/ e /api| A[Express<br/>sito + API]
-    A --> D[(MySQL)]
+    A --> D[(TiDB o MySQL 8)]
     A -->|manifest IIIF| I[Portale Archivi Nazionali]
     B -->|immagini| I
     A -.->|email segnalazioni| F[FormSubmit]
@@ -88,7 +92,7 @@ flowchart LR
 
 | Workspace | Contenuto |
 |---|---|
-| [`frontend-catasto/`](frontend-catasto) | React 18, Vite 6, Tailwind v4, TanStack Query, React Router 7 |
+| [`frontend-catasto/`](frontend-catasto) | React 18, Vite 7, Tailwind v4, TanStack Query, React Router 7 |
 | [`backend-catasto/`](backend-catasto) | Node 20, Express 4, mysql2, zod, helmet, rate limiting |
 | [`packages/shared/`](packages/shared) | `@catasto/shared`: tipi, registro dei campi interrogabili, limiti delle query, parser delle segnature |
 
@@ -151,3 +155,4 @@ Progetto di **Antonio Orfitelli** e **Pasquale Ruotolo**. Copyright © 2025-2026
 | 1.x | — | Antonio Orfitelli, Pasquale Ruotolo | Versioni precedenti, senza registro |
 | 2.0 | 2026-10-29 | Pasquale Ruotolo | Riscrittura secondo CAT-DOC-00, sezione sulla fonte, traduzione inglese |
 | 2.1 | 2026-11-01 | Pasquale Ruotolo | Documento CAT-DOC-07 sulla portabilità |
+| 2.2 | 2026-12-27 | Pasquale Ruotolo | Banco di lavoro, mappa, pannello della redazione e lingue (§ 2); nuova schermata, ora nel repository; Vite 7 e TiDB (§ 3) |

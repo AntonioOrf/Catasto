@@ -3,11 +3,11 @@ import { z } from "zod";
 import {
   REPORTABLE_FIELD_KEYS,
   SEGNALAZIONE_LIMITS,
-  STATI_SEGNALAZIONE,
   TIPI_SEGNALAZIONE,
+  isDaModerare,
 } from "@catasto/shared";
 import { SegnalazioneService } from "../services/segnalazione.service.js";
-import { HttpError, paginationSchema, parseNumericId, ValidationError } from "../utils/validation.js";
+import { HttpError, ValidationError } from "../utils/validation.js";
 import { ModerazioneToken } from "../utils/moderazione-token.js";
 import { ModerazionePage } from "../views/moderazione.page.js";
 
@@ -92,8 +92,6 @@ const createSchema = z
     }
   });
 
-const updateSchema = z.object({ stato: z.enum(STATI_SEGNALAZIONE) });
-
 /**
  * Le rotte dei link si aprono in un browser dall'email: gli errori diventano
  * una pagina HTML leggibile invece del JSON dell'error handler.
@@ -126,25 +124,6 @@ export const SegnalazioneController = {
     res.status(201).json({ id, stato: "nuova" });
   },
 
-  async list(req: Request, res: Response) {
-    const { page, limit } = paginationSchema.parse(req.query);
-    const stato = z.enum(STATI_SEGNALAZIONE).optional().catch(undefined).parse(req.query.stato);
-
-    const data = await SegnalazioneService.list(stato, page, limit);
-    res.json({ data });
-  },
-
-  async updateStato(req: Request, res: Response) {
-    const id = parseNumericId(req.params.id, "segnalazione id");
-    const parsed = updateSchema.safeParse(req.body);
-    if (!parsed.success) {
-      throw new ValidationError("Stato non valido");
-    }
-
-    const data = await SegnalazioneService.updateStato(id, parsed.data.stato);
-    res.json({ data });
-  },
-
   /** GET dal link dell'email: mostra la proposta e chiede conferma, senza modificare nulla. */
   async linkConferma(req: Request, res: Response) {
     await renderHtml(res, async () => {
@@ -155,7 +134,7 @@ export const SegnalazioneController = {
         segnalazione,
         azione,
         token,
-        SegnalazioneService.isDaModerare(segnalazione.stato),
+        isDaModerare(segnalazione.stato),
       );
     });
   },
@@ -164,7 +143,7 @@ export const SegnalazioneController = {
   async linkApplica(req: Request, res: Response) {
     await renderHtml(res, async () => {
       const { id, azione } = ModerazioneToken.verify(req.body?.t);
-      await SegnalazioneService.updateStato(id, azione, { soloSeDaModerare: true });
+      await SegnalazioneService.updateStato(id, azione, { autore: { origine: "email" }, soloSeDaModerare: true });
       return ModerazionePage.esito(await SegnalazioneService.findById(id));
     });
   },

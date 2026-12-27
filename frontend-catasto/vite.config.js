@@ -8,6 +8,8 @@ export default defineConfig({
   plugins: [react()],
   server: {
     open: true,
+    // Il pannello /admin usa un cookie valido solo sulla stessa origine.
+    proxy: { '/api/admin': 'http://localhost:3005' },
   },
   resolve: {
     alias: {

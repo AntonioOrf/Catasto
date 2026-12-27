@@ -5,6 +5,7 @@ import {
   SEGNALAZIONE_LIMITS,
   SEGNATURA_PREFISSO,
   TIPI_SEGNALAZIONE_FUOCO,
+  valoreCampo,
   type Fuoco,
   type TipoSegnalazione,
   type TipoSegnalazioneFuoco,
@@ -43,20 +44,6 @@ const composeSegnatura = (value: string, altroFondo: boolean): string => {
   return `${SEGNATURA_PREFISSO} ${trimmed}`;
 };
 
-/**
- * Chiavi del registry che nel Fuoco hanno un nome diverso. Le altre chiavi
- * segnalabili coincidono con la proprietà (nome, volume, credito_m, ...).
- */
-const FUOCO_PROPERTY: Partial<Record<string, keyof Fuoco>> = {
-  rapporto: "rapporto_mestiere",
-};
-
-/** Il valore attualmente mostrato all'utente per il campo scelto. */
-const currentValue = (row: Fuoco | null, campo: string): string => {
-  const raw = (row as Record<string, unknown> | null)?.[FUOCO_PROPERTY[campo] ?? campo];
-  return raw === null || raw === undefined || raw === "" ? "" : String(raw);
-};
-
 export default function SegnalazioneModal({
   isOpen,
   onClose,
@@ -91,7 +78,7 @@ export default function SegnalazioneModal({
   useModal(isOpen, onClose, dialogRef);
 
   const valoreAttuale = useMemo(
-    () => (tipo === "dato_errato" ? currentValue(row, campo) : ""),
+    () => (tipo === "dato_errato" ? valoreCampo(row, campo) : ""),
     [row, campo, tipo],
   );
 

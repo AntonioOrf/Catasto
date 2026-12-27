@@ -5,8 +5,8 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-04` |
-| Version | 2.16 |
-| Date | 2026-12-26 |
+| Version | 2.17 |
+| Date | 2026-12-27 |
 | Status | Approved |
 | Classification | Public |
 | Owners | Antonio Orfitelli, Pasquale Ruotolo |
@@ -26,7 +26,7 @@ This document is for developers working on the interface of the Florentine Catas
 
 ### 2.1 Technologies
 
-A **React 18 + TypeScript** application built with **Vite 6**, styled with **Tailwind CSS v4**, with data through **TanStack Query 5** and routing with **React Router 7**. Interface in Italian and English (§7), light and dark theme (§8), accessibility target WCAG 2.1 AA.
+A **React 18 + TypeScript** application built with **Vite 7**, styled with **Tailwind CSS v4**, with data through **TanStack Query 5** and routing with **React Router 7**. Interface in Italian and English (§7), light and dark theme (§8), accessibility target WCAG 2.1 AA.
 
 ### 2.2 Provenance of the data shown
 
@@ -52,6 +52,7 @@ A datum missing from the source stays missing in the interface too: it does not 
 | `/glossario` | `pages/GlossarioPage.tsx` | Terms of the *catasto* with their definitions, one anchor per entry (lazy) |
 | `/contatti` | `pages/ContattiPage.tsx` | Email addresses and link to the repository (lazy) |
 | `/mappa` | `pages/MappaPage.tsx` | Prototype of the household map: one circle per place (Leaflet, OpenStreetMap or Inghirami's map from the Regione Toscana WMS as background), coloured by position certainty or by indicator (average taxable assets, trade, migration, members per household), household threshold, place card, keyboard-accessible list of the main places. The search comes from the URL (`features/mappa/lib/ricerca.ts`): simple search filters in the query string (`/mappa?mestiere=3`), advanced search in the fragment (`/mappa#q=…`, same encoding as shared links); data from `GET /api/mappa/luoghi` or `POST /api/mappa/query`. `?luogo=<id_registrazione>` opens the place card and centres the map (a note appears if the place is not located). The card lets users report a wrong location (§ 6.11). **Map** entry in the menu (lazy) |
+| `/admin` | `pages/AdminPage.tsx` | Editors' panel (§ 6.12): Italian only, `noindex`, not linked from the site (lazy) |
 
 `FilterProvider` wraps the router: filters stay set when moving from one page to another. `CompareProvider` (the selection of *fuochi*) and the comparison view sit in `App.tsx` above the routes: a selection made in Browse also applies in the Workbench.
 
@@ -93,6 +94,7 @@ frontend-catasto/
     │   │       ├── saved-queries.ts    # queries saved in localStorage
     │   │       ├── archivio.ts         # two-part volumes, folio lookup, IIIF URLs
     │   │       └── segnatura.ts        # shelfmark parser (from @catasto/shared)
+    │   ├── admin/             # /admin panel: api.ts, prossima.ts, components/
     │   └── segnalazioni/
     │       ├── components/SegnalazioneModal.tsx
     │       ├── components/SegnalazioneLuogoModal.tsx
@@ -369,6 +371,17 @@ The coat of arms, chequered silver and red, is that of the [Statute of the Comun
 
 **Households of a place** (`MenuMappa`, `ElencoFuochi`, `hooks/useFuochiSoggetto.ts`). A right-click, or a long press, on a circle, a gonfalone, a quarter of Pisa or Pistoia, a contrada of Volterra, a terziere of San Miniato or a gate of Prato opens a menu with two entries: **Show the households here** and **Open in Browse**. The first lists the families in the panel without leaving the map, 20 at a time (`fetchFuochi`), with a name search, sorting by name or taxable assets, and the same card as the table (`SchedaFuoco`). The second opens Browse with the place's filters already set; "back" returns to the card. From the keyboard, start from the card's **Show the households** button. The map's active filters still apply (`ricercaDelSoggetto`). If the place has no `filtro`, the menu only offers the card.
 
+### 6.12 Editors' panel (`pages/AdminPage.tsx`, `features/admin`)
+
+Editors sign in with their personal token ([Backend and API](backend.md), § 6.4). If the access expires or is revoked during work, the first refused request returns to the sign-in page.
+
+- **List** on the left: tabs per state with counts, type, search in the text or by number. Identical reports still open are marked ("3 uguali"). Filters and the open report are in the URL.
+- **Detail** on the right: value on the site now, proposal, notes, previous decisions and internal note. The folio of the proposed shelfmark is already open beside it, or that of the *campione* for the other types, with `ArchivioViewerModal` in `inline` mode.
+- **After a decision** the next report opens, skipping the copies closed together (`prossima.ts`).
+- Accepting a shelfmark publishes it; for the other types it records the decision, and the datum must still be corrected by hand.
+
+Requests use relative paths, never `VITE_API_URL`, because the cookie is sent only to the same origin. In development `vite.config.js` forwards `/api/admin` to port 3005.
+
 ---
 
 ## 7. Interface language
@@ -419,7 +432,7 @@ Single image (`Dockerfile` at the root): the backend also serves the frontend bu
 
 `vercel.json`: same headers with `connect-src 'self' https:`. The backend runs in the same project as a Vercel Function (`api/index.js`, which exports the Express app from `backend-catasto/src/app.ts`, compiled into `server/app.mjs` by `npm run build:api`): rewrites send `/api/*` and `/health` to the function, everything else to `index.html`. Frontend and API share the domain, so `VITE_API_URL` must be left empty (or removed) and `CORS_ORIGIN` is not needed.
 
-Vercel project settings: Root Directory `frontend-catasto`, Vite framework, "Include files outside the Root Directory" enabled (the default). Environment variables (Production): `DB_HOST`, `DB_PORT` (4000 for TiDB Cloud), `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_SSL=true`, `TRUST_PROXY=1`, `SHARED_STATE=mysql`, `SEGNALAZIONI_SALT`, `ADMIN_TOKEN` and, if used, `FORMSUBMIT_EMAIL`, `FORMSUBMIT_ORIGIN`, `MODERAZIONE_SECRET`, `PUBLIC_API_URL` (the site URL). Each function instance opens at most 5 DB connections (`DB_CONNECTION_LIMIT` to change it). Without `SHARED_STATE=mysql` rate limiting is in memory and applies per instance.
+Vercel project settings: Root Directory `frontend-catasto`, Vite framework, "Include files outside the Root Directory" enabled (the default). Environment variables (Production): `DB_HOST`, `DB_PORT` (4000 for TiDB Cloud), `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_SSL=true`, `TRUST_PROXY=1`, `SHARED_STATE=mysql`, `SEGNALAZIONI_SALT` and, if used, `FORMSUBMIT_EMAIL`, `FORMSUBMIT_ORIGIN`, `MODERAZIONE_SECRET`, `PUBLIC_API_URL` (the site URL). Each function instance opens at most 5 DB connections (`DB_CONNECTION_LIMIT` to change it). Without `SHARED_STATE=mysql` rate limiting is in memory and applies per instance.
 
 ---
 
@@ -498,3 +511,4 @@ The issues raised by the September 2026 review have been fixed (history in [Code
 | 2.14 | 2026-12-26 | Antonio Orfitelli | Map: switch between households and mouths (§ 6.11) |
 | 2.15 | 2026-12-26 | Antonio Orfitelli | Map: switch between households and mouths on a single line (§ 6.11) |
 | 2.16 | 2026-12-26 | Antonio Orfitelli | Map: closer zoom and written name for the place opened from the household card (§ 6.11) |
+| 2.17 | 2026-12-27 | Pasquale Ruotolo | Editors' panel `/admin` (§ 3, § 6.12) |

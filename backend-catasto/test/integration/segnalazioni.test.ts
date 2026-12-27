@@ -40,7 +40,7 @@ describe("segnalazioni di localizzazione su MySQL", () => {
     expect(salvata.nome_luogo).toEqual(expect.any(String));
 
     // Accettare non tocca le coordinate: la correzione passa da db:import-luoghi.
-    await SegnalazioneService.updateStato(id!, "accettata");
+    await SegnalazioneService.updateStato(id!, "accettata", { autore: { origine: "email" } });
     const [[geo]]: any = await pool.query("SELECT lat, lng FROM luoghi_geo WHERE id_registrazione = ?", [luogo.id]);
     expect([Number(geo.lat), Number(geo.lng)]).toEqual([43.6, 11.3]);
   });

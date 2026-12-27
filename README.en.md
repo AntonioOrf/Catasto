@@ -7,13 +7,13 @@
   <div style="display: flex; justify-content: center; gap: 10px; margin-top: 20px; margin-bottom: 20px;">
     <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
     <img src="https://img.shields.io/badge/React_18-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" alt="React" />
-    <img src="https://img.shields.io/badge/Vite_6-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite" />
+    <img src="https://img.shields.io/badge/Vite_7-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite" />
     <img src="https://img.shields.io/badge/Tailwind_CSS_v4-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white" alt="Tailwind" />
     <img src="https://img.shields.io/badge/Node.js_20-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js" />
     <img src="https://img.shields.io/badge/MySQL_8-005C84?style=for-the-badge&logo=mysql&logoColor=white" alt="MySQL" />
   </div>
 
-  <img src="https://cdn.imgchest.com/files/bab7c9a2309e.png" alt="Screenshot of the portal" style="border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); max-width: 100%;" />
+  <img src="docs/immagini/portale-en.png" alt="Screenshot of the portal: the record of Filippo Brunellesco, with economic data and family" style="border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); max-width: 100%;" />
 </div>
 
 ---
@@ -21,8 +21,8 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-README` |
-| Version | 2.1 |
-| Date | 2026-11-01 |
+| Version | 2.2 |
+| Date | 2026-12-27 |
 | Status | Approved |
 | Classification | Public |
 | Owners | Antonio Orfitelli, Pasquale Ruotolo |
@@ -67,10 +67,14 @@ Data missing from the source stay missing: the portal neither estimates nor reco
 | 👪 | **Household record** | Economic data, occupation, location and family composition (relationship, age, marital status) |
 | 🖼️ | **Folio viewer** | Opens the IIIF volume at the household's folio (*campione* and, when known, *portata*), with zoom, drag and touch gestures |
 | 📊 | **Statistics** | Totals, means, medians and quartiles of the economic data (missing values counted apart), distributions by occupation, quarter and territorial series, age pyramid, on the same search as the table |
+| 🧮 | **Workbench** | Query written as a sentence, chosen columns, charts on the results and collections of households saved on the device |
+| 🗺️ | **Map** | Households on the places of the *catasto*, coloured by position certainty or by indicator, with the same search as the table |
 | 📥 | **Export** | All rows of the search as CSV (UTF-8 with BOM) or Excel, with family members in long format and the query metadata |
 | ⚖️ | **Comparison** | 2 to 5 households side by side, even from different searches, with the economic differences and a shareable link (`#confronta=…`) |
 | 📖 | **Glossary and guide** | Hints next to technical terms, glossary page, guided tour on first visit, sample searches |
-| ✍️ | **User reports** | Wrong datum, *portata* shelfmark or other, moderated by the editors through signed email links or the API |
+| ✍️ | **User reports** | Wrong datum, *portata* shelfmark, misplaced location or other |
+| 🗂️ | **Editors' panel** | `/admin`: personal access, reports with the folio beside the proposal, internal note and log of decisions; shelfmarks can also be moderated through signed email links |
+| 🌍 | **Italian and English** | Interface and data labels in both languages |
 | 🌓 | **Light and dark theme** | Targeting WCAG 2.1 AA accessibility |
 
 ## 3. Architecture at a glance
@@ -78,7 +82,7 @@ Data missing from the source stay missing: the portal neither estimates nor reco
 ```mermaid
 flowchart LR
     B[Browser<br/>React SPA] -->|/ and /api| A[Express<br/>site + API]
-    A --> D[(MySQL)]
+    A --> D[(TiDB or MySQL 8)]
     A -->|IIIF manifest| I[Portale Archivi Nazionali]
     B -->|images| I
     A -.->|report emails| F[FormSubmit]
@@ -88,7 +92,7 @@ It is a monorepo with npm workspaces:
 
 | Workspace | Content |
 |---|---|
-| [`frontend-catasto/`](frontend-catasto) | React 18, Vite 6, Tailwind v4, TanStack Query, React Router 7 |
+| [`frontend-catasto/`](frontend-catasto) | React 18, Vite 7, Tailwind v4, TanStack Query, React Router 7 |
 | [`backend-catasto/`](backend-catasto) | Node 20, Express 4, mysql2, zod, helmet, rate limiting |
 | [`packages/shared/`](packages/shared) | `@catasto/shared`: types, registry of queryable fields, query limits, shelfmark parser |
 
@@ -151,3 +155,4 @@ A project by **Antonio Orfitelli** and **Pasquale Ruotolo**. Copyright © 2025-2
 | 1.x | — | Antonio Orfitelli, Pasquale Ruotolo | Earlier versions, without log |
 | 2.0 | 2026-10-29 | Pasquale Ruotolo | Rewrite according to CAT-DOC-00, source section, English translation |
 | 2.1 | 2026-11-01 | Pasquale Ruotolo | CAT-DOC-07 document on portability |
+| 2.2 | 2026-12-27 | Pasquale Ruotolo | Workbench, map, editors' panel and languages (§ 2); new screenshot, now in the repository; Vite 7 and TiDB (§ 3) |

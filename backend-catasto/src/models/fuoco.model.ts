@@ -119,6 +119,17 @@ export class FuocoModel {
     return pool.pool.query(sql, q.params).stream();
   }
 
+  /** Codice d'archivio dei volumi digitalizzati del fondo Catasto, per numero di volume. */
+  static async findCodiciArchivio(volumi: number[]): Promise<Map<number, string>> {
+    const [codici]: any = await pool.query(
+      "SELECT CAST(volume AS UNSIGNED) AS volume, codice_archivio FROM t_archivio_volumi WHERE CAST(volume AS UNSIGNED) IN (?)",
+      [volumi],
+    );
+    return new Map(
+      (codici as { volume: number | string; codice_archivio: string }[]).map((c) => [Number(c.volume), c.codice_archivio]),
+    );
+  }
+
   /**
    * La segnatura della portata è testo libero delle segnalazioni: il volume
    * si ricava con lo stesso parser della UI e si cerca fra i volumi
@@ -133,13 +144,7 @@ export class FuocoModel {
     }
     if (volumi.size === 0) return rows;
 
-    const [codici]: any = await pool.query(
-      "SELECT CAST(volume AS UNSIGNED) AS volume, codice_archivio FROM t_archivio_volumi WHERE CAST(volume AS UNSIGNED) IN (?)",
-      [[...new Set(volumi.values())]],
-    );
-    const byVolume = new Map<number, string>(
-      (codici as { volume: number | string; codice_archivio: string }[]).map((c) => [Number(c.volume), c.codice_archivio]),
-    );
+    const byVolume = await this.findCodiciArchivio([...new Set(volumi.values())]);
     for (const [row, volume] of volumi) {
       row.codice_archivio_portata = byVolume.get(volume) ?? null;
     }

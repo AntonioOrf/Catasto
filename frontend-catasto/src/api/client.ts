@@ -54,11 +54,12 @@ export async function apiRequest<T>(
   path: string,
   fallbackError: string,
   init?: RequestInit,
+  baseUrl = API_URL,
 ): Promise<T> {
   // Le etichette delle tabelle di lookup (mestieri, casa, ...) il backend le
   // traduce se chiesto; l'italiano è il default e non serve dichiararlo.
   const lang = getLang();
-  const response = await fetch(`${API_URL}${withLang(path, lang)}`, init);
+  const response = await fetch(`${baseUrl}${withLang(path, lang)}`, init);
 
   if (!response.ok) throw await responseError(response, fallbackError, lang);
 

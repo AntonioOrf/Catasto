@@ -1,6 +1,16 @@
 import type { PoolConnection } from "mysql2/promise";
 import pool from "../config/db.js";
-import type { Segnalazione, StatoSegnalazione } from "@catasto/shared";
+import {
+  isDaModerare,
+  STATI_SEGNALAZIONE,
+  type DecisioneSegnalazione,
+  type Segnalazione,
+  type SegnalazioneDettaglio,
+  type SegnalazioneRiga,
+  type StatoSegnalazione,
+  type TipoSegnalazione,
+} from "@catasto/shared";
+import { ModificheModel, type Modifica } from "./modifiche.model.js";
 
 export interface SegnalazioneRow {
   id_fuoco: number | null;
@@ -38,12 +48,56 @@ export interface LuogoRiepilogo {
 
 /** Nome del luogo per elenchi e moderazione: "serie › quartiere › piviere › popolo". */
 const NOME_LUOGO = `CONCAT_WS(' › ', lser.nome_serie, lq.nome_quartiere, lpi.nome_piviere, lpo.nome_popolo)`;
-const JOIN_LUOGO = `
+const JOIN_NOMI = `
+       LEFT JOIN fuochi f ON f.ID_Fuochi = s.id_fuoco
        LEFT JOIN t_struttura_catastale lts ON lts.id_registrazione = s.id_registrazione
        LEFT JOIN t_serie lser ON lser.id_serie = lts.id_serie
        LEFT JOIN t_quartieri lq ON lq.id_quartiere = lts.id_quartiere
        LEFT JOIN t_pivieri lpi ON lpi.id_piviere = lts.id_piviere
        LEFT JOIN t_popoli lpo ON lpo.id_popolo = lts.id_popolo`;
+
+const COLONNE = `s.id, s.id_fuoco, f.Nome_Fuoco as nome_fuoco,
+              s.id_registrazione, ${NOME_LUOGO} as nome_luogo, s.tipo, s.campo,
+              s.valore_attuale, s.valore_proposto, s.note, s.email, s.stato, s.created_at`;
+
+const APERTI = "'nuova','in_esame'";
+
+/**
+ * `c` è una copia di `s` ancora da decidere: stesso oggetto e stessa proposta.
+ * BINARY perché la collation ignora maiuscole e accenti; senza un valore
+ * proposto due segnalazioni differiscono per le note e non sono copie.
+ */
+const COPIA_APERTA = `c.id <> s.id AND c.stato IN (${APERTI}) AND c.tipo = s.tipo
+         AND c.id_fuoco <=> s.id_fuoco AND c.id_registrazione <=> s.id_registrazione AND c.campo <=> s.campo
+         AND BINARY c.valore_proposto = BINARY s.valore_proposto`;
+
+export interface FiltriSegnalazioni {
+  stato?: StatoSegnalazione;
+  tipo?: TipoSegnalazione;
+  /** Testo cercato in nome del fuoco o del luogo, proposta e note; un numero è anche l'id. */
+  q?: string;
+}
+
+function condizioni({ stato, tipo, q }: FiltriSegnalazioni): { where: string; params: unknown[] } {
+  const parti: string[] = [];
+  const params: unknown[] = [];
+  if (stato) {
+    parti.push("s.stato = ?");
+    params.push(stato);
+  }
+  if (tipo) {
+    parti.push("s.tipo = ?");
+    params.push(tipo);
+  }
+  if (q) {
+    const like = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
+    const testo = ["f.Nome_Fuoco", NOME_LUOGO, "s.valore_proposto", "s.note", "s.nota_interna"].map((c) => `${c} LIKE ?`);
+    const numero = /^\d{1,10}$/.test(q) ? ["s.id = ?", "s.id_fuoco = ?"] : [];
+    parti.push(`(${[...testo, ...numero].join(" OR ")})`);
+    params.push(...testo.map(() => like), ...numero.map(() => Number(q)));
+  }
+  return { where: parti.length ? `WHERE ${parti.join(" AND ")}` : "", params };
+}
 
 export class SegnalazioneModel {
   static async create(row: SegnalazioneRow): Promise<number> {
@@ -81,35 +135,76 @@ export class SegnalazioneModel {
     return rows[0].total as number;
   }
 
-  static async findAll(
-    stato: StatoSegnalazione | undefined,
-    limit: number,
-    offset: number,
-  ): Promise<Segnalazione[]> {
-    const where = stato ? "WHERE s.stato = ?" : "";
-    const params = stato ? [stato, limit, offset] : [limit, offset];
-
+  /** Elenco del pannello, le più recenti prima, con quante copie identiche sono ancora aperte. */
+  static async elenco(filtri: FiltriSegnalazioni, limit: number, offset: number): Promise<SegnalazioneRiga[]> {
+    const { where, params } = condizioni(filtri);
     const [rows]: any = await pool.query(
-      `SELECT s.id, s.id_fuoco, f.Nome_Fuoco as nome_fuoco,
-              s.id_registrazione, ${NOME_LUOGO} as nome_luogo, s.tipo, s.campo,
-              s.valore_attuale, s.valore_proposto, s.note, s.email, s.stato, s.created_at
-       FROM segnalazioni s
-       LEFT JOIN fuochi f ON f.ID_Fuochi = s.id_fuoco${JOIN_LUOGO}
+      `SELECT ${COLONNE},
+              IF(s.stato IN (${APERTI}), (SELECT COUNT(*) FROM segnalazioni c WHERE ${COPIA_APERTA}), 0) as copie
+       FROM segnalazioni s${JOIN_NOMI}
        ${where}
-       ORDER BY s.created_at DESC
+       ORDER BY s.created_at DESC, s.id DESC
        LIMIT ? OFFSET ?`,
+      [...params, limit, offset],
+    );
+    return rows as SegnalazioneRiga[];
+  }
+
+  /** Quante per stato: il filtro sullo stato è ignorato, gli altri no. */
+  static async conteggi({ tipo, q }: FiltriSegnalazioni): Promise<Record<StatoSegnalazione, number>> {
+    const { where, params } = condizioni({ tipo, q });
+    const [rows]: any = await pool.query(
+      `SELECT s.stato, COUNT(*) as n FROM segnalazioni s${JOIN_NOMI} ${where} GROUP BY s.stato`,
       params,
     );
-    return rows as Segnalazione[];
+    const conteggi = Object.fromEntries(STATI_SEGNALAZIONE.map((s) => [s, 0])) as Record<StatoSegnalazione, number>;
+    for (const r of rows) conteggi[r.stato as StatoSegnalazione] = Number(r.n);
+    return conteggi;
+  }
+
+  static async findRedazionali(id: number): Promise<Pick<SegnalazioneDettaglio, "nota_interna" | "decisa_at">> {
+    const [rows]: any = await pool.query("SELECT nota_interna, decisa_at FROM segnalazioni WHERE id = ?", [id]);
+    return rows[0];
+  }
+
+  static async findCopieAperte(id: number): Promise<SegnalazioneDettaglio["copie"]> {
+    const [rows]: any = await pool.query(
+      `SELECT c.id, c.note, c.email, c.created_at
+       FROM segnalazioni s JOIN segnalazioni c ON ${COPIA_APERTA}
+       WHERE s.id = ? ORDER BY c.created_at, c.id`,
+      [id],
+    );
+    return rows;
+  }
+
+  static async findDecisioni(id: number): Promise<DecisioneSegnalazione[]> {
+    const [rows]: any = await pool.query(
+      `SELECT m.id, m.valore_dopo as stato, m.origine, r.nome as redattore, m.created_at
+       FROM modifiche m LEFT JOIN redattori r ON r.id = m.id_redattore
+       WHERE m.entita = 'segnalazione' AND m.chiave = ? AND m.campo = 'stato'
+       ORDER BY m.created_at DESC, m.id DESC`,
+      [String(id)],
+    );
+    return rows;
+  }
+
+  /**
+   * Cancella email e hash dell'IP delle segnalazioni decise da più di `mesi`
+   * mesi. `updated_at` resta com'era: non è una modifica della redazione.
+   */
+  static async cancellaDatiPersonali(mesi: number): Promise<void> {
+    await pool.query(
+      `UPDATE segnalazioni SET email = NULL, ip_hash = NULL, updated_at = updated_at
+       WHERE stato IN ('accettata','respinta') AND (email IS NOT NULL OR ip_hash IS NOT NULL)
+         AND COALESCE(decisa_at, updated_at) < NOW() - INTERVAL ? MONTH`,
+      [mesi],
+    );
   }
 
   static async findById(id: number): Promise<Segnalazione | null> {
     const [rows]: any = await pool.query(
-      `SELECT s.id, s.id_fuoco, f.Nome_Fuoco as nome_fuoco,
-              s.id_registrazione, ${NOME_LUOGO} as nome_luogo, s.tipo, s.campo,
-              s.valore_attuale, s.valore_proposto, s.note, s.email, s.stato, s.created_at
-       FROM segnalazioni s
-       LEFT JOIN fuochi f ON f.ID_Fuochi = s.id_fuoco${JOIN_LUOGO}
+      `SELECT ${COLONNE}
+       FROM segnalazioni s${JOIN_NOMI}
        WHERE s.id = ?`,
       [id],
     );
@@ -206,8 +301,34 @@ export class SegnalazioneTx {
     return (rows[0] as Segnalazione) ?? null;
   }
 
+  /** `decisa_at` vale solo per le segnalazioni decise: riaprirne una la azzera. */
   async updateStato(id: number, stato: StatoSegnalazione): Promise<void> {
-    await this.db.query("UPDATE segnalazioni SET stato = ? WHERE id = ?", [stato, id]);
+    await this.db.query(
+      `UPDATE segnalazioni SET stato = ?, decisa_at = ${isDaModerare(stato) ? "NULL" : "CURRENT_TIMESTAMP"} WHERE id = ?`,
+      [stato, id],
+    );
+  }
+
+  async updateNota(id: number, nota: string | null): Promise<void> {
+    await this.db.query("UPDATE segnalazioni SET nota_interna = ? WHERE id = ?", [nota, id]);
+  }
+
+  /** Aggiunge una riga alla nota, senza perdere quella già scritta. */
+  async aggiungiNota(id: number, riga: string): Promise<void> {
+    await this.db.query("UPDATE segnalazioni SET nota_interna = CONCAT_WS('\\n', nota_interna, ?) WHERE id = ?", [riga, id]);
+  }
+
+  async findCopieAperteForUpdate(id: number): Promise<{ id: number; stato: StatoSegnalazione }[]> {
+    const [rows]: any = await this.db.query(
+      `SELECT c.id, c.stato FROM segnalazioni s JOIN segnalazioni c ON ${COPIA_APERTA}
+       WHERE s.id = ? ORDER BY c.id FOR UPDATE`,
+      [id],
+    );
+    return rows;
+  }
+
+  async registra(modifica: Modifica): Promise<void> {
+    await ModificheModel.registra(this.db, modifica);
   }
 
   /**
@@ -235,7 +356,7 @@ export class SegnalazioneTx {
       `SELECT id, valore_proposto FROM segnalazioni
        WHERE id_fuoco = ? AND tipo = 'segnatura' AND stato = 'accettata' AND id <> ?
          AND valore_proposto IS NOT NULL AND valore_proposto <> ''
-       ORDER BY updated_at DESC, created_at DESC, id DESC
+       ORDER BY COALESCE(decisa_at, updated_at) DESC, created_at DESC, id DESC
        LIMIT 1 FOR UPDATE`,
       [idFuoco, esclusa],
     );

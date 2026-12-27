@@ -8,7 +8,6 @@ vi.mock("../config/db.js", () => ({ default: {} }));
 const service = vi.hoisted(() => ({
   findById: vi.fn(),
   updateStato: vi.fn(),
-  isDaModerare: (stato: string) => stato === "nuova" || stato === "in_esame",
 }));
 vi.mock("../services/segnalazione.service.js", () => ({ SegnalazioneService: service }));
 
@@ -72,7 +71,10 @@ describe("moderazione via link", () => {
     });
 
     expect(res.status).toBe(200);
-    expect(service.updateStato).toHaveBeenCalledWith(7, "respinta", { soloSeDaModerare: true });
+    expect(service.updateStato).toHaveBeenCalledWith(7, "respinta", {
+      autore: { origine: "email" },
+      soloSeDaModerare: true,
+    });
     expect(await res.text()).toContain("Segnatura respinta");
   });
 
