@@ -26,7 +26,6 @@ jobs:
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
-    environment: production
     env:
       DB_HOST: ${{ secrets.TIDB_HOST }}
       DB_PORT: 4000

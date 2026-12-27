@@ -268,7 +268,7 @@ Ogni PR si può pubblicare da sola.
 - [x] Compose come al §4.1; `.env.prod.example` e guide aggiornati
 - [x] Test di integrazione anche su TiDB nella CI
 - [x] Job delle migrazioni (§4.2)
-- [ ] Segreti `TIDB_*` nell'environment `production` di GitHub
+- [ ] Segreti `TIDB_*` fra gli Actions secrets di GitHub
 - [ ] `.env` di sviluppo su MySQL locale, caricato da un dump di TiDB senza email né hash IP
 - [ ] **Verifica:** una segnalazione inviata da un sito si legge dall'altro
 

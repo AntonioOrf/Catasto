@@ -299,8 +299,7 @@ Configurazione una tantum, in GitHub → Settings → Secrets and variables → 
 
 - `DOCKERHUB_USERNAME`: utente Docker Hub (`ipavon`)
 - `DOCKERHUB_TOKEN`: access token creato su Docker Hub → Account settings → Personal access tokens, con permesso *Read & Write*
-
-Per le migrazioni (§4.3), in Settings → Environments → `production`: `TIDB_HOST`, `TIDB_USER`, `TIDB_PASSWORD`, `TIDB_DB`, le stesse credenziali di Vercel. Se in TiDB Cloud l'accesso è limitato per IP, va aperto anche ai runner di GitHub Actions, che non hanno indirizzi fissi.
+- `TIDB_HOST`, `TIDB_USER`, `TIDB_PASSWORD`, `TIDB_DB`: per le migrazioni (§4.3), le stesse credenziali di Vercel. Se in TiDB Cloud l'accesso è limitato per IP, va aperto anche ai runner di GitHub Actions, che non hanno indirizzi fissi.
 
 ### 5.3 Avvio manuale
 
