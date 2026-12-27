@@ -5,7 +5,7 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-05` |
-| Versione | 2.4 |
+| Versione | 2.5 |
 | Data | 2026-12-27 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -320,7 +320,7 @@ sequenceDiagram
 - *4a. Più segnalazioni uguali*: l'elenco le conta e una sola decisione le chiude tutte.
 - *4b. Un'altra persona ha già deciso*: il pannello lo dice e non sovrascrive.
 - *5a. La proposta è sbagliata*: stato `respinta`; la redazione può scrivere a chi ha segnalato, l'email è nel dettaglio.
-- *5b. Correzione senza segnalazione*: chi è collegato trova **Modifica i dati** anche nella scheda del fuoco sul sito.
+- *5b. Correzione senza segnalazione*: chi è collegato trova **Modifica i dati** anche nella scheda del fuoco sul sito. In **Dati modificati** la correzione risulta **Modifica a mano**.
 
 ```mermaid
 stateDiagram-v2
@@ -447,3 +447,4 @@ flowchart LR
 | 2.2 | 2026-12-27 | Pasquale Ruotolo | UC-8: il reimport del dump riguarda solo lo sviluppo |
 | 2.3 | 2026-12-27 | Pasquale Ruotolo | UC-5 e UC-6: moderazione dal pannello `/admin`; UC-8: senza `ADMIN_TOKEN` |
 | 2.4 | 2026-12-27 | Pasquale Ruotolo | UC-5 dal pannello, senza link nelle email; UC-6: correzione dal pannello o dal sito; UC-4: email obbligatoria e foto |
+| 2.5 | 2026-12-27 | Pasquale Ruotolo | UC-6: elenco **Dati modificati** |

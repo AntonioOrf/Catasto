@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import type { SegnalazioneDettaglio, SegnalazioneRiga } from "@catasto/shared";
+import type { ModificaRiga, SegnalazioneDettaglio, SegnalazioneRiga } from "@catasto/shared";
 import { renderWithProviders } from "../../test/render";
 import AdminPage from "../../pages/AdminPage";
 
@@ -22,6 +22,25 @@ const riga = (id: number, extra: Partial<SegnalazioneRiga> = {}): SegnalazioneRi
   copie: 0,
   ...extra,
 });
+
+const modifica = (id: number, extra: Partial<ModificaRiga>): ModificaRiga => ({
+  id,
+  id_fuoco: 42,
+  nome_fuoco: "NUTO NARDO",
+  campo: "nome",
+  prima: "NUTO",
+  dopo: "NUTO NARDO",
+  motivo: "Letto sulla carta 12r",
+  redattore: "Bruno",
+  id_segnalazione: null,
+  created_at: "2026-12-01T10:00:00.000Z",
+  ...extra,
+});
+const MODIFICHE = [
+  modifica(11, {}),
+  modifica(12, { campo: "parente.3.eta", prima: null, dopo: "7", id_segnalazione: 9 }),
+  modifica(13, { redattore: null }),
+];
 
 /** Server finto: tiene lo stato, così il pannello si prova da fuori. */
 let collegato: boolean;
@@ -45,6 +64,9 @@ const server = async (input: RequestInfo | URL, init?: RequestInit): Promise<Res
     return collegato ? json({ data: { id: 1, nome: "Ada" } }) : json({ error: "Accesso richiesto" }, 401);
   }
   if (!collegato) return json({ error: "Accesso richiesto" }, 401);
+  if (url.pathname.endsWith("/modifiche")) {
+    return json({ data: MODIFICHE, pagination: { total: MODIFICHE.length, page: 1, limit: 50, totalPages: 1 } });
+  }
   const id = Number(url.pathname.split("/")[4]);
   if (metodo === "PATCH") {
     const corpo = JSON.parse(String(init?.body));
@@ -152,6 +174,23 @@ describe("pannello della redazione", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("«Dati modificati» elenca le correzioni e distingue quelle fatte a mano", async () => {
+    renderWithProviders(<AdminPage />);
+    fireEvent.click(await screen.findByRole("tab", { name: "Dati modificati 3" }));
+    expect(await screen.findByText("Membro 3: età: vuoto → 7")).toBeTruthy();
+    expect(screen.getByText("Da segnalazione #9")).toBeTruthy();
+    expect(screen.getByText("Correzione del sito")).toBeTruthy();
+    expect(screen.queryByText("nota 1")).toBeNull();
+
+    fireEvent.click(screen.getByText("Modifica a mano"));
+    expect(await screen.findByText("Letto sulla carta 12r")).toBeTruthy();
+    expect(screen.getAllByText("Bruno").length).toBeGreaterThan(1);
+    expect(screen.queryByRole("link", { name: /Apri la #/ })).toBeNull();
+
+    fireEvent.click(screen.getByText("Da segnalazione #9"));
+    expect((await screen.findByRole("link", { name: "Apri la #9" })).getAttribute("href")).toBe("/admin?id=9");
   });
 
   it("se un altro ha già deciso resta sulla segnalazione e lo dice", async () => {

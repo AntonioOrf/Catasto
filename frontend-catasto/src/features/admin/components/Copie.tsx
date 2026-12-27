@@ -1,4 +1,4 @@
-import { etichettaCampo, type SegnalazioneDettaglio } from "@catasto/shared";
+import { conSigla, etichettaCampo, type SegnalazioneDettaglio } from "@catasto/shared";
 import { urlImmagine } from "../api";
 import { giornoEOra, oggetto } from "../testi";
 
@@ -19,7 +19,7 @@ export default function Copie({ s, insieme, onInsieme }: CopieProps) {
       </h3>
       <p className="text-sm text-text-main">
         Riguardano tutte {oggetto(s)}
-        {s.campo && `, ${etichettaCampo(s.campo).toLowerCase()}`}, e propongono lo stesso valore: {s.valore_proposto}
+        {s.campo && `, ${etichettaCampo(s.campo).toLowerCase()}`}, e propongono lo stesso valore: {conSigla(s.campo, s.valore_proposto ?? "")}
       </p>
       <ol className="mt-2 max-h-56 overflow-y-auto text-sm text-text-accent">
         {tutte.map((c) => (

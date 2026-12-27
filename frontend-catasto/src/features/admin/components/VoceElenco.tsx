@@ -1,4 +1,4 @@
-import { etichettaCampo, TIPO_SEGNALAZIONE_LABELS, type SegnalazioneRiga } from "@catasto/shared";
+import { conSigla, etichettaCampo, TIPO_SEGNALAZIONE_LABELS, type SegnalazioneRiga } from "@catasto/shared";
 import { giorno, oggetto } from "../testi";
 
 interface VoceElencoProps {
@@ -23,7 +23,7 @@ export default function VoceElenco({ segnalazione: s, aperta, onApri }: VoceElen
           <span className={`font-semibold truncate ${aperta ? "text-primary" : "text-text-main"}`}>{oggetto(s)}</span>
           <span className="text-xs text-text-accent whitespace-nowrap tabular-nums">{giorno(s.created_at)}</span>
         </span>
-        <span className="block text-sm text-text-main truncate">{s.valore_proposto ?? s.note}</span>
+        <span className="block text-sm text-text-main truncate">{s.valore_proposto ? conSigla(s.campo, s.valore_proposto) : s.note}</span>
         <span className="flex items-baseline justify-between gap-3 text-xs text-text-accent">
           <span className="truncate">
             {TIPO_SEGNALAZIONE_LABELS[s.tipo]}

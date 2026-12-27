@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-04` |
-| Version | 2.18 |
+| Version | 2.19 |
 | Date | 2026-12-27 |
 | Status | Approved |
 | Classification | Public |
@@ -376,12 +376,13 @@ The coat of arms, chequered silver and red, is that of the [Statute of the Comun
 Editors sign in with their personal token ([Backend and API](backend.md), § 6.4). If the access expires or is revoked during work, the first refused request returns to the sign-in page.
 
 - **List** on the left: tabs per state with counts, type, search in the text or by number. Identical reports still open are a single row ("3 uguali"). Filters and the open report are in the URL.
+- **Dati modificati** (changed data, `Modifiche.tsx`), next to the states: each correction with the value before and after, editor, date, reason and origin: **Modifica a mano** (changed by hand), the number of the report or **Correzione del sito** (correction by the site).
 - **Detail** on the right: value on the site now, proposal, notes, the reporter's email and image, copies with the reason and the date of each (`Copie.tsx`), previous decisions and internal note. Next to it is the folio of the proposed shelfmark, already open, or that of the *campione* for the other types, with `ArchivioViewerModal` in `inline` mode.
 - **Several editors at once.** List and detail are read again every 10 seconds, only while the browser tab is visible. The note being written is left alone; if someone else has changed it in the meantime, the panel says so.
 - **After a decision** the next report opens, skipping the copies closed together (`prossima.ts`).
 - Accepting a shelfmark publishes it; for the other types it records the decision, and the datum is changed with **Modifica i dati** (edit the data).
 
-**Correcting from the site** (`ModificaFuoco`). A logged-in editor sees **Editors** in the menu and **Edit the data** on every household card; from the panel, **Vai al sito** (go to the site) and **Apri la scheda sul sito** (`/?fuoco=<id>`, which shows only that household, already open) lead the other way. The form loads only when opened, sends only the changed data with their starting value ([Backend and API](backend.md), § 6.6) and asks for the reason. It recalculates the taxable amount when wealth or deductions change, if for that household it equalled wealth minus deductions. The `catasto-redazione` flag in `localStorage` keeps every visitor from asking the server whether they are an editor: it grants no rights.
+**Correcting from the site** (`ModificaFuoco`). A logged-in editor sees **Editors** in the menu and **Edit the data** on every household card; from the panel, **Vai al sito** (go to the site) and **Apri la scheda sul sito** (`/?fuoco=<id>`, which shows only that household, already open) lead the other way. The form loads only when opened, sends only the changed data with their starting value ([Backend and API](backend.md), § 6.6) and asks for the reason. It recalculates the taxable amount when wealth or deductions change, if for that household it equalled wealth minus deductions. Volume and folio have a fixed prefix, "v." and "c." (`siglaCampo` in `campi.ts`), and accept digits only, as in the report form. The `catasto-redazione` flag in `localStorage` keeps every visitor from asking the server whether they are an editor: it grants no rights.
 
 Requests use relative paths, never `VITE_API_URL`, because the cookie is sent only to the same origin. In development `vite.config.js` forwards `/api/admin` to port 3005.
 
@@ -516,3 +517,4 @@ The issues raised by the September 2026 review have been fixed (history in [Code
 | 2.16 | 2026-12-26 | Antonio Orfitelli | Map: closer zoom and written name for the place opened from the household card (§ 6.11) |
 | 2.17 | 2026-12-27 | Pasquale Ruotolo | Editors' panel `/admin` (§ 3, § 6.12) |
 | 2.18 | 2026-12-27 | Pasquale Ruotolo | User reports: every datum on the card, mandatory email, image (§ 6.11); panel: grouped copies, automatic refresh, editing the data from the site too (§ 6.12); Vercel without FormSubmit variables (§ 8) |
+| 2.19 | 2026-12-27 | Pasquale Ruotolo | Panel: **Dati modificati** (§ 6.12); fixed "v." and "c." prefixes for volume and folio (§ 6.11, § 6.12) |

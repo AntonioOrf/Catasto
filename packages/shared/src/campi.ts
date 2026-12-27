@@ -1,4 +1,4 @@
-import type { Fuoco, Parenti } from "./index.js";
+import type { Fuoco, PaginationInfo, Parenti } from "./index.js";
 import { getField, REPORTABLE_FIELD_KEYS } from "./fields.js";
 import { fieldLabelIn, type Lingua } from "./labels.js";
 
@@ -57,6 +57,18 @@ export function etichettaCampo(campo: string, lingua: Lingua = "it"): string {
   if (parente) return `${MEMBRO[lingua]} ${parente.n}: ${ETICHETTE[parente.dato][lingua].toLowerCase()}`;
   return ETICHETTE[campo as keyof typeof ETICHETTE]?.[lingua] ?? fieldLabelIn(campo, lingua);
 }
+
+/** Volume e foglio si scrivono sempre «v. 64» e «c. 12»: la sigla è fissa, il valore è solo il numero. */
+const SIGLE: Partial<Record<string, string>> = { volume: "v.", foglio: "c." };
+export const siglaCampo = (campo: string | null): string | null => (campo && SIGLE[campo]) || null;
+
+/** Il valore come va mostrato, con la sigla se è un numero; le proposte vecchie possono averla già. */
+export const conSigla = (campo: string | null, valore: string): string => {
+  const sigla = siglaCampo(campo);
+  return sigla && /^\d/.test(valore) ? `${sigla} ${valore}` : valore;
+};
+
+export const soloCifre = (testo: string): string => testo.replace(/\D/g, "");
 
 /** Etichetta del dato senza il numero del membro. */
 export const etichettaDato = (dato: DatoParente, lingua: Lingua = "it"): string => ETICHETTE[dato][lingua];
@@ -132,8 +144,24 @@ export interface ModificaDato {
   prima: Grezzo;
   dopo: Grezzo;
   motivo: string | null;
+  /** Null per le correzioni fatte dal sito stesso con una migrazione. */
   redattore: string | null;
+  /** Segnalazione da cui nasce; null se il redattore ha modificato di sua iniziativa. */
+  id_segnalazione: number | null;
   created_at: string;
+}
+
+/** Una modifica nell'elenco della redazione, con le etichette al posto dei codici. */
+export interface ModificaRiga extends Omit<ModificaDato, "prima" | "dopo"> {
+  id_fuoco: number;
+  nome_fuoco: string;
+  prima: string | null;
+  dopo: string | null;
+}
+
+export interface ModificheElenco {
+  data: ModificaRiga[];
+  pagination: PaginationInfo;
 }
 
 /** Un fuoco come sta nel database: codici e non etichette. */

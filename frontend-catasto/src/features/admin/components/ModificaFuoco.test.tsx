@@ -9,7 +9,7 @@ import ModificaFuoco from "./ModificaFuoco";
 const DATI: FuocoCorreggibile = {
   id: 42,
   nome: "GIOVA5NI TONIO",
-  valori: { nome: "GIOVA5NI TONIO", foglio: 12, fortune: 100, deduzioni: 40, imponibile: 60, mestiere: 1, "parente.3.eta": null, "parente.3.sesso": 1 },
+  valori: { nome: "GIOVA5NI TONIO", volume: 64, foglio: 12, fortune: 100, deduzioni: 40, imponibile: 60, mestiere: 1, "parente.3.eta": null, "parente.3.sesso": 1 },
   membri: [3],
   liste: { mestiere: [{ id: 1, label: "Lanaiolo" }, { id: 2, label: "Speziale" }], "parente.sesso": [{ id: 1, label: "M" }] },
   storico: [],
@@ -69,6 +69,26 @@ describe("ModificaFuoco", () => {
         { campo: "parente.3.eta", prima: null, dopo: 7 },
       ],
     });
+  });
+
+  it("di volume e foglio si scrive solo il numero, la sigla è fissa", async () => {
+    await apri();
+    expect(screen.getByText("v.")).toBeTruthy();
+    expect(screen.getByText("c.")).toBeTruthy();
+    scrivi("Foglio (carta)", "c. 13v");
+    expect(screen.getByLabelText("Foglio (carta)")).toHaveProperty("value", "13");
+    scrivi("Motivo o fonte (obbligatorio)", "x");
+    fireEvent.click(screen.getByRole("button", { name: "Salva la modifica" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(corpoPatch().modifiche).toEqual([{ campo: "foglio", prima: 12, dopo: 13 }]);
+  });
+
+  it.each([
+    ["c. 13", "13"],
+    ["13v", "12"],
+  ])("una proposta %j di foglio parte da %s", async (valore_proposto, atteso) => {
+    await apri({ id: 9, campo: "foglio", valore_proposto });
+    expect(screen.getByLabelText("Foglio (carta)")).toHaveProperty("value", atteso);
   });
 
   it("l'imponibile segue fortune e deduzioni", async () => {

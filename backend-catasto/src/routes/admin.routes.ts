@@ -28,6 +28,7 @@ router.get("/segnalazioni/:id/immagine", asyncHandler(AdminController.immagineSe
 router.patch("/segnalazioni/:id", asyncHandler(AdminController.decidiSegnalazione));
 router.get("/fuochi/:id", asyncHandler(AdminController.fuocoCorreggibile));
 router.patch("/fuochi/:id", asyncHandler(AdminController.correggiFuoco));
+router.get("/modifiche", asyncHandler(AdminController.elencoModifiche));
 router.post("/cache", asyncHandler(AdminController.svuotaCache));
 
 export default router;

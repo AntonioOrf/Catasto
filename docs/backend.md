@@ -5,7 +5,7 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-03` |
-| Versione | 2.27 |
+| Versione | 2.28 |
 | Data | 2026-12-27 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -754,6 +754,8 @@ PATCH /api/admin/fuochi/1234
 - **Registro.** Ogni dato cambiato è una riga di `modifiche` con valori, motivo, redattore ed eventuale segnalazione. Il fuoco ha `entita = 'fuoco'` e chiave `1234`, un membro `entita = 'parente'` e chiave `1234/3`.
 - `motivo` è obbligatorio. Dopo il salvataggio si svuotano le cache. Correggere non cambia lo stato della segnalazione: si decide a parte.
 
+`GET /api/admin/modifiche?q=&page=` elenca le modifiche di fuochi e membri, 50 per pagina, le più recenti prima. `q` cerca nel nome, nel motivo e nel redattore, o per numero del fuoco. Le voci a elenco arrivano come etichette. `id_segnalazione` è `null` se il redattore ha modificato di sua iniziativa; `redattore` è `null` per le correzioni fatte con una migrazione.
+
 ---
 
 ## 7. Traduzioni (`lang=en`)
@@ -1115,3 +1117,4 @@ L'import è transazionale e rifiuta il file intero se una riga è incoerente (ce
 | 2.25 | 2026-12-27 | Pasquale Ruotolo | `MIGRATE_ON_START` (§ 9); elenco dei fuochi paginato prima dei join |
 | 2.26 | 2026-12-27 | Pasquale Ruotolo | Accesso personale della redazione, pannello `/admin` e rotte `/api/admin`, registro `modifiche`, migrazioni `027`–`030` (§ 6.4); rimossi `ADMIN_TOKEN`, `GET`/`PATCH /api/segnalazioni` e `POST /api/filters/cache/invalidate` |
 | 2.27 | 2026-12-27 | Pasquale Ruotolo | Rimossi notifiche FormSubmit e link di moderazione, con le loro variabili (§ 6.3, § 9); email obbligatoria, immagine allegata e migrazione `031` (§ 6.1, § 6.3); ogni dato della scheda è segnalabile; correzioni della redazione, `/api/admin/fuochi/:id` (§ 6.6); copie raggruppate nell'elenco (§ 6.4); `/api/admin` fuori da `apiLimiter` (§ 4.3) |
+| 2.28 | 2026-12-27 | Pasquale Ruotolo | Elenco delle modifiche, `GET /api/admin/modifiche` (§ 6.6) |

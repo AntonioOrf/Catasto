@@ -3,7 +3,7 @@
 | Campo | Valore |
 |---|---|
 | Titolo | Backoffice `/admin` e database unico: decisioni e piano di lavoro |
-| Versione | 0.9 |
+| Versione | 0.10 |
 | Data | 2026-12-27 |
 | Stato | Bozza |
 | Classificazione | Interno |
@@ -307,7 +307,8 @@ Dopo la PR 2, così ogni correzione entra in `modifiche` con origine `migrazione
 - [x] Ogni dato della scheda è segnalabile; email obbligatoria; immagine allegata
 - [x] Copie in una riga sola, con il motivo; pannello che si aggiorna da solo fra più redattori
 - [x] Rimossi notifiche FormSubmit e link di moderazione
-- [ ] Scheda Registro e annullamento
+- [x] Elenco **Dati modificati**, con autore e provenienza (la scheda Registro del piano)
+- [ ] Annullamento di una modifica
 - [x] Test su MySQL e TiDB per applicazione e conflitto 409
 - [ ] **Verifica:** annullamento e doppio annullamento
 
@@ -345,3 +346,4 @@ I CSV di luoghi e traduzioni restano per le importazioni massive.
 | 0.7 | 2026-12-27 | Pasquale Ruotolo | Server passato a TiDB; dump notturno di TiDB attivo |
 | 0.8 | 2026-12-27 | Pasquale Ruotolo | PR 2: accesso personale e moderazione; `INSERT` su `modifiche` anticipato (§4.5), `chiudi_copie` (§5.1) |
 | 0.9 | 2026-12-27 | Pasquale Ruotolo | Correzioni dal pannello e dal sito, anche dei membri; ogni dato segnalabile, email obbligatoria e immagine; rimosso l'inoltro email (§4.4, §5, PR 3) |
+| 0.10 | 2026-12-27 | Pasquale Ruotolo | PR 3: elenco **Dati modificati**; resta l'annullamento |
