@@ -3,7 +3,7 @@
 | Campo | Valore |
 |---|---|
 | Titolo | Backoffice `/admin` e database unico: decisioni e piano di lavoro |
-| Versione | 0.13 |
+| Versione | 0.14 |
 | Data | 2026-12-27 |
 | Stato | Bozza |
 | Classificazione | Interno |
@@ -425,7 +425,7 @@ Si può fare subito, prima delle PR 4 e 5.
 ### PR 7. Visite e utilizzo
 - [x] `statistiche_giorno`, `POST /api/visite`, invio dal sito
 - [x] Sezione Statistiche: visite, pagine, provenienze, ricerche e filtri, esportazioni; CSV
-- [ ] Visitatori stimati: codice pronto e spento. Per accenderli: informativa aggiornata e conferma sulla privacy, copia notturna del server senza le due tabelle, poi `VISITATORI_STIMATI=true` sui due siti
+- [ ] Visitatori stimati: codice pronto, conferma sulla privacy ricevuta, nota in Informazioni aggiornata. Per accenderli, dopo la pubblicazione della nota: copia notturna del server senza le due tabelle, poi `VISITATORI_STIMATI=true` sui due siti
 - [x] **Verifica:** le visite ai due siti si sommano; nessun testo cercato nel database; con `/api/visite` guasta il sito funziona; il giorno dopo hash e chiave non ci sono più
 
 ### PR 8. Redazione, qualità dei dati, sistema
@@ -466,3 +466,4 @@ I CSV di luoghi e traduzioni restano per le importazioni massive.
 | 0.11 | 2026-12-27 | Pasquale Ruotolo | Ruoli base e admin, gestione dei redattori (§4.7), statistiche (§4.8), PR 6–8; la pagina di stato passa alla PR 8 |
 | 0.12 | 2026-12-27 | Pasquale Ruotolo | PR 6, 7 e 8 realizzate; visitatori stimati spenti |
 | 0.13 | 2026-12-27 | Pasquale Ruotolo | Eliminazione dei redattori che non hanno mai lavorato |
+| 0.14 | 2026-12-27 | Pasquale Ruotolo | Visitatori stimati: conferma sulla privacy ricevuta e nota aggiornata |

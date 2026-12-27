@@ -17,7 +17,7 @@ import { buildExportCsv } from "../utils/traduzioni-csv.js";
 /** I robot che si dichiarano. Gli altri si vedono solo come numeri fuori misura. */
 const ROBOT = /bot\b|crawl|spider|slurp|headless|lighthouse|preview|monitor|curl|wget|python/i;
 
-/** Spenta finché la redazione non ha aggiornato l'informativa sulla privacy. */
+/** Tratta dati personali: la nota in Informazioni (InfoPage.messages.ts) la descrive e va tenuta allineata. */
 export const visitatoriStimati = (env: NodeJS.ProcessEnv = process.env): boolean => env.VISITATORI_STIMATI === "true";
 
 /** AAAA-MM-GG a Roma, qualunque sia il fuso del server. */
