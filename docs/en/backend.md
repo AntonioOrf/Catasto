@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-03` |
-| Version | 2.30 |
+| Version | 2.31 |
 | Date | 2026-12-27 |
 | Status | Approved |
 | Classification | Public |
@@ -413,7 +413,7 @@ Proxy to the volume's IIIF manifest (Presentation 3) on the Portale Archivi Nazi
 
 - `https` images only; `label` (the folio, recto/verso, as given by the manifest) truncated to 200 characters.
 - 24 h in-memory cache (max 500 volumes) and `Cache-Control: public, max-age=86400`; concurrent requests for the same volume are merged into a single call.
-- Errors: `400` non-numeric id · `404` volume not found or not digitized · `502` external service unavailable or manifest over 10 MB (in production the 502 comes as a generic message).
+- Errors: `400` non-numeric id · `404` volume not found or not digitized · `502` Archive unreachable, invalid response or manifest over 10 MB · `504` Archive over the time limit. In production 502 and 504 have a generic message: the viewer recognises them from the status and says that the Archive's website is not responding.
 - If the portal changes its identifiers, update the rows of `archivio_nazionale_volumi` and call `POST /api/admin/cache` (§4.15), which also clears the manifest cache.
 
 `GET /api/catasto/scheda/:id` uses the same table and answers `302` to the volume page (`https://archivinazionali.cultura.gov.it/it/unita-archivistica/-/ua/view/{id}`), or to the portal home if the volume is not mapped: it is the viewer's "original site" link.
@@ -1142,3 +1142,4 @@ The import is transactional and rejects the whole file if a row is inconsistent 
 | 2.28 | 2026-12-27 | Pasquale Ruotolo | List of changes, `GET /api/admin/modifiche` (§ 6.6) |
 | 2.29 | 2026-12-27 | Pasquale Ruotolo | `base` and `admin` roles, management of editors (§ 6.4); visits, statistics, data quality and system status (§ 6.7); migrations `032`–`036`; `VISITATORI_STIMATI`, `COMMIT_SHA` (§ 9) |
 | 2.30 | 2026-12-27 | Pasquale Ruotolo | Deletion of editors who never worked, `riattiva` command (§ 6.4) |
+| 2.31 | 2026-12-27 | Pasquale Ruotolo | Manifest: Archive failures as `502` and `504` (§ 4.12) |

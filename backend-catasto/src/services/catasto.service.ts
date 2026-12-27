@@ -110,6 +110,19 @@ export async function readJsonLimited(response: Response, maxBytes: number): Pro
   return JSON.parse(text + decoder.decode());
 }
 
+/**
+ * Rete, DNS, certificato, timeout o corpo non JSON: il guasto è dell'Archivio,
+ * non nostro. 502 o 504 invece di un 500, con la causa nei log.
+ */
+function erroreArchivio(error: unknown): HttpError {
+  if (error instanceof HttpError) return error;
+  const { name, message, cause } = error as Error & { cause?: { code?: string } };
+  console.warn("⚠️  Manifest dell'Archivio non scaricabile:", cause?.code ?? message);
+  return name === "TimeoutError"
+    ? new HttpError(504, "L'Archivio digitale non ha risposto in tempo")
+    : new HttpError(502, "Archivio digitale non raggiungibile");
+}
+
 async function fetchManifestPages(id: string): Promise<IiifPage[]> {
   // Il DB conserva l'id ICAR: il manifest sul Portale Archivi Nazionali ha
   // un indirizzo diverso, risolto da archivio_nazionale_volumi (migrazione 009).
@@ -118,7 +131,13 @@ async function fetchManifestPages(id: string): Promise<IiifPage[]> {
     throw new HttpError(404, "Volume non trovato nell'Archivio digitale");
   }
 
-  const response = await fetch(volume.manifestUrl, {
+  return scaricaPagine(volume.manifestUrl).catch((error) => {
+    throw erroreArchivio(error);
+  });
+}
+
+async function scaricaPagine(manifestUrl: string): Promise<IiifPage[]> {
+  const response = await fetch(manifestUrl, {
     headers: {
       Accept: "application/json",
       // Il servizio dell'Archivio risponde in modo affidabile solo a user agent da browser.
