@@ -61,7 +61,8 @@ export class RedattoreModel {
   static async elenco(): Promise<RedattoreRiga[]> {
     const [rows]: any = await pool.query(
       `SELECT r.id, r.nome, r.ruolo, r.attivo, r.created_at, r.ultimo_accesso,
-              COALESCE(m.decisioni, 0) AS decisioni, COALESCE(m.correzioni, 0) AS correzioni
+              COALESCE(m.decisioni, 0) AS decisioni, COALESCE(m.correzioni, 0) AS correzioni,
+              m.id_redattore IS NULL AS eliminabile
        FROM redattori r
        LEFT JOIN (
          SELECT id_redattore, SUM(entita = 'segnalazione') AS decisioni, SUM(entita IN ('fuoco', 'parente')) AS correzioni
@@ -74,6 +75,7 @@ export class RedattoreModel {
       attivo: Boolean(r.attivo),
       decisioni: Number(r.decisioni),
       correzioni: Number(r.correzioni),
+      eliminabile: Boolean(r.eliminabile),
     }));
   }
 
@@ -103,6 +105,15 @@ export class RedattoreModel {
 
   static async salva(db: Db, r: RedattoreDb): Promise<void> {
     await db.query("UPDATE redattori SET nome = ?, ruolo = ?, attivo = ? WHERE id = ?", [r.nome, r.ruolo, r.attivo, r.id]);
+  }
+
+  /** false se il registro lo cita come autore: lì il nome serve ancora. */
+  static async elimina(db: Db, id: number): Promise<boolean> {
+    const [result]: any = await db.query(
+      "DELETE FROM redattori WHERE id = ? AND NOT EXISTS (SELECT 1 FROM modifiche WHERE id_redattore = ?)",
+      [id, id],
+    );
+    return result.affectedRows > 0;
   }
 
   /** Token nuovo al posto del precedente, che smette subito di valere; riattiva un sospeso. */

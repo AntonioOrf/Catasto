@@ -6,7 +6,7 @@
 |---|---|
 | Identificativo | `CAT-DOC-01` |
 | Titolo | Installazione e deployment del portale Catasto fiorentino del 1427/30 |
-| Versione | 2.12 |
+| Versione | 2.13 |
 | Data | 2026-12-27 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -208,7 +208,7 @@ GRANT INSERT, DELETE ON <database>.segnalazione_immagini   TO '<prefisso>.catast
 GRANT UPDATE ON <database>.fuochi                          TO '<prefisso>.catasto_app'@'%';
 GRANT UPDATE ON <database>.parenti                         TO '<prefisso>.catasto_app'@'%';
 GRANT INSERT ON <database>.modifiche                       TO '<prefisso>.catasto_app'@'%';
-GRANT INSERT, UPDATE ON <database>.redattori               TO '<prefisso>.catasto_app'@'%';
+GRANT INSERT, UPDATE, DELETE ON <database>.redattori       TO '<prefisso>.catasto_app'@'%';
 GRANT INSERT, UPDATE ON <database>.statistiche_giorno      TO '<prefisso>.catasto_app'@'%';
 GRANT INSERT, UPDATE, DELETE ON <database>.visitatori_giorno TO '<prefisso>.catasto_app'@'%';
 GRANT INSERT, UPDATE, DELETE ON <database>.visitatori_sale TO '<prefisso>.catasto_app'@'%';
@@ -216,7 +216,7 @@ GRANT INSERT, UPDATE, DELETE ON <database>.visitatori_sale TO '<prefisso>.catast
 
 Poi si cambiano `DB_USER` e `DB_PASSWORD` su Vercel e nel `.env` del server, dove serve anche `MIGRATE_ON_START=false`: con questo utente il runner non può creare `schema_migrations` e il container non partirebbe. Gli script che scrivono (`db:import-*`, `db:redattore`) richiedono l'utente completo.
 
-`modifiche` esiste dalla migrazione 027: senza il suo permesso accettare o respingere una segnalazione dà errore. `segnalazione_immagini` esiste dalla 031: il suo permesso serve anche per decidere una segnalazione senza immagine. `UPDATE` su `fuochi` e `parenti` serve a **Modifica i dati**; `INSERT` e `UPDATE` su `redattori` alla gestione degli accessi dal pannello. `statistiche_giorno` esiste dalla 035 e le due tabelle dei visitatori dalla 036: senza i loro permessi il sito funziona ma non conta le visite.
+`modifiche` esiste dalla migrazione 027: senza il suo permesso accettare o respingere una segnalazione dà errore. `segnalazione_immagini` esiste dalla 031: il suo permesso serve anche per decidere una segnalazione senza immagine. `UPDATE` su `fuochi` e `parenti` serve a **Modifica i dati**; `INSERT`, `UPDATE` e `DELETE` su `redattori` alla gestione degli accessi dal pannello. `statistiche_giorno` esiste dalla 035 e le due tabelle dei visitatori dalla 036: senza i loro permessi il sito funziona ma non conta le visite.
 
 **Accessi al pannello `/admin`.** Dal proprio computer, con `backend-catasto/.env` che indica il database dei siti e l'utente completo:
 
@@ -225,7 +225,7 @@ npm run db:redattore -w catasto-backend -- aggiungi "Nome Cognome"
 npm run db:redattore -w catasto-backend -- ruolo 3 admin
 ```
 
-Il token si vede solo in quel momento e va consegnato in modo riservato. `elenco` mostra gli accessi con id e ruolo, `revoca <id>` ne chiude uno. Il terminale serve per nominare il primo admin: gli altri accessi li gestisce lui dalla sezione **Redattori** del pannello. Vale per entrambi i siti, perché il database è lo stesso; serve HTTPS ([Backend e API](backend.md), §6.4).
+Il token si vede solo in quel momento e va consegnato in modo riservato. `elenco` mostra gli accessi con id e ruolo, `revoca <id>` ne chiude uno, `riattiva <id>` lo riapre con un token nuovo. Il terminale serve per nominare il primo admin: gli altri accessi li gestisce lui dalla sezione **Redattori** del pannello. Vale per entrambi i siti, perché il database è lo stesso; serve HTTPS ([Backend e API](backend.md), §6.4).
 
 ### 3.8 Copia del database
 
@@ -397,3 +397,4 @@ npm run db:migrate -w catasto-backend
 | 2.10 | 2026-12-27 | Pasquale Ruotolo | Accessi al pannello `/admin` e permesso su `modifiche` (§3.7); rimosso `ADMIN_TOKEN` (§2.3, §3, §4, §6.1) |
 | 2.11 | 2026-12-27 | Pasquale Ruotolo | Tolte le variabili di FormSubmit e dei link di moderazione (§2.3, §3, §4, §6.1); permessi su `segnalazione_immagini`, `fuochi` e `parenti` (§3.7) |
 | 2.12 | 2026-12-27 | Pasquale Ruotolo | Primo admin e permessi per redattori e statistiche (§3.7); copia senza le tabelle dei visitatori (§3.8); `VISITATORI_STIMATI` (§3.2, §4) |
+| 2.13 | 2026-12-27 | Pasquale Ruotolo | Permesso `DELETE` su `redattori`, comando `riattiva` (§3.7) |

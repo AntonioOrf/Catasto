@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Statistiche } from "@catasto/shared";
-import { confrontabile, durata, raggruppa, variazione } from "./periodi";
+import { confrontabile, durata, quota, raggruppa, variazione } from "./periodi";
 
 describe("raggruppa", () => {
   it("fino a 31 giorni mostra ogni giorno, anche quelli senza visite", () => {
@@ -16,6 +16,17 @@ describe("raggruppa", () => {
     expect(settimane.reduce((s, x) => s + x.n, 0)).toBe(3);
     expect(raggruppa(serie, "2025-04-01", "2026-03-31")).toHaveLength(12);
   });
+});
+
+it.each([
+  [60961, 60976, ">99,9%"],
+  [60976, 60976, "100%"],
+  [1, 60976, "<0,1%"],
+  [0, 60976, "0%"],
+  [1, 3, "33,3%"],
+  [0, 0, "—"],
+])("quota di %s su %s: %s", (n, totale, testo) => {
+  expect(quota(n, totale)).toBe(testo);
 });
 
 it("la variazione manca se prima non c'era nulla", () => {

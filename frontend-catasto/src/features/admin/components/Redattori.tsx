@@ -9,7 +9,7 @@ import {
   type Ruolo,
 } from "@catasto/shared";
 import { Check, Copy } from "lucide-react";
-import { useAggiornaRedattore, useCreaRedattore, useNuovoToken, useRedattori, useSessione } from "../api";
+import { useAggiornaRedattore, useCreaRedattore, useEliminaRedattore, useNuovoToken, useRedattori, useSessione } from "../api";
 import { campo, etichetta, pulsantePieno, pulsanteVuoto } from "../stili";
 import { giorno, giornoEOra } from "../testi";
 import { Attesa, Errore, Pagina, Sezione } from "./Pagina";
@@ -22,6 +22,7 @@ function operazione({ campo: c, prima, dopo }: OperazioneRedattore): string {
   if (c === "nome") return `Nome cambiato da «${prima}» a «${dopo}»`;
   if (c === "ruolo") return `Ruolo cambiato da ${ruolo(prima)} a ${ruolo(dopo)}`;
   if (c === "token") return "Token rigenerato";
+  if (c === "eliminazione") return "Accesso eliminato";
   return dopo === "true" ? "Accesso riattivato" : "Accesso sospeso";
 }
 
@@ -35,32 +36,33 @@ const SceltaRuolo = ({ id, valore, onCambia, bloccato }: { id: string; valore: R
   </select>
 );
 
-type Azione = "modifica" | "token" | "sospendi";
+type Azione = "modifica" | "token" | "sospendi" | "elimina";
 
-/** Gestione degli accessi, solo per gli admin. I redattori si sospendono e non si cancellano: il registro li cita. */
+/** Gestione degli accessi, solo per gli admin. Chi ha lavorato si sospende e non si cancella: il registro lo cita. */
 export default function Redattori() {
   const io = useSessione().data;
   const redattori = useRedattori();
   const crea = useCreaRedattore();
   const aggiorna = useAggiornaRedattore();
   const token = useNuovoToken();
+  const elimina = useEliminaRedattore();
   const [nome, setNome] = useState("");
   const [nuovoRuolo, setNuovoRuolo] = useState<Ruolo>("base");
   /** Il redattore su cui si sta lavorando: modifica o conferma si aprono nella sua riga. */
   const [aperto, setAperto] = useState<{ id: number; azione: Azione } | null>(null);
   const [consegna, setConsegna] = useState<RedattoreConToken | null>(null);
-  const occupato = crea.isPending || aggiorna.isPending || token.isPending;
-  const errore = crea.error ?? aggiorna.error ?? token.error;
+  const occupato = crea.isPending || aggiorna.isPending || token.isPending || elimina.isPending;
+  const errore = crea.error ?? aggiorna.error ?? token.error ?? elimina.error;
   // L'errore di un'operazione sparisce quando se ne prova un'altra.
   const apri = (id: number, azione: Azione) => {
-    [crea, aggiorna, token].forEach((m) => m.reset());
+    [crea, aggiorna, token, elimina].forEach((m) => m.reset());
     setAperto({ id, azione });
   };
   const chiudi = () => setAperto(null);
 
   const aggiungi = (e: FormEvent) => {
     e.preventDefault();
-    [aggiorna, token].forEach((m) => m.reset());
+    [aggiorna, token, elimina].forEach((m) => m.reset());
     crea.mutate(
       { nome: nome.trim(), ruolo: nuovoRuolo },
       {
@@ -122,6 +124,22 @@ export default function Redattori() {
                     azione={`Sospendi ${r.nome}`}
                     occupato={occupato}
                     onSi={() => aggiorna.mutate({ id: r.id, attivo: false }, { onSuccess: chiudi })}
+                    onNo={chiudi}
+                  />
+                )}
+                {aperto?.id === r.id && aperto.azione === "elimina" && (
+                  <Conferma
+                    testo={`${r.nome} sparisce dall'elenco e non può più accedere. Non si può annullare.`}
+                    azione={`Elimina ${r.nome}`}
+                    occupato={occupato}
+                    onSi={() =>
+                      elimina.mutate(r.id, {
+                        onSuccess: () => {
+                          chiudi();
+                          setConsegna((c) => (c?.redattore.id === r.id ? null : c));
+                        },
+                      })
+                    }
                     onNo={chiudi}
                   />
                 )}
@@ -219,6 +237,7 @@ function Riga({ redattore: r, sonoIo, occupato, onApri }: RigaProps) {
         {r.attivo && pulsante("modifica", "Modifica")}
         {pulsante("token", r.attivo ? "Nuovo token" : "Riattiva")}
         {r.attivo && !sonoIo && pulsante("sospendi", "Sospendi")}
+        {r.eliminabile && !sonoIo && pulsante("elimina", "Elimina")}
       </div>
     </div>
   );

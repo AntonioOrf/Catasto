@@ -38,6 +38,7 @@ router.use(requireAdmin);
 router.get("/redattori", asyncHandler(AdminController.elencoRedattori));
 router.post("/redattori", asyncHandler(AdminController.creaRedattore));
 router.patch("/redattori/:id", asyncHandler(AdminController.aggiornaRedattore));
+router.delete("/redattori/:id", asyncHandler(AdminController.eliminaRedattore));
 router.post("/redattori/:id/token", asyncHandler(AdminController.nuovoToken));
 router.get("/sistema", asyncHandler(AdminController.sistema));
 router.post("/cache", asyncHandler(AdminController.svuotaCache));

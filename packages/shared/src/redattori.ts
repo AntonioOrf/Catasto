@@ -18,9 +18,11 @@ export interface RedattoreRiga extends Redattore {
   ultimo_accesso: string | null;
   decisioni: number;
   correzioni: number;
+  /** Non compare come autore nel registro: si può cancellare senza perdere la storia. */
+  eliminabile: boolean;
 }
 
-/** Un'operazione sugli accessi. `campo`: creazione, nome, ruolo, attivo o token. */
+/** Un'operazione sugli accessi. `campo`: creazione, nome, ruolo, attivo, token o eliminazione. */
 export interface OperazioneRedattore {
   id: number;
   redattore: string;

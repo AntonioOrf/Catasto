@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-03` |
-| Version | 2.29 |
+| Version | 2.30 |
 | Date | 2026-12-27 |
 | Status | Approved |
 | Classification | Public |
@@ -694,6 +694,7 @@ npm run db:redattore -w catasto-backend -- aggiungi "Name Surname"  # add: shows
 npm run db:redattore -w catasto-backend -- elenco                   # list
 npm run db:redattore -w catasto-backend -- revoca 3                 # revoke: effective from the next request
 npm run db:redattore -w catasto-backend -- ruolo 3 admin            # role: admin or base
+npm run db:redattore -w catasto-backend -- riattiva 3               # reactivate, with a new token
 ```
 
 The `/admin` page exchanges the token for a cookie `HttpOnly; Secure; SameSite=Strict; Path=/api/admin`, valid for 30 days. Because of `Secure`, the panel works only over HTTPS (and on `localhost`). Signing out deletes the cookie but does not invalidate the token: revoke a compromised token. Scripts use `Authorization: Bearer <token>`. Without a valid token the routes respond `401`.
@@ -709,6 +710,7 @@ The `/admin` page exchanges the token for a cookie `HttpOnly; Secure; SameSite=S
 | `GET /statistiche?giorni=7\|30\|90\|365` · `GET /qualita` | statistics and completeness of the data (§ 6.7) |
 | `GET` · `POST /redattori` | *admin*: list with activity, last access and history; new editor (`{"nome", "ruolo"}`), with the token in the response |
 | `PATCH /redattori/:id` | *admin*: `nome` (name), `ruolo` (role), `attivo: false` (suspend) |
+| `DELETE /redattori/:id` | *admin*: deletes an editor who never worked in the panel, otherwise `409` |
 | `POST /redattori/:id/token` | *admin*: new token, the previous one stops working; reactivates a suspended editor |
 | `GET /sistema` | *admin*: version, database, migrations, variables set or missing, never their values |
 | `POST /cache` | *admin*: clears the caches (§ 4.15) |
@@ -723,7 +725,7 @@ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/js
 - **`stato_atteso`** is the state read before deciding. If it has changed in the meantime the response is `409` and nothing is written.
 - **Copies.** Two reports are identical when type, subject, field and proposed value are the same, letter case included. With `chiudi_copie` the copies become `respinta` with the note "Copia della segnalazione #57", even if 57 is accepted: if they stayed accepted, withdrawing it would make a copy visible again.
 - **Log.** Each change of state adds a row to `modifiche` (state before and after, date, editor), in the same transaction. `ModificheModel` is the only code that writes to it, and the sites' limited user can only add rows. The origin `email` appears only in rows written when the links existed.
-- **Roles.** `requireAdmin` protects all admin routes together (`403`). An admin cannot change their own role or suspend themselves: since operations lock the rows of the active admins and check the author again, at least one always remains. Editors are never deleted; every operation on access is in the log with `entita = 'redattore'`, without the token.
+- **Roles.** `requireAdmin` protects all admin routes together (`403`). An admin cannot change their own role or suspend themselves: since operations lock the rows of the active admins and check the author again, at least one always remains. Only someone who is not an author in the log can be deleted (`eliminabile`), otherwise `409`: those who have worked are suspended. Every operation on access is in the log with `entita = 'redattore'`, without the token.
 - **Personal data.** Email and IP hash are deleted 6 months after the decision (`decisa_at`). The check runs on every new report and when the list is opened.
 
 ### 6.5 Location reports
@@ -1139,3 +1141,4 @@ The import is transactional and rejects the whole file if a row is inconsistent 
 | 2.27 | 2026-12-27 | Pasquale Ruotolo | FormSubmit notifications and moderation links removed, with their variables (§ 6.3, § 9); mandatory email, attached image and migration `031` (§ 6.1, § 6.3); every datum on the card can be reported; editors' corrections, `/api/admin/fuochi/:id` (§ 6.6); copies grouped in the list (§ 6.4); `/api/admin` outside `apiLimiter` (§ 4.3) |
 | 2.28 | 2026-12-27 | Pasquale Ruotolo | List of changes, `GET /api/admin/modifiche` (§ 6.6) |
 | 2.29 | 2026-12-27 | Pasquale Ruotolo | `base` and `admin` roles, management of editors (§ 6.4); visits, statistics, data quality and system status (§ 6.7); migrations `032`–`036`; `VISITATORI_STIMATI`, `COMMIT_SHA` (§ 9) |
+| 2.30 | 2026-12-27 | Pasquale Ruotolo | Deletion of editors who never worked, `riattiva` command (§ 6.4) |
