@@ -106,8 +106,8 @@ describe("scheda del fuoco", () => {
             onRowClick={vi.fn()}
             loadingParenti={false}
             parentiData={[
-              { eta: 45, parentela_desc: "Capofamiglia", sesso: "M", stato_civile: "Sposato", particolarita: "" },
-              { eta: 0, parentela_desc: "Figlia", sesso: "F", stato_civile: "", particolarita: "" },
+              { n: 1, eta: 45, parentela_desc: "Capofamiglia", sesso: "M", stato_civile: "Sposato", particolarita: "" },
+              { n: 2, eta: 0, parentela_desc: "Figlia", sesso: "F", stato_civile: "", particolarita: "" },
             ]}
             onViewArchivio={onViewArchivio}
             onSegnala={onSegnala}

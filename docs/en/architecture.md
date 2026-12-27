@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-02` |
-| Version | 2.4 |
+| Version | 2.5 |
 | Date | 2026-12-27 |
 | Status | Approved |
 | Classification | Public |
@@ -40,7 +40,6 @@ flowchart LR
     subgraph External["External services"]
       D[("TiDB Cloud :4000 (TLS)<br/>shared with Vercel")]
       I["Portale Archivi Nazionali / ASFi<br/>IIIF manifests and images"]
-      F["FormSubmit<br/>email to the editors"]
     end
 
     B -- "HTML, JS, CSS" --> A
@@ -48,7 +47,6 @@ flowchart LR
     A -- "parameterised SQL" --> D
     A -- "manifest.json (24 h cache)" --> I
     B -- "IIIF images (img-src https:)" --> I
-    A -. "user report notification" .-> F
 ```
 
 - A single image: the same Express process serves the frontend build and the API. Site and API share the same origin, so the CSP is `connect-src 'self'` and there are no CORS issues.
@@ -157,12 +155,16 @@ erDiagram
         varchar valore_attuale
         varchar valore_proposto
         text note
-        varchar email
+        varchar email "mandatory, deleted 6 months after the decision"
         enum stato "nuova | in_esame | accettata | respinta"
         char ip_hash "salted SHA-256"
         text nota_interna
         timestamp decisa_at
         timestamp created_at
+    }
+    segnalazione_immagini {
+        int id_segnalazione PK
+        mediumblob jpeg "deleted at the decision"
     }
     redattori {
         int id PK
@@ -172,12 +174,12 @@ erDiagram
     }
     modifiche {
         int id PK
-        enum entita
+        enum entita "segnalazione | fuoco | parente | luogo"
         varchar chiave
         varchar campo
         text valore_prima
         text valore_dopo
-        enum origine "pannello | email | migrazione"
+        enum origine "pannello | migrazione; email only in old rows"
         int id_segnalazione
         int id_redattore
         timestamp created_at
@@ -234,9 +236,9 @@ flowchart LR
 ### 4.3 Security at a glance
 
 - **SQL**: all values are parameterised; columns, joins and orderings come from whitelists.
-- **Input**: zod validation, JSON body max 64 kB, limits on search values (length, number of ids, AST depth).
+- **Input**: zod validation, JSON body max 64 kB (600 kB only for submitting a user report, which may carry an image: it must be a JPEG), limits on search values (length, number of ids, AST depth).
 - **Abuse**: per-IP rate limits on the whole API, on the manifest and on user reports; honeypot in the form; IPs stored only as salted hashes.
-- **Moderation**: one personal token per editor, revocable, stored only as a hash; `HttpOnly; Secure; SameSite=Strict` cookie; each decision stays in the `modifiche` log with its author; email links signed with HMAC, expiring, bound to id and action; `GET` changes nothing.
+- **Moderation**: one personal token per editor, revocable, stored only as a hash; `HttpOnly; Secure; SameSite=Strict` cookie; each decision stays in the `modifiche` log with its author.
 - **Headers**: helmet on the backend, restrictive CSP and `frame-ancestors 'none'` on the frontend; containers run as an unprivileged user.
 
 ---
@@ -259,3 +261,4 @@ flowchart LR
 | 2.2 | 2026-12-23 | Antonio Orfitelli | "Age" entry in the glossary |
 | 2.3 | 2026-12-27 | Pasquale Ruotolo | Single TiDB database, shared by Docker and Vercel (§2.1, §4.2) |
 | 2.4 | 2026-12-27 | Pasquale Ruotolo | Personal access for the editors and change log (tables `redattori` and `modifiche`) |
+| 2.5 | 2026-12-27 | Pasquale Ruotolo | Email forwarding of user reports removed (§2.1, §4.3); `segnalazione_immagini` table |

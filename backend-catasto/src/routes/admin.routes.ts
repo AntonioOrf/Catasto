@@ -24,7 +24,10 @@ router.use(requireRedattore);
 router.get("/sessione", AdminController.sessione);
 router.get("/segnalazioni", asyncHandler(AdminController.elencoSegnalazioni));
 router.get("/segnalazioni/:id", asyncHandler(AdminController.dettaglioSegnalazione));
+router.get("/segnalazioni/:id/immagine", asyncHandler(AdminController.immagineSegnalazione));
 router.patch("/segnalazioni/:id", asyncHandler(AdminController.decidiSegnalazione));
+router.get("/fuochi/:id", asyncHandler(AdminController.fuocoCorreggibile));
+router.patch("/fuochi/:id", asyncHandler(AdminController.correggiFuoco));
 router.post("/cache", asyncHandler(AdminController.svuotaCache));
 
 export default router;

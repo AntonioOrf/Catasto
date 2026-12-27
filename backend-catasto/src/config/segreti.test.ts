@@ -7,20 +7,20 @@ const produzione = (env: Record<string, string>) => () => verificaSegreti({ NODE
 describe("verificaSegreti", () => {
   it("in produzione rifiuta ogni segreto di .env.prod.example", () => {
     const esempio = readFileSync(new URL("../../../.env.prod.example", import.meta.url), "utf8");
-    for (const nome of ["SEGNALAZIONI_SALT"]) {
-      const valore = new RegExp(`^${nome}=(.+)$`, "m").exec(esempio)?.[1] ?? "";
-      expect(produzione({ [nome]: valore })).toThrow(nome);
-    }
+    const valore = /^SEGNALAZIONI_SALT=(.+)$/m.exec(esempio)?.[1] ?? "";
+    expect(produzione({ SEGNALAZIONI_SALT: valore })).toThrow("SEGNALAZIONI_SALT");
   });
 
-  it("elenca tutte le variabili da cambiare senza ripeterne il valore", () => {
-    const avvio = produzione({ SEGNALAZIONI_SALT: "segreto_di_prova", MODERAZIONE_SECRET: " stringa_casuale_lunga " });
-    expect(avvio).toThrow(/SEGNALAZIONI_SALT, MODERAZIONE_SECRET/);
+  it("indica la variabile da cambiare senza ripeterne il valore", () => {
+    const avvio = produzione({ SEGNALAZIONI_SALT: " segreto_di_prova " });
+    expect(avvio).toThrow(/SEGNALAZIONI_SALT/);
     expect(avvio).not.toThrow(/segreto_di_prova/);
   });
 
   it("accetta segreti propri, vuoti o assenti", () => {
-    expect(produzione({ SEGNALAZIONI_SALT: "9f2c", MODERAZIONE_SECRET: "" })).not.toThrow();
+    expect(produzione({ SEGNALAZIONI_SALT: "9f2c" })).not.toThrow();
+    expect(produzione({ SEGNALAZIONI_SALT: "" })).not.toThrow();
+    expect(produzione({})).not.toThrow();
   });
 
   it("fuori dalla produzione i valori di esempio restano utilizzabili", () => {

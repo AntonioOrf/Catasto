@@ -42,7 +42,7 @@ const dettaglio = async (id: number) => (await leggi<{ data: SegnalazioneDettagl
 const decidi = (id: number, corpo: object) =>
   chiama(`/segnalazioni/${id}`, { method: "PATCH", body: JSON.stringify(corpo) });
 const segnatura = async (valore: string, extra = {}) =>
-  (await SegnalazioneService.create({ id_fuoco: idFuoco, tipo: "segnatura", valore_proposto: valore, ...extra }, undefined))!;
+  (await SegnalazioneService.create({ id_fuoco: idFuoco, tipo: "segnatura", valore_proposto: valore, email: "ada@example.org", ...extra }, undefined)).id!;
 const pubblicata = async () => {
   const [rows]: any = await pool.query("SELECT segnatura FROM fuoco_segnature WHERE id_fuoco = ?", [idFuoco]);
   return rows[0]?.segnatura ?? null;
@@ -89,7 +89,9 @@ describe("moderazione", () => {
 
     const elenco = await leggi<SegnalazioniElenco>("/segnalazioni?stato=nuova&tipo=segnatura");
     const copie = Object.fromEntries(elenco.data.map((s) => [s.id, s.copie]));
-    expect([copie[prima], copie[copia], copie[diversa]]).toEqual([1, 1, 0]);
+    // Una riga sola per le due uguali, la prima arrivata; i conteggi contano le righe.
+    expect([copie[prima], copie[copia], copie[diversa]]).toEqual([1, undefined, 0]);
+    expect(elenco.conteggi.nuova).toBe(elenco.data.length);
     expect((await dettaglio(prima)).copie).toMatchObject([{ id: copia, note: "ripetuta" }]);
 
     const res = await decidi(prima, {
@@ -141,12 +143,6 @@ describe("moderazione", () => {
     expect(await dettaglio(id)).toMatchObject({ stato: "nuova", nota_interna: "da chiedere", decisioni: [] });
     await decidi(id, { stato: "respinta", stato_atteso: "nuova" });
     expect((await dettaglio(id)).nota_interna).toBe("da chiedere");
-  });
-
-  it("il link dell'email resta nel registro senza un redattore", async () => {
-    const id = await segnatura("ASFi, Catasto 81, c. 40r");
-    await SegnalazioneService.updateStato(id, "respinta", { autore: { origine: "email" }, soloSeDaModerare: true });
-    expect((await dettaglio(id)).decisioni).toMatchObject([{ stato: "respinta", origine: "email", redattore: null }]);
   });
 
   it("cerca nel testo prendendo % e _ alla lettera, e i conteggi seguono la ricerca", async () => {

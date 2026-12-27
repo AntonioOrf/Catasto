@@ -1,6 +1,6 @@
 import React, { forwardRef } from "react";
 import { Link } from "react-router-dom";
-import { BookOpen, ChevronDown, ChevronRight, Flag, MapPin } from "lucide-react";
+import { BookOpen, ChevronDown, ChevronRight, Flag, MapPin, Pencil } from "lucide-react";
 import { SELECTION_MAX_FUOCHI, type Fuoco, type Parenti, type TipoSegnalazione } from "@catasto/shared";
 import type { RiferimentoArchivio } from "../lib/archivio";
 import { parseSegnaturaPortata } from "../lib/segnatura";
@@ -10,6 +10,7 @@ import { catastoRowMessages } from "./CatastoRow.messages";
 import { useOptionalCompare } from "../../compare/compare-context";
 import { urlLuogo } from "../../mappa/lib/ricerca";
 import GlossaryTerm from "../../glossary/GlossaryTerm";
+import ModificaFuoco from "../../admin/components/ModificaFuoco";
 import { compareMessages } from "../../compare/compare.messages";
 
 export interface CatastoRowProps {
@@ -354,6 +355,10 @@ const Actions = ({ row, onViewArchivio, onSegnala, linkMappa = true }: Pick<Cata
           {t("placeOnMap")}
         </Link>
       )}
+      <ModificaFuoco idFuoco={row.id} className={`${secondaryAction} text-primary`}>
+        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+        {t("edit")}
+      </ModificaFuoco>
       {!row.segnatura_portata && onSegnala && (
         <button
           type="button"

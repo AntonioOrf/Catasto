@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-04` |
-| Version | 2.17 |
+| Version | 2.18 |
 | Date | 2026-12-27 |
 | Status | Approved |
 | Classification | Public |
@@ -276,14 +276,14 @@ flowchart LR
 
 | Type | Fields | Notes |
 |---|---|---|
-| **Wrong data** | wrong field (required), correct value | the current value is attached automatically |
+| **Wrong data** | who it refers to (the household or a family member), wrong field (mandatory), correct value | every datum on the card can be reported, family composition included; the current value is attached automatically |
 | ***Portata* shelfmark** | shelfmark (required) | implicit prefix `ASFi, Catasto`; "other fonds" checkbox to remove it |
 | **Other** | proposed value or notes | |
-| *all* | notes (max 2000), optional email | hidden `website` field as a honeypot |
+| *all* | mandatory email; optional notes (max 2000) and one image | hidden `website` field as a honeypot; `lib/comprimi-immagine.ts` reduces the image to a JPEG of 1600 px and max 400 kB, without metadata |
 
 After sending, the confirmation "checked by the editorial team" appears: nothing is published without moderation. A proposed shelfmark becomes a contributed datum only after this verification; until then it is not cited as certain.
 
-**Wrong location** (`SegnalazioneLuogoModal`). It opens from the place card on the **Map** page, not from the household card: the household dialog offers only the types in `TIPI_SEGNALAZIONE_FUOCO`. It shows the place and its current position with the certainty, and asks where the place is (max 300 characters), optional coordinates (two numbers separated by a comma, semicolon or space; latitude 42–45, longitude 9–13), source or notes, optional email. At least one of place, coordinates and notes is required. The text and the coordinates form `valore_proposto` ("Ginestra Fiorentina — 43.7412, 11.1534"); the server records the current position. Accepting the report does not move the point on the map: the editorial team imports the correction with `db:import-luoghi` (see `backend.md`).
+**Wrong location** (`SegnalazioneLuogoModal`). It opens from the place card on the **Map** page, not from the household card: the household dialog offers only the types in `TIPI_SEGNALAZIONE_FUOCO`. It shows the place and its current position with the certainty, and asks where the place is (max 300 characters), optional coordinates (two numbers separated by a comma, semicolon or space; latitude 42–45, longitude 9–13), source or notes, an optional image and the email, which is mandatory. At least one of place, coordinates and notes is required. The text and the coordinates form `valore_proposto` ("Ginestra Fiorentina — 43.7412, 11.1534"); the server records the current position. Accepting the report does not move the point on the map: the editorial team imports the correction with `db:import-luoghi` (see `backend.md`).
 
 **Links to the map.** In Browse, the **See on the map** link next to the Table and Statistics tabs opens the map with the current search (`urlMappa`: simple filters or AST; sorting and collection excluded). In the household card, the **Place on the map** link opens `/mappa?luogo=<id_registrazione>` (`urlLuogo`) when the household has a place. The map centres at zoom 15 (`ZOOM_LUOGO` in `MappaLeaflet.tsx`), close enough to read the hamlets and roads around it. The selected place has a circle of at least 9 px in radius, its name always written next to it, and stays visible above the zones of a town.
 
@@ -375,10 +375,13 @@ The coat of arms, chequered silver and red, is that of the [Statute of the Comun
 
 Editors sign in with their personal token ([Backend and API](backend.md), § 6.4). If the access expires or is revoked during work, the first refused request returns to the sign-in page.
 
-- **List** on the left: tabs per state with counts, type, search in the text or by number. Identical reports still open are marked ("3 uguali"). Filters and the open report are in the URL.
-- **Detail** on the right: value on the site now, proposal, notes, previous decisions and internal note. The folio of the proposed shelfmark is already open beside it, or that of the *campione* for the other types, with `ArchivioViewerModal` in `inline` mode.
+- **List** on the left: tabs per state with counts, type, search in the text or by number. Identical reports still open are a single row ("3 uguali"). Filters and the open report are in the URL.
+- **Detail** on the right: value on the site now, proposal, notes, the reporter's email and image, copies with the reason and the date of each (`Copie.tsx`), previous decisions and internal note. Next to it is the folio of the proposed shelfmark, already open, or that of the *campione* for the other types, with `ArchivioViewerModal` in `inline` mode.
+- **Several editors at once.** List and detail are read again every 10 seconds, only while the browser tab is visible. The note being written is left alone; if someone else has changed it in the meantime, the panel says so.
 - **After a decision** the next report opens, skipping the copies closed together (`prossima.ts`).
-- Accepting a shelfmark publishes it; for the other types it records the decision, and the datum must still be corrected by hand.
+- Accepting a shelfmark publishes it; for the other types it records the decision, and the datum is changed with **Modifica i dati** (edit the data).
+
+**Correcting from the site** (`ModificaFuoco`). A logged-in editor sees **Editors** in the menu and **Edit the data** on every household card; from the panel, **Vai al sito** (go to the site) and **Apri la scheda sul sito** (`/?fuoco=<id>`, which shows only that household, already open) lead the other way. The form loads only when opened, sends only the changed data with their starting value ([Backend and API](backend.md), § 6.6) and asks for the reason. It recalculates the taxable amount when wealth or deductions change, if for that household it equalled wealth minus deductions. The `catasto-redazione` flag in `localStorage` keeps every visitor from asking the server whether they are an editor: it grants no rights.
 
 Requests use relative paths, never `VITE_API_URL`, because the cookie is sent only to the same origin. In development `vite.config.js` forwards `/api/admin` to port 3005.
 
@@ -432,7 +435,7 @@ Single image (`Dockerfile` at the root): the backend also serves the frontend bu
 
 `vercel.json`: same headers with `connect-src 'self' https:`. The backend runs in the same project as a Vercel Function (`api/index.js`, which exports the Express app from `backend-catasto/src/app.ts`, compiled into `server/app.mjs` by `npm run build:api`): rewrites send `/api/*` and `/health` to the function, everything else to `index.html`. Frontend and API share the domain, so `VITE_API_URL` must be left empty (or removed) and `CORS_ORIGIN` is not needed.
 
-Vercel project settings: Root Directory `frontend-catasto`, Vite framework, "Include files outside the Root Directory" enabled (the default). Environment variables (Production): `DB_HOST`, `DB_PORT` (4000 for TiDB Cloud), `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_SSL=true`, `TRUST_PROXY=1`, `SHARED_STATE=mysql`, `SEGNALAZIONI_SALT` and, if used, `FORMSUBMIT_EMAIL`, `FORMSUBMIT_ORIGIN`, `MODERAZIONE_SECRET`, `PUBLIC_API_URL` (the site URL). Each function instance opens at most 5 DB connections (`DB_CONNECTION_LIMIT` to change it). Without `SHARED_STATE=mysql` rate limiting is in memory and applies per instance.
+Vercel project settings: Root Directory `frontend-catasto`, Vite framework, "Include files outside the Root Directory" enabled (the default). Environment variables (Production): `DB_HOST`, `DB_PORT` (4000 for TiDB Cloud), `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_SSL=true`, `TRUST_PROXY=1`, `SHARED_STATE=mysql` and `SEGNALAZIONI_SALT`. Each function instance opens at most 5 DB connections (`DB_CONNECTION_LIMIT` to change it). Without `SHARED_STATE=mysql` rate limiting is in memory and applies per instance.
 
 ---
 
@@ -512,3 +515,4 @@ The issues raised by the September 2026 review have been fixed (history in [Code
 | 2.15 | 2026-12-26 | Antonio Orfitelli | Map: switch between households and mouths on a single line (§ 6.11) |
 | 2.16 | 2026-12-26 | Antonio Orfitelli | Map: closer zoom and written name for the place opened from the household card (§ 6.11) |
 | 2.17 | 2026-12-27 | Pasquale Ruotolo | Editors' panel `/admin` (§ 3, § 6.12) |
+| 2.18 | 2026-12-27 | Pasquale Ruotolo | User reports: every datum on the card, mandatory email, image (§ 6.11); panel: grouped copies, automatic refresh, editing the data from the site too (§ 6.12); Vercel without FormSubmit variables (§ 8) |

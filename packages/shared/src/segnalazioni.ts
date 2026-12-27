@@ -1,4 +1,4 @@
-import type { Fuoco, PaginationInfo } from "./index.js";
+import type { Fuoco, PaginationInfo, Parenti } from "./index.js";
 
 /**
  * Segnalazioni degli utenti su dati errati o mancanti.
@@ -49,6 +49,8 @@ export const SEGNALAZIONE_LIMITS = {
   note: 2000,
   email: 255,
   nota_interna: 2000,
+  /** Byte dell'immagine allegata, un JPEG già ridotto dal browser. */
+  immagine: 400 * 1024,
 } as const;
 
 export interface SegnalazioneInput {
@@ -59,14 +61,22 @@ export interface SegnalazioneInput {
    */
   id_registrazione?: number | null;
   tipo: TipoSegnalazione;
-  /** Chiave del FIELD_REGISTRY. Obbligatoria per `dato_errato`. */
+  /** Codice del dato (vedi campi.ts). Obbligatorio per `dato_errato`. */
   campo?: string | null;
   valore_attuale?: string | null;
   valore_proposto?: string | null;
   note?: string | null;
-  email?: string | null;
+  email: string;
+  /** JPEG in base64, senza il prefisso `data:`. */
+  immagine?: string | null;
   /** Honeypot: compilato solo dai bot, deve restare vuoto. */
   website?: string;
+}
+
+export interface SegnalazioneCreata {
+  id: number | null;
+  /** True se l'immagine allegata non è stata conservata: la segnalazione è valida lo stesso. */
+  immagine_scartata: boolean;
 }
 
 export interface Segnalazione {
@@ -86,27 +96,16 @@ export interface Segnalazione {
   created_at: string;
 }
 
-/**
- * Chiavi del FIELD_REGISTRY che nel Fuoco hanno un nome diverso. Le altre
- * chiavi segnalabili coincidono con la proprietà (nome, volume, credito_m, ...).
- */
-const FUOCO_PROPERTY: Partial<Record<string, keyof Fuoco>> = {
-  rapporto: "rapporto_mestiere",
-};
-
-/** Valore mostrato sulla scheda per un campo segnalabile; "" se manca. */
-export const valoreCampo = (fuoco: Fuoco | null, campo: string): string => {
-  const raw = (fuoco as Record<string, unknown> | null)?.[FUOCO_PROPERTY[campo] ?? campo];
-  return raw === null || raw === undefined || raw === "" ? "" : String(raw);
-};
-
 /** Chi modera dal pannello /admin. */
 export interface Redattore {
   id: number;
   nome: string;
 }
 
-/** Riga dell'elenco del pannello: `copie` conta le altre identiche ancora da decidere. */
+/**
+ * Riga dell'elenco del pannello. Le segnalazioni identiche ancora da decidere
+ * stanno in una riga sola, la prima arrivata: `copie` conta le altre.
+ */
 export interface SegnalazioneRiga extends Segnalazione {
   copie: number;
 }
@@ -114,11 +113,11 @@ export interface SegnalazioneRiga extends Segnalazione {
 export interface SegnalazioniElenco {
   data: SegnalazioneRiga[];
   pagination: PaginationInfo;
-  /** Quante per stato, con gli stessi filtri di tipo e testo. */
+  /** Quante righe per stato, con gli stessi filtri di tipo e testo. */
   conteggi: Record<StatoSegnalazione, number>;
 }
 
-/** Una decisione presa: `redattore` è null per i link dell'email. */
+/** Una decisione presa: `redattore` è null per i vecchi link dell'email, non più in uso. */
 export interface DecisioneSegnalazione {
   id: number;
   stato: StatoSegnalazione;
@@ -132,12 +131,16 @@ export interface SegnalazioneDettaglio extends Segnalazione {
   decisa_at: string | null;
   /** Il fuoco com'è adesso nel database, non al momento della segnalazione. */
   fuoco: Fuoco | null;
+  /** La famiglia adesso, se la segnalazione la riguarda. */
+  parenti: Parenti[];
   /** Solo `localizzazione`: posizione del luogo adesso sulla mappa. */
   posizione_attuale: string | null;
   /** Volume digitalizzato della segnatura proposta, se è del fondo Catasto. */
   codice_archivio_proposta: string | null;
+  /** C'è un'immagine allegata: solo finché la segnalazione è da decidere. */
+  immagine: boolean;
   /** Altre segnalazioni identiche ancora da decidere. */
-  copie: Pick<Segnalazione, "id" | "note" | "email" | "created_at">[];
+  copie: (Pick<Segnalazione, "id" | "note" | "email" | "created_at"> & { immagine: boolean })[];
   decisioni: DecisioneSegnalazione[];
 }
 

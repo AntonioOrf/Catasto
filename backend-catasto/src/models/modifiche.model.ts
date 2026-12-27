@@ -1,10 +1,12 @@
 import type { PoolConnection } from "mysql2/promise";
 
-/** Chi ha fatto la modifica: un redattore dal pannello, o chi ha aperto un link dell'email. */
-export type Autore = { origine: "pannello"; idRedattore: number } | { origine: "email" };
+/** Chi ha fatto la modifica. */
+export interface Autore {
+  idRedattore: number;
+}
 
 export interface Modifica {
-  entita: "fuoco" | "luogo" | "traduzione" | "segnalazione";
+  entita: "fuoco" | "parente" | "luogo" | "traduzione" | "segnalazione";
   chiave: string | number;
   etichetta?: string | null;
   campo: string;
@@ -25,7 +27,7 @@ export class ModificheModel {
     await db.query(
       `INSERT INTO modifiche
         (entita, chiave, etichetta, campo, valore_prima, valore_dopo, motivo, origine, id_segnalazione, id_redattore)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'pannello', ?, ?)`,
       [
         m.entita,
         String(m.chiave),
@@ -34,9 +36,8 @@ export class ModificheModel {
         m.prima,
         m.dopo,
         m.motivo ?? null,
-        m.autore.origine,
         m.idSegnalazione ?? null,
-        m.autore.origine === "pannello" ? m.autore.idRedattore : null,
+        m.autore.idRedattore,
       ],
     );
   }

@@ -1,12 +1,10 @@
 import app from "./app.js";
 import pool from "./config/db.js";
-import { NotificaService } from "./services/notifica.service.js";
 
 const PORT = process.env.PORT || 3005;
 
 const server = app.listen(PORT, () => {
   console.log(`🚀 Server started on port ${PORT}`);
-  NotificaService.logConfigurazione();
 });
 
 // docker stop invia SIGTERM: chiudiamo le connessioni in corso e il pool

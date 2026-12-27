@@ -3,7 +3,7 @@
 | Campo | Valore |
 |---|---|
 | Titolo | Backoffice `/admin` e database unico: decisioni e piano di lavoro |
-| Versione | 0.8 |
+| Versione | 0.9 |
 | Data | 2026-12-27 |
 | Stato | Bozza |
 | Classificazione | Interno |
@@ -43,7 +43,7 @@ Letta dal codice (`dec41f2`) e dal database TiDB il 2026-12-27.
 | R6 | Registro | Per ogni modifica: chi, quando, prima, dopo, segnalazione d'origine |
 | R7 | Luoghi | Il punto si sposta sulla mappa; elenco dei luoghi incerti o non revisionati |
 | R8 | Traduzioni | Elenco delle etichette senza inglese, modificabili sul posto |
-| R9 | Stato del sistema | Migrazioni mancanti ed email non inviate visibili; pulsante per la cache |
+| R9 | Stato del sistema | Migrazioni mancanti visibili; pulsante per la cache |
 | R10 | Dati personali | Email e hash dell'IP cancellati 6 mesi dopo la decisione |
 
 Fuori ambito: editor delle pagine, modifica dei fuochi senza motivazione, SQL o migrazioni dal browser, correzione dei parenti (oggi non segnalabili).
@@ -60,7 +60,7 @@ Fuori ambito: editor delle pagine, modifica dei fuochi senza motivazione, SQL o 
 
 Il compose di produzione contiene solo il servizio `app`, con le credenziali di TiDB obbligatorie e `SHARED_STATE=cache`: condivide con Vercel l'invalidazione delle cache e tiene in memoria i rate limit, che nel database costerebbero fino a quattro query remote per richiesta. Vercel, che ha più istanze, usa `mysql`. Il MySQL di sviluppo sta in `docker-compose.dev.yml`. Il codice continua a funzionare su MySQL 8: il trasferimento all'ateneo ([Portabilità](portabilita.md)) resta un dump e un import.
 
-`SEGNALAZIONI_SALT` e `MODERAZIONE_SECRET` devono essere uguali sui due siti: il primo per i limiti anti-abuso, il secondo per i link delle email.
+`SEGNALAZIONI_SALT` deve essere uguale sui due siti: serve ai limiti anti-abuso.
 
 ### 4.2 Migrazioni: le applica la CI
 
@@ -142,11 +142,11 @@ Scelte dello schema:
 Regole:
 
 1. **Valore atteso.** Il client rimanda il valore grezzo letto all'apertura. Il server blocca la riga e confronta in Node con `===`: la collation SQL ignora maiuscole e accenti e nasconderebbe un conflitto. Se è diverso risponde 409. Non si usa `segnalazioni.valore_attuale`, che è un'etichetta scritta dal browser di chi segnala.
-2. **Campi ammessi.** Solo quelli del `FIELD_REGISTRY` con una colonna propria in `fuochi`, indicata da un nuovo attributo `colonnaCorreggibile`: nome, volume, foglio, i cinque economici e le cinque voci a elenco. Volume e foglio sono interi nel database: «536v» viene rifiutato con un messaggio. Le voci a elenco si scelgono dal menu.
+2. **Campi ammessi.** Quelli di `CAMPI_CORREGGIBILI` (`packages/shared/src/campi.ts`): nome, volume, foglio, i cinque economici, le voci a elenco e i cinque dati di ogni membro della famiglia. Volume e foglio sono interi nel database: «536v» viene rifiutato con un messaggio. Le voci a elenco si scelgono dal menu.
 3. **Località.** Serie, quartiere, piviere e popolo dipendono da `id_registrazione`: correggerli significa spostare il fuoco. Per ora si accettano senza applicare, con nota obbligatoria.
 4. **Annullare** scrive una nuova riga e ripristina il valore solo se quello attuale è ancora `valore_dopo`.
 5. **Imponibile.** Vale `max(fortune − deduzioni, 0)` in 60.969 fuochi su 60.976. Chi corregge fortune o deduzioni vede l'imponibile ricalcolato e lo conferma; le due correzioni vanno nella stessa transazione. Le 7 eccezioni (13105, 15596, 32644, 32880, 36146, 39476, 50875) sono da verificare sulla fonte.
-6. **Link dell'email.** Accetta/Respingi restano per le segnature. Per dato errato e localizzazione il link porta alla scheda nel pannello, perché accettare richiede di scegliere il valore.
+6. **Niente email.** Notifiche e link Accetta/Respingi sono stati rimossi: si modera e si corregge solo dal pannello e dal sito.
 
 Le quattro correzioni delle migrazioni 025 e 026 vengono registrate in `modifiche` con la migrazione che crea la tabella. Uno script che riapplica le modifiche dopo un reimport si scrive solo quando un reimport è in programma: il registro contiene già ciò che serve.
 
@@ -221,14 +221,15 @@ Tutto sotto `/api/admin`, con limitatore, autenticazione e `Cache-Control: no-st
 | `POST` · `GET` · `DELETE /sessione` | accesso, redattore corrente, uscita | 2 |
 | `GET /segnalazioni?stato&tipo&q&page` | elenco, totale e conteggi per stato | 2 |
 | `GET /segnalazioni/:id` | dettaglio con valore attuale letto dal database | 2 |
-| `PATCH /segnalazioni/:id` | `{ stato, stato_atteso, nota_interna?, chiudi_copie?, correzione? }` | 2, `correzione` in 3 |
+| `PATCH /segnalazioni/:id` | `{ stato, stato_atteso, nota_interna?, chiudi_copie? }` | 2 |
+| `GET` · `PATCH /fuochi/:id` | valori grezzi, liste e storico; correzione | 3 |
 | `POST /cache` | svuota le cache di tutte le istanze | 2 |
 | `GET /modifiche` · `POST /modifiche/:id/annulla` | registro e annullamento | 3 |
 | `GET /luoghi` · `PATCH /luoghi/:id` | luoghi da rivedere e correzione | 4 |
 | `GET /traduzioni` · `PUT /traduzioni` | etichette mancanti e modifica | 5 |
-| `GET /stato` | migrazioni, email non inviate, versione | 5 |
+| `GET /stato` | migrazioni, versione | 5 |
 
-`GET` e `PATCH /api/segnalazioni` e `POST /api/filters/cache/invalidate` vengono rimossi: li sostituiscono queste rotte. L'invio pubblico e i link dell'email non cambiano.
+`GET` e `PATCH /api/segnalazioni` e `POST /api/filters/cache/invalidate` vengono rimossi: li sostituiscono queste rotte. L'invio pubblico non cambia.
 
 ### 5.2 Backend
 
@@ -236,15 +237,15 @@ Tutto sotto `/api/admin`, con limitatore, autenticazione e `Cache-Control: no-st
 routes/admin.routes.ts            router unico
 middlewares/redattore.middleware.ts
 models/modifiche.model.ts         unica scrittura sul registro
-services/correzione.service.ts    applica() e annulla(), usate da fuochi e luoghi
+services/correzione.service.ts    applica(); annulla() da scrivere
 scripts/redattore.ts
 ```
 
-`SegnalazioneService.updateStato` resta l'unico punto in cui cambia lo stato e chiama `CorrezioneService.applica(tx, …)` nella stessa transazione. Dopo il commit, `invalidateCaches()`.
+`SegnalazioneService.updateStato` resta l'unico punto in cui cambia lo stato. La correzione è una richiesta a parte, legata alla segnalazione da `id_segnalazione`: così si corregge anche dal sito, senza segnalazione. Dopo il commit, `invalidateCaches()`.
 
 ### 5.3 Frontend
 
-`/admin` è una rotta caricata a parte, `noindex`, solo in italiano, senza collegamenti dal menu pubblico. Le schede sono Segnalazioni (apertura predefinita), Registro, Luoghi, Traduzioni e Stato.
+`/admin` è una rotta caricata a parte, `noindex`, solo in italiano; il collegamento nel menu del sito compare a chi è collegato. Le schede sono Segnalazioni (apertura predefinita), Registro, Luoghi, Traduzioni e Stato.
 
 - **Segnalazioni:** elenco a sinistra, dettaglio a destra; dopo una decisione si passa alla successiva. Per le segnature la carta d'archivio è già aperta accanto alla proposta.
 - Si riusano `ArchivioViewerModal`, `Tabs`, `Pagination` e `MappaLeaflet`.
@@ -292,7 +293,7 @@ Dopo la PR 2, così ogni correzione entra in `modifiche` con origine `migrazione
 - [ ] Gruppo A, prima di tutto: leggere sulla carta le sei famiglie del campione (§4.6) e annotare l'età del decimo membro. Se si legge, l'errore è della trascrizione digitale e l'età si può recuperare; se manca anche lì, si rivede l'ipotesi
 - [ ] Gruppo A, controllo delle età presenti: leggere anche il fuoco 9712 (donna sposata di 2 anni) e qualche altro «sposato» sotto i 10 anni, per capire se le età rimaste sono affidabili
 - [ ] Gruppo A, con l'esito del campione: chiedere ai curatori (acrh/7458) i dati di partenza o recuperare il file completo distribuito dal Data and Program Library Service dell'Università del Wisconsin ([nota di Brown](https://cds.library.brown.edu/projects/catasto/newsearch/note_on_herlihy_files.html)); da accertare se è ancora disponibile e se contiene le età. Se si trova, provarla prima sulle età degli altri membri
-- [ ] Gruppo A, se non si trova un'altra edizione: le età si leggono dalle carte e si inseriscono dal pannello, una alla volta e con la carta citata nel motivo. Richiede di estendere i campi correggibili ai membri (§4.4, regola 2)
+- [ ] Gruppo A, se non si trova un'altra edizione: le età si leggono dalle carte e si inseriscono dal pannello, una alla volta e con la carta citata nel motivo.
 - [ ] Gruppo A, nel frattempo: distinguere sul sito l'età «assente nei dati digitali» da quella «non dichiarata» e avvisare che le età dei decimi membri sono incerte
 - [ ] Lettura della fonte per i gruppi B e C; dove il dubbio resta, non si corregge
 - [ ] Migrazione che cambia un valore solo se è ancora quello atteso, come la 026, e scrive prima e dopo in `modifiche`. I doppioni accertati si trattano a parte: nessuna cancellazione in questa PR
@@ -302,9 +303,13 @@ Dopo la PR 2, così ogni correzione entra in `modifiche` con origine `migrazione
 
 ### PR 3. Accetta e applica
 - [x] Dump periodico di TiDB attivo **prima** di poter scrivere su `fuochi`, che diventa l'originale corretto
-- [ ] `colonnaCorreggibile`, `CorrezioneService`, scheda Registro
-- [ ] Link dell'email verso il pannello per i dati errati
-- [ ] **Verifica:** test su MySQL e TiDB per applicazione, conflitto 409, annullamento, doppio annullamento
+- [x] `CorrezioneService` e **Modifica i dati**, dal pannello e dalla scheda sul sito, anche per i membri della famiglia
+- [x] Ogni dato della scheda è segnalabile; email obbligatoria; immagine allegata
+- [x] Copie in una riga sola, con il motivo; pannello che si aggiorna da solo fra più redattori
+- [x] Rimossi notifiche FormSubmit e link di moderazione
+- [ ] Scheda Registro e annullamento
+- [x] Test su MySQL e TiDB per applicazione e conflitto 409
+- [ ] **Verifica:** annullamento e doppio annullamento
 
 ### PR 4. Luoghi
 - [ ] Elenco filtrabile per certezza e revisione; spostamento del punto; `revisionato = 1` al salvataggio
@@ -313,8 +318,7 @@ Dopo la PR 2, così ogni correzione entra in `modifiche` con origine `migrazione
 
 ### PR 5. Traduzioni e stato
 - [ ] Etichette mancanti modificabili sul posto
-- [ ] Esito dell'email salvato sulla segnalazione; pagina di stato
-- [ ] **Verifica:** con un invio fallito l'errore compare nel pannello
+- [ ] Pagina di stato
 
 I CSV di luoghi e traduzioni restano per le importazioni massive.
 
@@ -340,3 +344,4 @@ I CSV di luoghi e traduzioni restano per le importazioni massive.
 | 0.6 | 2026-12-27 | Pasquale Ruotolo | PR 1 unita; PR 1b: `MIGRATE_ON_START`, elenco più veloce, regione di Vercel (§4.5) |
 | 0.7 | 2026-12-27 | Pasquale Ruotolo | Server passato a TiDB; dump notturno di TiDB attivo |
 | 0.8 | 2026-12-27 | Pasquale Ruotolo | PR 2: accesso personale e moderazione; `INSERT` su `modifiche` anticipato (§4.5), `chiudi_copie` (§5.1) |
+| 0.9 | 2026-12-27 | Pasquale Ruotolo | Correzioni dal pannello e dal sito, anche dei membri; ogni dato segnalabile, email obbligatoria e immagine; rimosso l'inoltro email (§4.4, §5, PR 3) |

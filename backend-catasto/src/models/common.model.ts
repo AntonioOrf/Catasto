@@ -126,7 +126,7 @@ export class CommonModel {
 
   static async getParenti(fuocoId: number): Promise<Parenti[]> {
     const sql = `
-      SELECT p.Eta as eta, rp.Parentela as parentela_desc, sp.Sesso_Parenti as sesso,
+      SELECT p.N_Parenti as n, p.Eta as eta, rp.Parentela as parentela_desc, sp.Sesso_Parenti as sesso,
         scp.StatoCivle as stato_civile, pp.ParticolaritaParenti as particolarita
       FROM parenti p
       LEFT JOIN rapporti_parentela rp ON p.Parentela = rp.ID_Parentela

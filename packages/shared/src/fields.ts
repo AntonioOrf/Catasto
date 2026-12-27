@@ -159,10 +159,6 @@ export function getField(key: string): FieldDef | undefined {
   return FIELD_INDEX.get(key);
 }
 
-export function isReportableField(key: string): boolean {
-  return getField(key)?.reportable === true;
-}
-
 export const REPORTABLE_FIELD_KEYS: readonly string[] = FIELD_REGISTRY.filter(
   (f) => f.reportable,
 ).map((f) => f.key);

@@ -73,7 +73,7 @@ Data missing from the source stay missing: the portal neither estimates nor reco
 | ⚖️ | **Comparison** | 2 to 5 households side by side, even from different searches, with the economic differences and a shareable link (`#confronta=…`) |
 | 📖 | **Glossary and guide** | Hints next to technical terms, glossary page, guided tour on first visit, sample searches |
 | ✍️ | **User reports** | Wrong datum, *portata* shelfmark, misplaced location or other |
-| 🗂️ | **Editors' panel** | `/admin`: personal access, reports with the folio beside the proposal, internal note and log of decisions; shelfmarks can also be moderated through signed email links |
+| 🗂️ | **Editors' panel** | `/admin`: personal access, reports with the folio beside the proposal, internal note and log of decisions; household data can be corrected from the panel or from the site |
 | 🌍 | **Italian and English** | Interface and data labels in both languages |
 | 🌓 | **Light and dark theme** | Targeting WCAG 2.1 AA accessibility |
 
@@ -99,7 +99,6 @@ flowchart LR
     A --> D[(TiDB or MySQL 8)]
     A -->|IIIF manifest| I[Portale Archivi Nazionali]
     B -->|images| I
-    A -.->|report emails| F[FormSubmit]
 ```
 
 It is a monorepo with npm workspaces:

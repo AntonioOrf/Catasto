@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import type { SegnalazioneDettaglio, SegnalazioneRiga } from "@catasto/shared";
 import { renderWithProviders } from "../../test/render";
 import AdminPage from "../../pages/AdminPage";
@@ -26,6 +26,7 @@ const riga = (id: number, extra: Partial<SegnalazioneRiga> = {}): SegnalazioneRi
 /** Server finto: tiene lo stato, così il pannello si prova da fuori. */
 let collegato: boolean;
 let righe: SegnalazioneRiga[];
+let notaServer: string | null;
 let patch: { id: number; corpo: Record<string, unknown> }[];
 let rispostaPatch: { status: number; error?: string };
 
@@ -56,12 +57,14 @@ const server = async (input: RequestInfo | URL, init?: RequestInit): Promise<Res
     const s = righe.find((r) => r.id === id)!;
     const dettaglio: SegnalazioneDettaglio = {
       ...s,
-      nota_interna: null,
+      nota_interna: notaServer,
       decisa_at: null,
       fuoco: null,
+      parenti: [],
+      immagine: s.id === 2,
       posizione_attuale: null,
       codice_archivio_proposta: null,
-      copie: s.copie ? righe.filter((r) => r.copie > 0 && r.id !== id) : [],
+      copie: s.copie ? righe.filter((r) => r.copie > 0 && r.id !== id).map((r) => ({ ...r, immagine: false })) : [],
       decisioni: [],
     };
     return json({ data: dettaglio });
@@ -80,6 +83,7 @@ describe("pannello della redazione", () => {
     collegato = true;
     righe = [riga(1), riga(2), riga(3)];
     patch = [];
+    notaServer = null;
     rispostaPatch = { status: 200 };
     vi.stubGlobal("fetch", vi.fn(server));
   });
@@ -110,10 +114,44 @@ describe("pannello della redazione", () => {
     righe = [riga(1, { copie: 1 }), riga(2, { copie: 1 }), riga(3)];
     renderWithProviders(<AdminPage />);
     fireEvent.click(await screen.findByText("nota 1"));
-    await screen.findByLabelText("Respingi insieme l'altra segnalazione uguale");
-    premi("Respingi");
+    expect(await screen.findByText("2 segnalazioni uguali")).toBeTruthy();
+    expect(screen.getByLabelText(/Decidi per tutte/)).toHaveProperty("checked", true);
+    premi("Respingi tutte e 2");
     await screen.findByText(/#3 ·/);
     expect(patch[0].corpo).toEqual({ stato: "respinta", stato_atteso: "nuova", chiudi_copie: true });
+  });
+
+  it("mostra l'immagine allegata", async () => {
+    renderWithProviders(<AdminPage />);
+    fireEvent.click(await screen.findByText("nota 2"));
+    expect((await screen.findByRole("img", { name: /Allegata da chi segnala/ })).getAttribute("src")).toBe(
+      "/api/admin/segnalazioni/2/immagine",
+    );
+  });
+
+  it("vede da solo il lavoro di un altro redattore, senza toccare la nota che si sta scrivendo", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderWithProviders(<AdminPage />);
+      fireEvent.click(await screen.findByText("nota 1"));
+      await screen.findByText(/#1 ·/);
+      const nota = screen.getByLabelText("Nota interna") as HTMLTextAreaElement;
+
+      notaServer = "Ci penso io";
+      righe = [riga(1, { stato: "in_esame" }), riga(4)];
+      await act(() => vi.advanceTimersByTimeAsync(11_000));
+      expect(await screen.findByText("nota 4")).toBeTruthy();
+      expect(screen.queryByText("nota 2")).toBeNull();
+      await waitFor(() => expect(nota.value).toBe("Ci penso io"));
+
+      fireEvent.change(nota, { target: { value: "La mia" } });
+      notaServer = "Altro testo";
+      await act(() => vi.advanceTimersByTimeAsync(11_000));
+      expect(nota.value).toBe("La mia");
+      expect(await screen.findByText(/Un altro redattore ha cambiato la nota: «Altro testo»/)).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("se un altro ha già deciso resta sulla segnalazione e lo dice", async () => {

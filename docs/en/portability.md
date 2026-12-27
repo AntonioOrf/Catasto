@@ -6,7 +6,7 @@
 |---|---|
 | Identifier | `CAT-DOC-07` |
 | Title | Portability of the Florentine Catasto of 1427/30 portal and transfer to a university's servers |
-| Version | 1.3 |
+| Version | 1.4 |
 | Date | 2026-12-27 |
 | Status | Approved |
 | Classification | Public |
@@ -33,9 +33,9 @@ The portal is **a single Node.js process** serving both the site and the API, pl
 | Port | One internal HTTP port (`PORT`, default `3005`); HTTPS is provided by the proxy in front |
 | Database | TiDB (in production) or MySQL 8, both tested by the CI; MariaDB to be verified (§3.5). About 61,000 *fuochi* (households) and 270,000 family members |
 | Filesystem | Read-only: nothing is written while running |
-| Outbound network | `public-api.prod.os01.ocp.cineca.it` (IIIF manifests of the Portale Archivi Nazionali, queried by the backend); `formsubmit.co` (user report emails, optional). Folio images are downloaded directly by the user's browser |
+| Outbound network | `public-api.prod.os01.ocp.cineca.it` (IIIF manifests of the Portale Archivi Nazionali, queried by the backend). Folio images are downloaded directly by the user's browser |
 | Indicative resources | 0.1–0.5 CPU, 256 MB of RAM at rest, up to 1 GB during the largest Excel exports |
-| Secrets | Database credentials, `SEGNALAZIONI_SALT`, `MODERAZIONE_SECRET` |
+| Secrets | Database credentials, `SEGNALAZIONI_SALT` |
 | Health checks | `/health/live` (the process responds) and `/health/ready` (the database responds): [Backend and API](backend.md), §4.17 |
 
 ---
@@ -124,11 +124,10 @@ No additional services are needed (Redis or similar): shared state uses the port
 | Database | Is the database managed by the university? MySQL 8, MariaDB or other? Who takes backups, and how often? | §3.5; contributed data (user reports, shelfmarks) exists only there |
 | Domain and HTTPS | Who manages the domain and certificate? Is there a reverse proxy or load balancer in front? How many layers? | Value of `TRUST_PROXY` |
 | Images | Can the server pull from Docker Hub, or is an internal registry required? | Image name in the deploy files |
-| Outbound network | Are `public-api.prod.os01.ocp.cineca.it` and `formsubmit.co` reachable? Is an outbound proxy needed? | Folio viewer and user report emails |
-| Email | Would a university SMTP server be preferred over FormSubmit? | Forwarding currently uses FormSubmit only: SMTP would need development |
+| Outbound network | Is `public-api.prod.os01.ocp.cineca.it` reachable? Is an outbound proxy needed? | Folio viewer |
 | Updates | Do we apply updates ourselves (access to the machine or namespace) or does the IT service? | Release procedure |
 | Monitoring | Is there a monitoring system to hook `/health/ready` into? Where do logs go? | The portal writes its logs to standard output |
-| Personal data | Are there GDPR or retention requirements to meet? | User reports keep an IP hash and, optionally, an email |
+| Personal data | Are there GDPR or retention requirements to meet? | User reports keep an IP hash and an email until 6 months after the decision, and an image, if any, until the decision |
 
 ---
 
@@ -140,7 +139,7 @@ No additional services are needed (Redis or similar): shared state uses the port
 4. Compare the row counts of the main tables with the source server, then run the checks in [Installation and deployment](installation.md), §3.4, and `GET /health/ready`.
 5. Suspend moderation during the switch: user reports accepted on the old server after the dump would be lost.
 
-The dump contains personal data (IP hashes, reporters' optional emails): transfer it over an encrypted channel and delete it after the import.
+The dump contains personal data (IP hashes, reporters' emails): transfer it over an encrypted channel and delete it after the import.
 
 ---
 
@@ -152,3 +151,4 @@ The dump contains personal data (IP hashes, reporters' optional emails): transfe
 | 1.1 | 2026-12-27 | Pasquale Ruotolo | TiDB as the single production database (§2, §4, §6) |
 | 1.2 | 2026-12-27 | Pasquale Ruotolo | References to the installation guide updated (§6) |
 | 1.3 | 2026-12-27 | Pasquale Ruotolo | `ADMIN_TOKEN` removed (§2); cache cleared through `/api/admin/cache` |
+| 1.4 | 2026-12-27 | Pasquale Ruotolo | Email forwarding with FormSubmit removed (§2, §6) |

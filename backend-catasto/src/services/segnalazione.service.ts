@@ -9,13 +9,14 @@ import {
   type SegnalazioneTx,
 } from "../models/segnalazione.model.js";
 import { CatastoService } from "./catasto.service.js";
-import { NotificaService } from "./notifica.service.js";
 import { HttpError, ValidationError } from "../utils/validation.js";
 import {
   isDaModerare,
+  leggiCampoParente,
   STATO_SEGNALAZIONE_LABELS,
   volumeCatastoPortata,
   type Segnalazione,
+  type SegnalazioneCreata,
   type SegnalazioneDettaglio,
   type SegnalazioneInput,
   type SegnalazioniElenco,
@@ -52,10 +53,11 @@ const ABUSE_MAX_PER_WINDOW = 10;
 
 const MESI_DATI_PERSONALI = 6;
 
+/** Spazio per tutte le immagini in attesa: oltre, la segnalazione arriva senza. */
+const TETTO_IMMAGINI = 100 * 1024 * 1024;
+
 interface OpzioniDecisione {
   autore: Autore;
-  /** Rifiuta se la segnalazione è già stata decisa (link dell'email). */
-  soloSeDaModerare?: boolean;
   /** Stato letto da chi decide: se è cambiato, 409 e nessuna scrittura. */
   statoAtteso?: StatoSegnalazione;
   /** Assente = la nota resta com'è. */
@@ -68,7 +70,8 @@ export class SegnalazioneService {
   /**
    * L'IP non viene mai persistito in chiaro: serve solo a correlare invii dello
    * stesso mittente. Senza SEGNALAZIONI_SALT l'hash sarebbe una rainbow table
-   * dello spazio IPv4, quindi in produzione il salt è obbligatorio.
+   * dello spazio IPv4: in produzione allora non si calcola. La segnalazione
+   * resta valida, limitata dal solo rate limit HTTP.
    *
    * Di un IPv6 conta la rete (/56, come nel rate limit) e non l'indirizzo: chi
    * ha una rete ne può usare miliardi, e ognuno sembrerebbe un mittente nuovo.
@@ -80,7 +83,8 @@ export class SegnalazioneService {
     const salt = process.env.SEGNALAZIONI_SALT;
     if (!salt) {
       if (process.env.NODE_ENV === "production") {
-        throw new Error("SEGNALAZIONI_SALT non configurato");
+        console.error("❌ SEGNALAZIONI_SALT non configurato: segnalazione registrata senza hash dell'IP.");
+        return null;
       }
       return createHash("sha256").update(`dev:${mittente}`).digest("hex");
     }
@@ -88,12 +92,15 @@ export class SegnalazioneService {
     return createHash("sha256").update(`${salt}:${mittente}`).digest("hex");
   }
 
-  /** Restituisce l'id creato, oppure null se l'invio è stato scartato dall'honeypot. */
-  static async create(input: SegnalazioneInput, ip: string | undefined): Promise<number | null> {
+  /** `id` è null se l'invio è stato scartato dall'honeypot. */
+  static async create(
+    { immagine, ...input }: Omit<SegnalazioneInput, "immagine"> & { immagine?: Buffer | null },
+    ip: string | undefined,
+  ): Promise<SegnalazioneCreata> {
     // Honeypot: un campo invisibile all'utente e compilato dai bot. Rispondiamo
     // come se fosse andata a buon fine, senza scrivere nulla.
     if (input.website && input.website.trim() !== "") {
-      return null;
+      return { id: null, immagine_scartata: false };
     }
 
     if (input.id_fuoco !== null) {
@@ -129,22 +136,33 @@ export class SegnalazioneService {
       valore_attuale: valoreAttuale,
       valore_proposto: input.valore_proposto ?? null,
       note: input.note ?? null,
-      email: input.email ?? null,
+      email: input.email,
       ip_hash: ipHash,
     });
 
-    // Avviso email alla redazione per ogni segnalazione. Non atteso: l'utente
-    // non deve aspettare (né vedere fallire) un servizio esterno.
-    // Fa eccezione Vercel: dopo la risposta la funzione può essere sospesa e
-    // l'email andrebbe persa, quindi lì si aspetta (al più il timeout dell'invio).
-    const avviso = (async () =>
-      NotificaService.invia(id, { ...input, id_registrazione: idRegistrazione, valore_attuale: valoreAttuale }))().catch(
-      (err) => console.error(`❌ Avviso della segnalazione #${id} non inviato:`, err),
-    );
-    const pulizia = this.cancellaDatiPersonali();
-    if (process.env.VERCEL) await Promise.all([avviso, pulizia]);
+    const conImmagine = immagine ? await this.salvaImmagine(id, immagine) : false;
 
-    return id;
+    // Non attesa, tranne su Vercel: dopo la risposta la funzione può essere sospesa.
+    const pulizia = this.cancellaDatiPersonali();
+    if (process.env.VERCEL) await pulizia;
+
+    return { id, immagine_scartata: Boolean(immagine) && !conImmagine };
+  }
+
+  /** La segnalazione è già salvata: senza spazio, o per un errore, resta valida senza immagine. */
+  private static async salvaImmagine(id: number, dati: Buffer): Promise<boolean> {
+    try {
+      const salvata = await SegnalazioneModel.salvaImmagine(id, dati, TETTO_IMMAGINI);
+      if (!salvata) console.warn(`⚠️  Immagine della segnalazione #${id} non salvata: spazio esaurito.`);
+      return salvata;
+    } catch (err) {
+      console.error(`❌ Immagine della segnalazione #${id} non salvata:`, err);
+      return false;
+    }
+  }
+
+  static async immagine(id: number): Promise<Buffer | null> {
+    return SegnalazioneModel.findImmagine(id);
   }
 
   static async findById(id: number): Promise<Segnalazione> {
@@ -169,11 +187,13 @@ export class SegnalazioneService {
   static async dettaglio(id: number): Promise<SegnalazioneDettaglio> {
     const s = await this.findById(id);
     const volume = s.tipo === "segnatura" ? volumeCatastoPortata(s.valore_proposto) : null;
-    const [redazionali, copie, decisioni, fuochi, luogo, codice] = await Promise.all([
+    const famiglia = s.id_fuoco && s.campo && (s.campo === "componenti" || leggiCampoParente(s.campo));
+    const [redazionali, copie, decisioni, fuochi, parenti, luogo, codice] = await Promise.all([
       SegnalazioneModel.findRedazionali(id),
       SegnalazioneModel.findCopieAperte(id),
       SegnalazioneModel.findDecisioni(id),
       s.id_fuoco ? CatastoService.getFuochiByIds([s.id_fuoco]) : null,
+      famiglia ? CatastoService.getParenti(s.id_fuoco!) : [],
       s.id_registrazione ? SegnalazioneModel.findLuogoRiepilogo(s.id_registrazione) : null,
       volume ? FuocoModel.findCodiciArchivio([volume]) : null,
     ]);
@@ -183,6 +203,7 @@ export class SegnalazioneService {
       copie: isDaModerare(s.stato) ? copie : [],
       decisioni,
       fuoco: fuochi?.[0] ?? null,
+      parenti,
       posizione_attuale: luogo ? descriviPosizione(luogo) : null,
       codice_archivio_proposta: (volume && codice?.get(volume)) || null,
     };
@@ -212,7 +233,7 @@ export class SegnalazioneService {
   static async updateStato(
     id: number,
     stato: StatoSegnalazione,
-    { autore, soloSeDaModerare = false, statoAtteso, notaInterna, chiudiCopie = false }: OpzioniDecisione,
+    { autore, statoAtteso, notaInterna, chiudiCopie = false }: OpzioniDecisione,
   ): Promise<Segnalazione> {
     return SegnalazioneModel.transaction(async (tx) => {
       const segnalazione = await tx.findByIdForUpdate(id);
@@ -220,13 +241,8 @@ export class SegnalazioneService {
         throw new HttpError(404, `Segnalazione ${id} non trovata`);
       }
 
-      // I link dell'email valgono una volta sola: una segnalazione già decisa
-      // si ricambia solo dal pannello, non con un vecchio link.
-      const attuale = STATO_SEGNALAZIONE_LABELS[segnalazione.stato].toLowerCase();
-      if (soloSeDaModerare && !isDaModerare(segnalazione.stato)) {
-        throw new HttpError(409, `Segnalazione già ${attuale}`);
-      }
       if (statoAtteso && statoAtteso !== segnalazione.stato) {
+        const attuale = STATO_SEGNALAZIONE_LABELS[segnalazione.stato].toLowerCase();
         throw new HttpError(409, `Nel frattempo la segnalazione è passata a «${attuale}». Ricaricala prima di decidere.`);
       }
 
@@ -264,6 +280,8 @@ export class SegnalazioneService {
     }
 
     await tx.updateStato(id, stato);
+    // L'immagine serve solo a decidere.
+    if (!isDaModerare(stato)) await tx.deleteImmagine(id);
     await tx.registra({
       entita: "segnalazione",
       chiave: id,

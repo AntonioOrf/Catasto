@@ -1,5 +1,5 @@
-import { useState, useRef, useEffect, useCallback } from "react";
-import { Link } from "react-router-dom";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { Map as MapIcon } from "lucide-react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { fetchFilterOptions } from "../api/catastoService";
@@ -19,6 +19,8 @@ import { useLanguage, useT } from "../i18n";
 import Tabs from "../components/common/Tabs";
 import { tabIds } from "../components/common/tab-ids";
 import StatsPanel from "../features/catasto/components/stats/StatsPanel";
+import { fuocoDaUrl, senzaFuoco } from "../features/catasto/lib/url-fuoco";
+import { EMPTY_SIMPLE_FILTERS, type SearchParams } from "../features/catasto/lib/simple-filters";
 import { homePageMessages } from "./HomePage.messages";
 import CompareBar from "../features/compare/components/CompareBar";
 import { useTour } from "../features/tour/tour-context";
@@ -39,10 +41,24 @@ export default function HomePage() {
 
   const tableRowsRef = useRef<Record<number, HTMLElement | null>>({});
   const mainContentRef = useRef<HTMLElement>(null);
-  const [targetScrolledId, setTargetScrolledId] = useState<number | null>(null);
 
   const { filters, searchParams } = useFilters();
-  const search = useDebouncedValue(searchParams, SEARCH_DEBOUNCE_MS);
+  const ricerca = useDebouncedValue(searchParams, SEARCH_DEBOUNCE_MS);
+  // `?fuoco=<id>` mostra una sola scheda, già aperta: ci arrivano i link della redazione.
+  const [params, setParams] = useSearchParams();
+  const soloFuoco = fuocoDaUrl(params);
+  const [targetScrolledId, setTargetScrolledId] = useState<number | null>(soloFuoco);
+  const search = useMemo<SearchParams>(
+    () => (soloFuoco ? { ...EMPTY_SIMPLE_FILTERS, sortBy: ricerca.sortBy, sortOrder: ricerca.sortOrder, advancedMode: false, ast: ricerca.ast, ids: String(soloFuoco) } : ricerca),
+    [soloFuoco, ricerca],
+  );
+  const mostraTutti = useCallback(() => setParams((p) => senzaFuoco(p), { replace: true }), [setParams]);
+  // Cercare altro vuol dire lasciare la scheda sola.
+  const arrivo = useRef(ricerca);
+  useEffect(() => {
+    if (soloFuoco && arrivo.current !== ricerca) mostraTutti();
+    arrivo.current = ricerca;
+  }, [ricerca, soloFuoco, mostraTutti]);
 
   const { lang } = useLanguage();
   const t = useT(homePageMessages);
@@ -53,7 +69,7 @@ export default function HomePage() {
   // (#q= o #confronta=), che va mostrato subito.
   const tour = useTour();
   useEffect(() => {
-    if (!window.location.hash) tour.startIfFirstVisit();
+    if (!window.location.hash && !soloFuoco) tour.startIfFirstVisit();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- solo all'arrivo sulla pagina
   }, []);
 
@@ -194,6 +210,18 @@ export default function HomePage() {
               aria-labelledby={tabIds("results", "table").tab}
               hidden={view !== "table"}
             >
+              {soloFuoco && (
+                <p className="mb-3 flex flex-wrap items-center gap-x-3 text-sm text-text-main">
+                  {t("oneHousehold", { id: soloFuoco })}
+                  <button
+                    type="button"
+                    onClick={mostraTutti}
+                    className="min-h-10 font-semibold text-primary hover:underline underline-offset-4 cursor-pointer"
+                  >
+                    {t("showAll")}
+                  </button>
+                </p>
+              )}
               <CatastoTable
                 isDesktop={isDesktop}
                 search={search}

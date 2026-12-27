@@ -9,7 +9,7 @@ import catastoRoutes from "./routes/catasto.routes.js";
 import filterRoutes from "./routes/filter.routes.js";
 import parentiRoutes from "./routes/parenti.routes.js";
 import mestieriRoutes from "./routes/mestieri.routes.js";
-import segnalazioneRoutes from "./routes/segnalazione.routes.js";
+import segnalazioneRoutes, { isInvioSegnalazione } from "./routes/segnalazione.routes.js";
 import adminRoutes from "./routes/admin.routes.js";
 import mappaRoutes from "./routes/mappa.routes.js";
 import { parseTrustProxy } from "./utils/trust-proxy.js";
@@ -57,9 +57,15 @@ app.use(compression() as any);
 // Limite esplicito: i body accettati sono un AST di ricerca o una segnalazione,
 // entrambi nell'ordine dei KB. Il default di express (100kb) è già stretto, ma
 // tenerlo scritto documenta l'intento.
-app.use(express.json({ limit: "64kb" }));
+// Solo l'invio di una segnalazione può portare un'immagine, e ha il suo limite
+// nella rotta: dopo il rate limit, così un body grande non si legge a vuoto.
+const jsonPiccolo = express.json({ limit: "64kb" });
+app.use((req, res, next) => (isInvioSegnalazione(req) ? next() : jsonPiccolo(req, res, next)));
 
-const apiLimiter = createLimiter("api", { limit: 300 });
+// Il pannello è fuori da questo limite: si rilegge da solo ogni pochi secondi e
+// due redattori sulla stessa rete lo supererebbero. Ha il suo, sui soli
+// tentativi falliti (adminLimiter).
+const apiLimiter = createLimiter("api", { limit: 300, skip: (req) => /^\/admin(\/|$)/.test(req.path) });
 app.use("/api", apiLimiter);
 
 // Con più istanze (SHARED_STATE=cache o mysql) le cache in memoria si allineano

@@ -21,10 +21,6 @@ services:
       - PORT=3005
       # Segnalazioni utenti: vedi .env.prod.example
       - SEGNALAZIONI_SALT=${SEGNALAZIONI_SALT}
-      - FORMSUBMIT_EMAIL=${FORMSUBMIT_EMAIL:-}
-      - FORMSUBMIT_ORIGIN=${FORMSUBMIT_ORIGIN:-}
-      - MODERAZIONE_SECRET=${MODERAZIONE_SECRET:-}
-      - PUBLIC_API_URL=${PUBLIC_API_URL:-}
       # Vuota = la porta 1427 e' esposta direttamente e l'IP del client e'
       # quello della connessione. Impostala (di solito 1) SOLO se davanti c'e'
       # un reverse proxy (Caddy, Traefik, nginx dell'host, Cloudflare...) e la

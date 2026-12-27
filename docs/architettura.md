@@ -5,7 +5,7 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-02` |
-| Versione | 2.4 |
+| Versione | 2.5 |
 | Data | 2026-12-27 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -40,7 +40,6 @@ flowchart LR
     subgraph Esterni["Servizi esterni"]
       D[("TiDB Cloud :4000 (TLS)<br/>comune a Vercel")]
       I["Portale Archivi Nazionali / ASFi<br/>manifest e immagini IIIF"]
-      F["FormSubmit<br/>email alla redazione"]
     end
 
     B -- "HTML, JS, CSS" --> A
@@ -48,7 +47,6 @@ flowchart LR
     A -- "SQL parametrico" --> D
     A -- "manifest.json (cache 24 h)" --> I
     B -- "immagini IIIF (img-src https:)" --> I
-    A -. "notifica segnalazione" .-> F
 ```
 
 - Un'unica immagine: lo stesso processo Express serve la build del frontend e l'API. Sito e API hanno la stessa origine, quindi la CSP è `connect-src 'self'` e non ci sono problemi di CORS.
@@ -157,12 +155,16 @@ erDiagram
         varchar valore_attuale
         varchar valore_proposto
         text note
-        varchar email
+        varchar email "obbligatoria, cancellata 6 mesi dopo la decisione"
         enum stato "nuova | in_esame | accettata | respinta"
         char ip_hash "SHA-256 con salt"
         text nota_interna
         timestamp decisa_at
         timestamp created_at
+    }
+    segnalazione_immagini {
+        int id_segnalazione PK
+        mediumblob jpeg "cancellata alla decisione"
     }
     redattori {
         int id PK
@@ -172,12 +174,12 @@ erDiagram
     }
     modifiche {
         int id PK
-        enum entita
+        enum entita "segnalazione | fuoco | parente | luogo"
         varchar chiave
         varchar campo
         text valore_prima
         text valore_dopo
-        enum origine "pannello | email | migrazione"
+        enum origine "pannello | migrazione; email solo nelle righe vecchie"
         int id_segnalazione
         int id_redattore
         timestamp created_at
@@ -234,9 +236,9 @@ flowchart LR
 ### 4.3 Sicurezza, in sintesi
 
 - **SQL**: tutti i valori sono parametrizzati; colonne, join e ordinamenti provengono da whitelist.
-- **Input**: validazione zod, body JSON max 64 kB, limiti sui valori della ricerca (lunghezza, numero di id, profondità dell'AST).
+- **Input**: validazione zod, body JSON max 64 kB (600 kB solo per l'invio di una segnalazione, che può portare un'immagine: deve essere un JPEG), limiti sui valori della ricerca (lunghezza, numero di id, profondità dell'AST).
 - **Abuso**: rate limit per IP su tutta l'API, sul manifest e sulle segnalazioni; honeypot nel modulo; IP salvati solo come hash con salt.
-- **Moderazione**: un token personale per redattore, revocabile, salvato solo come hash; cookie `HttpOnly; Secure; SameSite=Strict`; ogni decisione resta nel registro `modifiche` con il suo autore; link email firmati con HMAC, a scadenza, legati a id e azione; il `GET` non modifica nulla.
+- **Moderazione**: un token personale per redattore, revocabile, salvato solo come hash; cookie `HttpOnly; Secure; SameSite=Strict`; ogni decisione resta nel registro `modifiche` con il suo autore.
 - **Header**: helmet sul backend, CSP restrittiva e `frame-ancestors 'none'` sul frontend; container con utente non privilegiato.
 
 ---
@@ -259,3 +261,4 @@ flowchart LR
 | 2.2 | 2026-12-23 | Antonio Orfitelli | Voce «Età» nel glossario |
 | 2.3 | 2026-12-27 | Pasquale Ruotolo | Database unico su TiDB, comune a Docker e Vercel (§2.1, §4.2) |
 | 2.4 | 2026-12-27 | Pasquale Ruotolo | Accesso personale della redazione e registro delle modifiche (tabelle `redattori` e `modifiche`) |
+| 2.5 | 2026-12-27 | Pasquale Ruotolo | Tolto l'inoltro email delle segnalazioni (§2.1, §4.3); tabella `segnalazione_immagini` |

@@ -4,6 +4,9 @@ import { SEGNALAZIONE_LIMITS, type LuogoMappa } from "@catasto/shared";
 import { useCreateSegnalazione } from "../api/create-segnalazione";
 import { useModal } from "../../../hooks/useModal";
 import { userMessage } from "../../../api/client";
+import { useImmagine } from "../lib/useImmagine";
+import CampiContatto from "./CampiContatto";
+import { contattoMessages } from "./contatto.messages";
 import { useLanguage, useT } from "../../../i18n";
 import { segnalazioneLuogoModalMessages as messages } from "./SegnalazioneLuogoModal.messages";
 
@@ -19,6 +22,8 @@ interface SegnalazioneLuogoModalProps {
 const LAT = [42, 45] as const;
 const LNG = [9, 13] as const;
 const MAX_LUOGO = 300;
+/** Solo per avvisare subito: il controllo vero è del server. */
+const EMAIL = /^\S+@\S+\.\S+$/;
 const NUMERO = /^-?\d+(\.\d+)?$/;
 
 type Coordinate = { lat: number; lng: number };
@@ -57,6 +62,9 @@ export default function SegnalazioneLuogoModal({ isOpen, onClose, luogo, certezz
   const mutation = useCreateSegnalazione();
   const { lang } = useLanguage();
   const t = useT(messages);
+  const tContatto = useT(contattoMessages);
+  const immagine = useImmagine();
+  const { togli } = immagine;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -65,6 +73,7 @@ export default function SegnalazioneLuogoModal({ isOpen, onClose, luogo, certezz
     setNote("");
     setWebsite("");
     setTentato(false);
+    togli();
     mutation.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset sull'apertura, non a ogni render della mutation
   }, [isOpen, luogo?.id]);
@@ -78,17 +87,20 @@ export default function SegnalazioneLuogoModal({ isOpen, onClose, luogo, certezz
   const coordErrore = esito.stato === "errore";
   const senzaContenuto = !dove.trim() && esito.stato !== "ok" && !note.trim();
 
+  const emailErrata = !EMAIL.test(email.trim());
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setTentato(true);
-    if (coordErrore || senzaContenuto) return;
+    if (coordErrore || senzaContenuto || emailErrata) return;
     mutation.mutate({
       id_fuoco: null,
       id_registrazione: luogo.id,
       tipo: "localizzazione",
       valore_proposto: componiValoreProposto(dove, esito.stato === "ok" ? esito.coordinate : null) || null,
       note: note.trim() || null,
-      email: email || null,
+      email: email.trim(),
+      immagine: immagine.base64,
       website,
     });
   };
@@ -127,6 +139,7 @@ export default function SegnalazioneLuogoModal({ isOpen, onClose, luogo, certezz
             <Check className="h-12 w-12 text-green-600" />
             <h3 className="font-bold text-text-main">{t("sentTitle")}</h3>
             <p className="text-sm text-text-accent">{t("sentBody")}</p>
+            {mutation.data?.immagine_scartata && <p className="text-sm text-text-main">{tContatto("imageDropped")}</p>}
             <button
               type="button"
               onClick={onClose}
@@ -203,19 +216,15 @@ export default function SegnalazioneLuogoModal({ isOpen, onClose, luogo, certezz
               />
             </div>
 
-            <div>
-              <label htmlFor="segn-luogo-email" className={labelClasses}>{t("email")}</label>
-              <input
-                id="segn-luogo-email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                maxLength={SEGNALAZIONE_LIMITS.email}
-                aria-describedby="segn-luogo-email-privacy"
-                className={inputClasses}
-              />
-              <p id="segn-luogo-email-privacy" className="mt-1 text-xs text-text-accent">{t("privacy")}</p>
-            </div>
+            <CampiContatto
+              idPrefix="segn-luogo"
+              email={email}
+              onEmail={setEmail}
+              emailErrata={tentato && emailErrata}
+              immagine={immagine}
+              labelClasses={labelClasses}
+              inputClasses={inputClasses}
+            />
 
             {/* Honeypot: fuori dal flusso di tab e invisibile allo screen reader. */}
             <input
@@ -242,7 +251,7 @@ export default function SegnalazioneLuogoModal({ isOpen, onClose, luogo, certezz
               </button>
               <button
                 type="submit"
-                disabled={mutation.isPending}
+                disabled={mutation.isPending || immagine.inCorso}
                 className="flex items-center gap-2 min-h-11 bg-primary text-on-primary px-4 rounded-ui text-sm font-bold hover:bg-primary/90 transition-colors disabled:opacity-50"
               >
                 <Send className="h-4 w-4" aria-hidden="true" />

@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
 import { z } from "zod";
-import { SEGNALAZIONE_LIMITS, STATI_SEGNALAZIONE, TIPI_SEGNALAZIONE } from "@catasto/shared";
+import { MOTIVO_MAX, SEGNALAZIONE_LIMITS, STATI_SEGNALAZIONE, TIPI_SEGNALAZIONE } from "@catasto/shared";
 import {
   COOKIE_REDATTORE,
   DURATA_COOKIE_MS,
@@ -9,6 +9,7 @@ import {
 } from "../middlewares/redattore.middleware.js";
 import { RedattoreModel } from "../models/redattore.model.js";
 import { invalidateCaches } from "../services/cache-sync.service.js";
+import { CorrezioneService } from "../services/correzione.service.js";
 import { SegnalazioneService } from "../services/segnalazione.service.js";
 import { HttpError, parseNumericId, ValidationError } from "../utils/validation.js";
 
@@ -34,6 +35,13 @@ const decisioneSchema = z.object({
     .nullable()
     .optional(),
   chiudi_copie: z.boolean().optional(),
+});
+
+const grezzo = z.union([z.string().max(255), z.number(), z.null()]);
+const correzioneSchema = z.object({
+  modifiche: z.array(z.object({ campo: z.string().max(64), prima: grezzo, dopo: grezzo })).min(1).max(300),
+  motivo: z.string().trim().min(1).max(MOTIVO_MAX),
+  id_segnalazione: z.number().int().positive().nullable().optional(),
 });
 
 export const AdminController = {
@@ -63,18 +71,36 @@ export const AdminController = {
     res.json({ data: await SegnalazioneService.dettaglio(parseNumericId(req.params.id, "segnalazione id")) });
   },
 
+  async immagineSegnalazione(req: Request, res: Response) {
+    const dati = await SegnalazioneService.immagine(parseNumericId(req.params.id, "segnalazione id"));
+    if (!dati) throw new HttpError(404, "Nessuna immagine per questa segnalazione");
+    res.type("image/jpeg").send(dati);
+  },
+
   async decidiSegnalazione(req: Request, res: Response) {
     const id = parseNumericId(req.params.id, "segnalazione id");
     const parsed = decisioneSchema.safeParse(req.body);
     if (!parsed.success) throw new ValidationError("Decisione non valida: controlla stato e lunghezza della nota");
     const { stato, stato_atteso, nota_interna, chiudi_copie } = parsed.data;
     const data = await SegnalazioneService.updateStato(id, stato, {
-      autore: { origine: "pannello", idRedattore: redattoreCorrente(res).id },
+      autore: { idRedattore: redattoreCorrente(res).id },
       statoAtteso: stato_atteso,
       notaInterna: nota_interna,
       chiudiCopie: chiudi_copie,
     });
     res.json({ data });
+  },
+
+  async fuocoCorreggibile(req: Request, res: Response) {
+    res.json({ data: await CorrezioneService.leggi(parseNumericId(req.params.id, "fuoco id")) });
+  },
+
+  async correggiFuoco(req: Request, res: Response) {
+    const id = parseNumericId(req.params.id, "fuoco id");
+    const parsed = correzioneSchema.safeParse(req.body);
+    if (!parsed.success) throw new ValidationError("Correzione non valida: servono almeno una modifica e il motivo");
+    await CorrezioneService.applica(id, parsed.data, { idRedattore: redattoreCorrente(res).id });
+    res.json({ data: await CorrezioneService.leggi(id) });
   },
 
   // Con più istanze l'invalidazione arriva anche alle altre, entro

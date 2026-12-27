@@ -14,9 +14,6 @@ data:
   # Davanti ai pod c'è l'ingress controller (o il router di OpenShift) e i pod
   # non sono raggiungibili da fuori: un solo proxy fidato.
   TRUST_PROXY: "1"
-  FORMSUBMIT_ORIGIN: https://catasto.example.org
-  PUBLIC_API_URL: ""
-  FORMSUBMIT_EMAIL: ""
   CORS_ORIGIN: ""
   FILTERS_CACHE_TTL: ""
   EXPORT_MAX_ROWS: ""

@@ -1,15 +1,13 @@
 import { Request, Response } from "express";
 import { z } from "zod";
 import {
-  REPORTABLE_FIELD_KEYS,
   SEGNALAZIONE_LIMITS,
   TIPI_SEGNALAZIONE,
-  isDaModerare,
+  isCampoSegnalabile,
 } from "@catasto/shared";
+import { isJpeg } from "../utils/jpeg.js";
 import { SegnalazioneService } from "../services/segnalazione.service.js";
-import { HttpError, ValidationError } from "../utils/validation.js";
-import { ModerazioneToken } from "../utils/moderazione-token.js";
-import { ModerazionePage } from "../views/moderazione.page.js";
+import { ValidationError } from "../utils/validation.js";
 
 const trimmedText = (max: number) =>
   z
@@ -20,21 +18,39 @@ const trimmedText = (max: number) =>
     .nullable()
     .optional();
 
+const EMAIL_RICHIESTA = "Indica un indirizzo email valido";
+
 const createSchema = z
   .object({
     id_fuoco: z.number().int().positive().nullable().default(null),
     id_registrazione: z.number().int().positive().nullable().default(null),
     tipo: z.enum(TIPI_SEGNALAZIONE),
-    // `campo` non è testo libero: deve essere una chiave del registry, così la
-    // moderazione sa esattamente quale colonna è contestata.
+    // `campo` non è testo libero: è il codice di un dato della scheda, così la
+    // moderazione sa esattamente che cosa è contestato.
     campo: z
-      .enum(REPORTABLE_FIELD_KEYS as [string, ...string[]])
+      .string()
+      .refine(isCampoSegnalabile, "Campo non segnalabile")
       .nullable()
       .optional(),
     valore_attuale: trimmedText(SEGNALAZIONE_LIMITS.valore),
     valore_proposto: trimmedText(SEGNALAZIONE_LIMITS.valore),
     note: trimmedText(SEGNALAZIONE_LIMITS.note),
-    email: z.string().trim().email().max(SEGNALAZIONE_LIMITS.email).nullable().optional(),
+    email: z
+      .string({ message: EMAIL_RICHIESTA })
+      .trim()
+      .max(SEGNALAZIONE_LIMITS.email)
+      .email(EMAIL_RICHIESTA),
+    immagine: z
+      .string()
+      .max(Math.ceil(SEGNALAZIONE_LIMITS.immagine / 3) * 4, "L'immagine è troppo grande")
+      .transform((v, ctx) => {
+        const dati = Buffer.from(v, "base64");
+        if (isJpeg(dati)) return dati;
+        ctx.addIssue({ code: "custom", message: "L'immagine allegata non è un JPEG valido" });
+        return z.NEVER;
+      })
+      .nullable()
+      .optional(),
     website: z.string().max(200).optional(),
   })
   .superRefine((data, ctx) => {
@@ -92,24 +108,6 @@ const createSchema = z
     }
   });
 
-/**
- * Le rotte dei link si aprono in un browser dall'email: gli errori diventano
- * una pagina HTML leggibile invece del JSON dell'error handler.
- */
-const renderHtml = async (res: Response, work: () => Promise<string>) => {
-  // Il token è nell'URL: niente cache né indicizzazione.
-  res.set("Cache-Control", "no-store");
-  res.set("X-Robots-Tag", "noindex");
-  try {
-    res.type("html").send(await work());
-  } catch (err) {
-    const status = err instanceof HttpError ? err.status : 500;
-    if (status >= 500) console.error("❌ Error:", (err as Error)?.stack ?? err);
-    const message = status >= 500 ? "Errore interno, riprova più tardi." : (err as Error).message;
-    res.status(status).type("html").send(ModerazionePage.errore(status, message));
-  }
-};
-
 export const SegnalazioneController = {
   async create(req: Request, res: Response) {
     const parsed = createSchema.safeParse(req.body);
@@ -117,34 +115,10 @@ export const SegnalazioneController = {
       throw new ValidationError(parsed.error.issues[0]?.message ?? "Segnalazione non valida");
     }
 
-    const id = await SegnalazioneService.create(parsed.data, req.ip);
+    const creata = await SegnalazioneService.create(parsed.data, req.ip);
 
     // id === null è l'honeypot: risposta identica a quella di successo, così un
     // bot non può distinguere i campi trappola da quelli reali.
-    res.status(201).json({ id, stato: "nuova" });
-  },
-
-  /** GET dal link dell'email: mostra la proposta e chiede conferma, senza modificare nulla. */
-  async linkConferma(req: Request, res: Response) {
-    await renderHtml(res, async () => {
-      const token = String(req.query.t ?? "");
-      const { id, azione } = ModerazioneToken.verify(token);
-      const segnalazione = await SegnalazioneService.findById(id);
-      return ModerazionePage.conferma(
-        segnalazione,
-        azione,
-        token,
-        isDaModerare(segnalazione.stato),
-      );
-    });
-  },
-
-  /** POST dal pulsante di conferma: applica la decisione firmata nel token. */
-  async linkApplica(req: Request, res: Response) {
-    await renderHtml(res, async () => {
-      const { id, azione } = ModerazioneToken.verify(req.body?.t);
-      await SegnalazioneService.updateStato(id, azione, { autore: { origine: "email" }, soloSeDaModerare: true });
-      return ModerazionePage.esito(await SegnalazioneService.findById(id));
-    });
+    res.status(201).json({ ...creata, stato: "nuova" });
   },
 };

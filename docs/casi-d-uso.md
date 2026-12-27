@@ -5,7 +5,7 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-05` |
-| Versione | 2.3 |
+| Versione | 2.4 |
 | Data | 2026-12-27 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -36,7 +36,7 @@ Il documento è rivolto a redazione, sviluppatori, amministratori di sistema e a
 | [UC-2](#4-uc-2--esplorare-un-quartiere-per-ricchezza) | Esplorare un quartiere per ricchezza | Studente |
 | [UC-3](#5-uc-3--costruire-salvare-e-condividere-una-query-composta) | Costruire, salvare e condividere una query composta | Demografo |
 | [UC-4](#6-uc-4--contribuire-la-segnatura-della-portata) | Contribuire la segnatura della portata | Utente anonimo |
-| [UC-5](#7-uc-5--moderare-una-segnalazione-dallemail) | Moderare una segnalazione dall'email | Redazione |
+| [UC-5](#7-uc-5--moderare-una-segnalazione-dal-pannello) | Moderare una segnalazione dal pannello | Redazione |
 | [UC-6](#8-uc-6--segnalare-e-correggere-un-dato-errato) | Segnalare e correggere un dato errato | Utente + Redazione |
 | [UC-7](#9-uc-7--estrarre-dati-via-api-per-unanalisi) | Estrarre dati via API per un'analisi | Ricercatore (script) |
 | [UC-8](#10-uc-8--installare-e-aggiornare-il-portale) | Installare e aggiornare il portale | Amministratore di sistema |
@@ -63,7 +63,7 @@ flowchart LR
       UC3([UC-3 Query composta,<br/>salvata e condivisa])
       UC4([UC-4 Contribuire la segnatura])
       UC6([UC-6 Segnalare un dato errato])
-      UC5([UC-5 Moderare dall'email])
+      UC5([UC-5 Moderare dal pannello])
       UC7([UC-7 Estrarre dati via API])
       UC8([UC-8 Installare e aggiornare])
       V([Aprire il visore IIIF])
@@ -72,7 +72,6 @@ flowchart LR
     subgraph Esterni["Servizi esterni"]
       direction TB
       ICAR[[Portale Archivi Nazionali]]
-      FS[[FormSubmit]]
     end
 
     S --> UC1
@@ -88,7 +87,6 @@ flowchart LR
     UC4 -. estende .-> V
     UC5 -. abilita .-> V
     V --- ICAR
-    UC5 --- FS
 ```
 
 ---
@@ -259,17 +257,17 @@ sequenceDiagram
 
 **Precondizioni**: la scheda del fuoco non ha ancora una portata pubblicata.
 
-**Provenienza**: la segnatura proposta è un **dato contribuito**; non è pubblicata, né citata come certa, finché la redazione non l'ha verificata ([UC-5](#7-uc-5--moderare-una-segnalazione-dallemail)).
+**Provenienza**: la segnatura proposta è un **dato contribuito**; non è pubblicata, né citata come certa, finché la redazione non l'ha verificata ([UC-5](#7-uc-5--moderare-una-segnalazione-dal-pannello)).
 
 **Flusso principale**
 
 1. Nella riga aperta clicca **Segnatura della portata non nota — contribuisci** (oppure **Segnala segnatura** nel visore).
 2. Il modulo si apre sul tipo **Segnatura della portata**, con il prefisso `ASFi, Catasto` già indicato.
-3. Scrive `81, c. 245r`, facoltativamente una nota e la propria email.
+3. Scrive `81, c. 245r` e la propria email, facoltativamente una nota e una foto del documento.
 4. Invia: `POST /api/segnalazioni` con `{"id_fuoco":1234,"tipo":"segnatura","valore_proposto":"ASFi, Catasto 81, c. 245r",…}`.
 5. Il backend verifica che il fuoco esista, salva la segnalazione come `nuova` (IP solo come hash) e risponde `201`.
 6. L'utente vede la conferma: la segnatura sarà pubblicata dopo la verifica della redazione.
-7. In background parte la notifica alla redazione ([UC-5](#7-uc-5--moderare-una-segnalazione-dallemail)).
+7. La segnalazione compare nel pannello della redazione ([UC-5](#7-uc-5--moderare-una-segnalazione-dal-pannello)).
 
 > Il valore `ASFi, Catasto 81, c. 245r` è la forma che il portale memorizza e mostra. Nelle citazioni della documentazione si usa la forma normalizzata dello [standard (§5.3)](standard-documentale.md#53-segnature--shelfmarks): `ASFi, Catasto, 81, c. 245r`.
 
@@ -281,57 +279,27 @@ sequenceDiagram
 
 ---
 
-## 7. UC-5 — Moderare una segnalazione dall'email
+## 7. UC-5 — Moderare una segnalazione dal pannello
 
-**Attore**: redazione · **Obiettivo**: accettare o respingere una segnalazione senza accedere a un pannello.
+**Attore**: redazione · **Obiettivo**: accettare o respingere una segnalazione.
 
-**Precondizioni**: `FORMSUBMIT_EMAIL` e `MODERAZIONE_SECRET` configurati; form FormSubmit attivato.
+**Precondizioni**: un accesso personale alla redazione ([Installazione](guides.md), §3.7). Nessun avviso segnala gli arrivi: il pannello va aperto di tanto in tanto.
 
 **Flusso principale**
 
-1. Arriva l'email "Segnalazione #57" con tipo, fuoco (nome, volume, carta, località), valore proposto, note, email del segnalatore (impostata come *reply-to*) e due link: **Accetta** e **Respingi**.
-2. La redattrice clicca **Accetta**: si apre una pagina di conferma con i dati della proposta. **Nulla è ancora cambiato.**
-3. Verifica la segnatura (ad esempio sulla carta nel visore) e preme **Accetta la segnatura**.
-4. Il backend verifica il token (firma, azione, scadenza), blocca la riga, porta lo stato a `accettata` e pubblica la segnatura in `fuoco_segnature`.
-5. Da questo momento la scheda del fuoco mostra **Portata — ASFi, Catasto 81, c. 245r**; se quel volume è digitalizzato, il riquadro apre il visore sulla carta della portata.
+1. La redattrice apre `/admin`: l'elenco mostra le segnalazioni nuove, le più recenti per prime.
+2. Apre la #57: vede fuoco, valore sul sito, proposta, note, email e immagine di chi segnala, e accanto la carta d'archivio.
+3. Verifica la segnatura sulla carta e preme **Accetta e pubblica**.
+4. Il backend blocca la riga, porta lo stato a `accettata`, pubblica la segnatura in `fuoco_segnature` e cancella l'immagine.
+5. La scheda del fuoco mostra **Portata — ASFi, Catasto 81, c. 245r**; se quel volume è digitalizzato, il riquadro apre il visore sulla carta della portata.
 
 **Varianti**
 
-- *2a. Link scaduto* (oltre 14 giorni): `410`; si decide dal pannello `/admin`.
-- *2b. Segnalazione già decisa* (ad esempio da un'altra redattrice): la pagina lo dice e non mostra il pulsante; un POST risponde `409`.
+- *1a. Due redattori al lavoro insieme*: elenco e dettaglio si aggiornano da soli ogni 10 secondi.
+- *2a. Più segnalazioni uguali*: sono una riga sola. Il dettaglio dice perché sono uguali e quando è arrivata ciascuna; una decisione le chiude tutte.
 - *3a. Respingi*: stato `respinta`, nessuna pubblicazione.
-- *4a. Tipo `dato_errato` o `altro`*: cambia solo lo stato; la correzione va fatta sul dato ([UC-6](#8-uc-6--segnalare-e-correggere-un-dato-errato)).
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant API as Backend
-    participant FS as FormSubmit
-    actor R as Redattrice
-    participant DB as MySQL
-    actor U as Visitatore
-
-    API--)FS: segnalazione #57 + link firmati (14 giorni)
-    FS--)R: email
-    R->>API: GET /api/segnalazioni/moderazione?t=57.accettata.<exp>.<hmac>
-    API->>API: verify(token)
-    API->>DB: SELECT segnalazione 57
-    API-->>R: pagina di conferma (nessuna modifica)
-    R->>API: POST /api/segnalazioni/moderazione (t=…)
-    API->>API: verify(token)
-    API->>DB: BEGIN · SELECT … FOR UPDATE
-    alt stato nuova / in_esame
-        API->>DB: UPDATE stato = accettata
-        API->>DB: UPSERT fuoco_segnature
-        API->>DB: COMMIT
-        API-->>R: "Segnatura accettata e pubblicata"
-    else già decisa
-        API->>DB: ROLLBACK
-        API-->>R: 409
-    end
-    U->>API: GET /api/catasto?…
-    API-->>U: segnatura_portata + codice_archivio_portata
-```
+- *4a. Un'altra persona ha appena deciso*: `409`, il pannello lo dice e non sovrascrive.
+- *4b. Tipo `dato_errato` o `altro`*: accettare cambia solo lo stato; il dato si corregge con **Modifica i dati** ([UC-6](#8-uc-6--segnalare-e-correggere-un-dato-errato)).
 
 ---
 
@@ -344,20 +312,21 @@ sequenceDiagram
 1. Confrontando la carta ([UC-1](#3-uc-1--trovare-un-capofamiglia-e-verificarlo-sulla-carta)), l'utente nota che l'imponibile trascritto è 120 ma sulla carta si legge 210.
 2. Clicca **Segnala un errore**, sceglie **Campo errato = Imponibile**; il modulo mostra il valore pubblicato (120) e l'utente scrive **Valore corretto = 210**, con una nota che cita la carta.
 3. `POST /api/segnalazioni` con `{"tipo":"dato_errato","campo":"imponibile","valore_attuale":"120","valore_proposto":"210",…}` → `201`.
-4. La redazione riceve l'email, apre la segnalazione nel pannello `/admin` e la mette in esame. Il pannello mostra il valore pubblicato adesso, quello proposto e la carta del campione.
-5. Verificata la carta, corregge il dato nel database (operazione manuale) e porta la segnalazione ad `accettata`.
+4. La redazione apre la segnalazione nel pannello `/admin` e la mette in esame. Il pannello mostra il valore pubblicato adesso, quello proposto e la carta del campione.
+5. Verificata la carta, preme **Modifica i dati**: il modulo parte con il valore proposto. Indica il motivo e salva; il sito mostra subito il valore nuovo e la modifica resta nel registro con il suo autore. Poi porta la segnalazione ad `accettata`.
 
 **Varianti**
 
 - *4a. Più segnalazioni uguali*: l'elenco le conta e una sola decisione le chiude tutte.
 - *4b. Un'altra persona ha già deciso*: il pannello lo dice e non sovrascrive.
-- *5a. La proposta è sbagliata*: stato `respinta`; se l'utente ha lasciato l'email, la redazione può rispondergli direttamente (reply-to).
+- *5a. La proposta è sbagliata*: stato `respinta`; la redazione può scrivere a chi ha segnalato, l'email è nel dettaglio.
+- *5b. Correzione senza segnalazione*: chi è collegato trova **Modifica i dati** anche nella scheda del fuoco sul sito.
 
 ```mermaid
 stateDiagram-v2
     [*] --> nuova: utente invia
     nuova --> in_esame: redazione prende in carico
-    in_esame --> accettata: dato corretto a mano nel DB
+    in_esame --> accettata: dato corretto dal pannello
     in_esame --> respinta: proposta non confermata dalla carta
     nuova --> respinta: spam / duplicato
 ```
@@ -428,13 +397,13 @@ done
 
 ### 10.1 Prima installazione
 
-1. Copia `docker-compose.yml` sul server e crea `.env` a partire da `.env.prod.example` (password MySQL, `SEGNALAZIONI_SALT`, `MODERAZIONE_SECRET`, `FORMSUBMIT_*`, `CORS_ORIGIN`).
+1. Copia `docker-compose.yml` sul server e crea `.env` a partire da `.env.prod.example` (password MySQL, `SEGNALAZIONI_SALT`, `CORS_ORIGIN`).
 2. Mette il dump in `init/Catasto.sql`.
 3. `docker compose up -d`: MySQL importa il dump al primo avvio (può richiedere diversi minuti); il backend parte quando il DB è sano.
 4. Il backend applica da solo le migrazioni all'avvio: in `docker compose logs app` compaiono le righe `✅ 001_segnalazioni.sql`.
 5. Verifica: `curl http://127.0.0.1:1427/health` → `{"status":"ok","db":"up"}`; il sito risponde su `:1427`.
 6. Configura il terminatore TLS (reverse proxy o CDN) davanti alla porta 1427.
-7. Invia una segnalazione di prova e conferma l'email di attivazione di FormSubmit.
+7. Invia una segnalazione di prova e la trova nel pannello `/admin`.
 
 ### 10.2 Aggiornamento
 
@@ -477,3 +446,4 @@ flowchart LR
 | 2.1 | 2026-11-01 | Pasquale Ruotolo | UC-8 aggiornato all'immagine Docker unica (servizio `app`) |
 | 2.2 | 2026-12-27 | Pasquale Ruotolo | UC-8: il reimport del dump riguarda solo lo sviluppo |
 | 2.3 | 2026-12-27 | Pasquale Ruotolo | UC-5 e UC-6: moderazione dal pannello `/admin`; UC-8: senza `ADMIN_TOKEN` |
+| 2.4 | 2026-12-27 | Pasquale Ruotolo | UC-5 dal pannello, senza link nelle email; UC-6: correzione dal pannello o dal sito; UC-4: email obbligatoria e foto |

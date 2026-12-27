@@ -6,7 +6,7 @@
 |---|---|
 | Identificativo | `CAT-DOC-01` |
 | Titolo | Installazione e deployment del portale Catasto fiorentino del 1427/30 |
-| Versione | 2.10 |
+| Versione | 2.11 |
 | Data | 2026-12-27 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -77,7 +77,7 @@ DB_NAME=catasto
 PORT=3005
 
 # Facoltative in sviluppo: vedi docs/backend.md
-# MODERAZIONE_SECRET=segreto_di_prova
+# SEGNALAZIONI_SALT=stringa_di_prova
 ```
 
 **`frontend-catasto/.env`** è facoltativo: senza, in sviluppo il frontend usa già `http://localhost:3005`.
@@ -143,13 +143,11 @@ Variabili da impostare in `.env` (il file di esempio le commenta tutte):
 |---|---|---|
 | `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | sì | credenziali di TiDB, le stesse di Vercel |
 | `DB_PORT`, `DB_SSL` | no | default `4000` e `true`, i valori di TiDB Cloud |
-| `SEGNALAZIONI_SALT` | sì | stringa casuale lunga, uguale su Vercel; senza, le segnalazioni falliscono |
-| `MODERAZIONE_SECRET` | consigliata | abilita i link Accetta/Respingi nelle email; uguale su Vercel |
-| `FORMSUBMIT_EMAIL`, `FORMSUBMIT_ORIGIN` | consigliate | inoltro email delle segnalazioni |
+| `SEGNALAZIONI_SALT` | sì | stringa casuale lunga, uguale su Vercel; senza, il limite di segnalazioni per IP non funziona e nei log compare un errore |
 | `TRUST_PROXY` | secondo il caso | vuota se la porta 1427 è esposta direttamente; `1` se davanti c'è un reverse proxy e la porta non è raggiungibile senza passare da lì. Usare un numero (`true` renderebbe falsificabile l'IP) |
 | `MIGRATE_ON_START` | no | default `true`; `false` con l'utente limitato del §3.7 |
 | `SHARED_STATE` | no | default `cache`: l'invalidazione delle cache raggiunge anche Vercel; `mysql` solo con più repliche |
-| `CORS_ORIGIN`, `PUBLIC_API_URL` | no | solo se frontend o API stanno su un altro dominio |
+| `CORS_ORIGIN` | no | solo se il frontend sta su un altro dominio |
 
 ### 3.3 Migrazioni
 
@@ -169,7 +167,7 @@ curl http://127.0.0.1:1427/health        # {"status":"ok","db":"up"}
 curl -I http://127.0.0.1:1427/           # 200 text/html (il sito)
 ```
 
-Infine inviare una segnalazione di prova dal sito e confermare l'email di attivazione che FormSubmit manda al primo invio.
+Infine inviare una segnalazione di prova dal sito e trovarla nel pannello `/admin`.
 
 ### 3.5 Aggiornamento
 
@@ -205,12 +203,15 @@ GRANT INSERT, UPDATE, DELETE ON <database>.segnalazioni    TO '<prefisso>.catast
 GRANT INSERT, UPDATE, DELETE ON <database>.fuoco_segnature TO '<prefisso>.catasto_app'@'%';
 GRANT INSERT, UPDATE, DELETE ON <database>.rate_limit_hits TO '<prefisso>.catasto_app'@'%';
 GRANT INSERT, UPDATE ON <database>.cache_generazioni       TO '<prefisso>.catasto_app'@'%';
+GRANT INSERT, DELETE ON <database>.segnalazione_immagini   TO '<prefisso>.catasto_app'@'%';
+GRANT UPDATE ON <database>.fuochi                          TO '<prefisso>.catasto_app'@'%';
+GRANT UPDATE ON <database>.parenti                         TO '<prefisso>.catasto_app'@'%';
 GRANT INSERT ON <database>.modifiche                       TO '<prefisso>.catasto_app'@'%';
 ```
 
 Poi si cambiano `DB_USER` e `DB_PASSWORD` su Vercel e nel `.env` del server, dove serve anche `MIGRATE_ON_START=false`: con questo utente il runner non può creare `schema_migrations` e il container non partirebbe. Gli script che scrivono (`db:import-*`, `db:redattore`) richiedono l'utente completo.
 
-`modifiche` esiste dalla migrazione 027: senza il suo permesso accettare o respingere una segnalazione dà errore.
+`modifiche` esiste dalla migrazione 027: senza il suo permesso accettare o respingere una segnalazione dà errore. `segnalazione_immagini` esiste dalla 031: il suo permesso serve anche per decidere una segnalazione senza immagine. `UPDATE` su `fuochi` e `parenti` serve a **Modifica i dati**.
 
 **Accessi al pannello `/admin`.** Dal proprio computer, con `backend-catasto/.env` che indica il database dei siti e l'utente completo:
 
@@ -248,7 +249,7 @@ Fino alla versione 2.6 di questo documento il compose avviava un MySQL proprio (
    docker compose exec db sh -c 'mysql -u root -p"$MYSQL_ROOT_PASSWORD" --default-character-set=utf8mb4 "$MYSQL_DATABASE" -e "SELECT id, id_fuoco, tipo, valore_proposto, stato, created_at FROM segnalazioni ORDER BY created_at; SELECT * FROM fuoco_segnature"'
    ```
    Le righe presenti solo qui vanno inserite in TiDB **senza** il loro `id`, che là può appartenere a un'altra segnalazione; in `fuoco_segnature` si aggiorna `id_segnalazione` con quello nuovo.
-3. Aggiornare `docker-compose.yml` e, in `.env`, aggiungere le variabili `DB_*` e usare gli stessi `SEGNALAZIONI_SALT` e `MODERAZIONE_SECRET` di Vercel.
+3. Aggiornare `docker-compose.yml` e, in `.env`, aggiungere le variabili `DB_*` e usare lo stesso `SEGNALAZIONI_SALT` di Vercel.
 4. Avviare il sito e togliere il vecchio container del database:
    ```bash
    docker compose pull app && docker compose up -d --remove-orphans
@@ -286,7 +287,6 @@ La funzione non importa i sorgenti del backend: `npm run build` del frontend, do
 | `TRUST_PROXY` | `1` |
 | `SHARED_STATE` | `mysql`: rate limit e invalidazione delle cache condivisi fra le istanze della funzione (serve la migrazione 005) |
 | `SEGNALAZIONI_SALT` | la stessa del server Docker, perché il database è condiviso |
-| `FORMSUBMIT_EMAIL`, `FORMSUBMIT_ORIGIN`, `MODERAZIONE_SECRET`, `PUBLIC_API_URL` | facoltative; `PUBLIC_API_URL` è l'URL del sito |
 | `DB_CONNECTION_LIMIT` | facoltativa; default 5 connessioni per istanza della funzione |
 
 La regione delle funzioni è fissata in `vercel.json`: `fra1` (Francoforte), vicino al cluster TiDB. Se il cluster cambia regione va cambiata anche questa: ogni richiesta fa più query, e ognuna paga la distanza.
@@ -347,9 +347,8 @@ Il workflow si può lanciare anche a mano da Actions → Docker images → Run w
 | Il container del backend si riavvia di continuo | una migrazione fallisce all'avvio | `docker compose logs app`, riga `❌ … fallita` |
 | `/health` risponde `503` | il backend non raggiunge il database | controllare le variabili `DB_*`, lo stato del cluster in TiDB Cloud e `docker compose logs app` |
 | Porta già occupata | un altro servizio usa 1427, 3005 o 3306 | liberare la porta o cambiarla in `docker-compose.yml` (1427) o `docker-compose.dev.yml` (3306) |
-| Le segnalazioni rispondono 500 | manca `SEGNALAZIONI_SALT` | impostarla in `.env` e riavviare il backend |
+| Nei log `SEGNALAZIONI_SALT non configurato` | manca la variabile | impostarla in `.env` e riavviare, o su Vercel e ripubblicare; le segnalazioni intanto arrivano lo stesso |
 | Il backend non parte: "valore di esempio pubblicato nel repository" | un segreto ha ancora il valore di `.env.prod.example` | impostare un valore casuale (`openssl rand -hex 32`) nella variabile indicata e riavviare |
-| Le email non arrivano | vedi i log del backend | diagnosi FormSubmit in [Backend e API](backend.md), sezione «Flusso email (FormSubmit)» |
 | I filtri mostrano valori vecchi dopo un reimport | opzioni in cache nel backend (dato derivato, fino a `FILTERS_CACHE_TTL`, di default un'ora) | `POST /api/admin/cache` con un token della redazione (vedi `docs/backend.md`), oppure `docker compose restart app` |
 | Il visore delle carte non carica le carte (errore) | il Portale Archivi Nazionali non risponde (502 nei log del backend) | riprovare più tardi; resta il link al sito originale |
 | Troppe richieste (`429`) | rate limit per IP | con un proxy davanti, verificare `TRUST_PROXY` |
@@ -389,3 +388,4 @@ npm run db:migrate -w catasto-backend
 | 2.8 | 2026-12-27 | Pasquale Ruotolo | Utente limitato per i siti e `MIGRATE_ON_START` (§3.7; copia e passaggio diventano §3.8 e §3.9); funzioni di Vercel a Francoforte (§4) |
 | 2.9 | 2026-12-27 | Pasquale Ruotolo | Copia di TiDB senza `--single-transaction`, che TiDB Cloud rifiuta (§3.8) |
 | 2.10 | 2026-12-27 | Pasquale Ruotolo | Accessi al pannello `/admin` e permesso su `modifiche` (§3.7); rimosso `ADMIN_TOKEN` (§2.3, §3, §4, §6.1) |
+| 2.11 | 2026-12-27 | Pasquale Ruotolo | Tolte le variabili di FormSubmit e dei link di moderazione (§2.3, §3, §4, §6.1); permessi su `segnalazione_immagini`, `fuochi` e `parenti` (§3.7) |

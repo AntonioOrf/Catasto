@@ -13,6 +13,7 @@ const tx = {
   updateNota: vi.fn(),
   aggiungiNota: vi.fn(),
   findCopieAperteForUpdate: vi.fn(),
+  deleteImmagine: vi.fn(),
 };
 
 vi.mock("../models/segnalazione.model.js", () => ({
@@ -31,7 +32,7 @@ const segnatura = (stato: string) => ({
   stato,
 });
 
-const autore = { origine: "pannello", idRedattore: 3 } as const;
+const autore = { idRedattore: 3 };
 
 describe("SegnalazioneService.updateStato", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -65,18 +66,12 @@ describe("SegnalazioneService.updateStato", () => {
     expect(tx.updateStato).not.toHaveBeenCalled();
   });
 
-  it("con soloSeDaModerare rifiuta una segnalazione già decisa, senza scrivere", async () => {
+  it("rifiuta se lo stato non è più quello letto, senza scrivere", async () => {
     tx.findByIdForUpdate.mockResolvedValue(segnatura("respinta"));
     await expect(
-      SegnalazioneService.updateStato(7, "accettata", { autore, soloSeDaModerare: true }),
+      SegnalazioneService.updateStato(7, "accettata", { autore, statoAtteso: "nuova" }),
     ).rejects.toMatchObject({ status: 409 });
     expect(tx.updateStato).not.toHaveBeenCalled();
     expect(tx.upsertSegnatura).not.toHaveBeenCalled();
-  });
-
-  it("con soloSeDaModerare accetta una segnalazione nuova", async () => {
-    tx.findByIdForUpdate.mockResolvedValue(segnatura("nuova"));
-    await SegnalazioneService.updateStato(7, "accettata", { autore, soloSeDaModerare: true });
-    expect(tx.upsertSegnatura).toHaveBeenCalledWith(42, "ASFi, Catasto 81, c. 245r", 7);
   });
 });
