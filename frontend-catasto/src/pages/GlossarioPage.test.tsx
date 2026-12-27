@@ -4,7 +4,7 @@ import { screen } from "@testing-library/react";
 import { renderWithProviders } from "../test/render";
 import { TourProvider } from "../features/tour/TourProvider";
 import GlossarioPage from "./GlossarioPage";
-import { GLOSSARY, glossaryAnchor } from "../i18n/glossary";
+import { GLOSSARY, GLOSSARY_THEMES, glossaryAnchor } from "../i18n/glossary";
 
 describe("pagina del glossario", () => {
   it("ha una voce con ancora per ogni termine e un indice che vi rimanda", () => {
@@ -19,5 +19,9 @@ describe("pagina del glossario", () => {
     }
     const index = screen.getByRole("navigation", { name: "Indice dei termini" });
     expect(index.querySelectorAll("a")).toHaveLength(GLOSSARY.length);
+    for (const theme of GLOSSARY_THEMES) {
+      const section = screen.getByRole("region", { name: theme.title.it });
+      expect(section.querySelectorAll("dt")).toHaveLength(GLOSSARY.filter((e) => e.theme === theme.id).length);
+    }
   });
 });

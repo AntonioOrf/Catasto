@@ -4,7 +4,7 @@
 |---|---|
 | Identificativo · Identifier | `CAT-DOC-00` |
 | Titolo · Title | Standard documentale del progetto Catasto Fiorentino 1427/30 · Documentation standard of the Catasto Fiorentino 1427/30 project |
-| Versione · Version | 1.2 |
+| Versione · Version | 1.3 |
 | Data · Date | 2026-12-27 |
 | Stato · Status | Approvato · Approved |
 | Classificazione · Classification | Pubblico · Public |
@@ -207,19 +207,26 @@ A datum missing from the source stays missing: it is neither estimated nor recon
 | Parente | family member | Tabella `parenti` · `parenti` table |
 | Portata | *portata* (declaration) | Dichiarazione del contribuente · Taxpayer's declaration |
 | Campione | *campione* (official register) | |
+| Sommario | *sommario* (summary register) | |
+| Ufficiali del catasto | *catasto* officials | Primi, secondi, terzi |
 | Carta (c.), recto, verso | folio (c.), recto, verso | |
 | Segnatura | shelfmark | |
-| Fortune | *fortune* (property) | |
+| Fortune | *fortune* (total wealth) | Totale prima delle deduzioni · Total before deductions |
 | Credito | credit | |
 | Credito ai Monti | credit in the Monte | Debito pubblico · Public debt |
 | Deduzioni | deductions | |
 | Imponibile | taxable assets | |
 | Bocche | *bocche* (dependants) | |
 | Serie (territoriale) | territorial series | Città, contado, distretto · City, *contado*, district |
-| Quartiere / Gonfalone | quarter / *gonfalone* | |
+| Quartiere | quarter | |
+| Gonfalone | *gonfalone* | Quattro per quartiere, solo a Firenze · Four per quarter, Florence only |
 | Piviere | *piviere* (pieve district) | |
 | Popolo | *popolo* (parish) | |
+| Contado, distretto | *contado*, *distretto* | |
+| Vicariato, podesteria | *vicariato* (vicariate), *podesteria* | |
+| Comune, villa, cappella | *comune*, *villa*, *cappella* | |
 | Mestiere | occupation | |
+| Arte | *arte* (guild) | |
 | Fiorino (fl.) | florin (fl.) | |
 | Segnalazione | user report | |
 | Redazione | editorial team (editors) | |
@@ -238,3 +245,4 @@ A datum missing from the source stays missing: it is neither estimated nor recon
 | 1.0 | 2026-10-29 | Pasquale Ruotolo | Prima emissione · First issue |
 | 1.1 | 2026-11-01 | Pasquale Ruotolo | CAT-DOC-07 nel registro dei documenti · CAT-DOC-07 added to the document register |
 | 1.2 | 2026-12-27 | Pasquale Ruotolo | Il README non riporta il registro delle modifiche (§ 3) · The README carries no change log (§ 3) |
+| 1.3 | 2026-12-27 | Antonio Orfitelli | Terminologia: *fortune* è il totale, voci nuove del glossario (§ 6) · Terminology: *fortune* is the total, new glossary entries (§ 6) |
