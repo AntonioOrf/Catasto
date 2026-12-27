@@ -43,13 +43,16 @@ const TABLE_SELECT = `
         tav.codice_archivio,
         fs.segnatura as segnatura_portata`;
 
-export function buildFrom(aliases: Iterable<string>): string {
+function buildJoins(aliases: Iterable<string>): string[] {
   const needed = new Set(aliases);
   for (const join of JOINS) {
     if (needed.has(join.alias) && join.requires) needed.add(join.requires);
   }
-  const joins = JOINS.filter((j) => needed.has(j.alias)).map((j) => j.sql);
-  return ["FROM fuochi f", ...joins].join("\n      ");
+  return JOINS.filter((j) => needed.has(j.alias)).map((j) => j.sql);
+}
+
+export function buildFrom(aliases: Iterable<string>): string {
+  return ["FROM fuochi f", ...buildJoins(aliases)].join("\n      ");
 }
 
 export interface FuocoQuery {
@@ -70,8 +73,17 @@ export class FuocoModel {
     return rows[0].total;
   }
 
+  /**
+   * Prima si scelgono le righe della pagina, con i soli join di WHERE e ORDER
+   * BY, poi si aggiungono le etichette: altrimenti i 13 join della vista
+   * toccano anche tutte le righe che l'offset scarta. La sottoquery si chiama
+   * `f` come la tabella, così SELECT, join e ordinamento restano gli stessi.
+   */
   static async findAll(q: FuocoQuery): Promise<Fuoco[]> {
-    const sql = `${TABLE_SELECT} ${buildFrom(TABLE_VIEW_ALIASES)} ${q.conditions} ${q.orderByClause} LIMIT ? OFFSET ?`;
+    const sql = `${TABLE_SELECT}
+      FROM (SELECT f.* ${buildFrom(q.usedTables)} ${q.conditions} ${q.orderByClause} LIMIT ? OFFSET ?) f
+      ${buildJoins(TABLE_VIEW_ALIASES).join("\n      ")}
+      ${q.orderByClause}`;
     const [rows]: any = await pool.query(sql, [...q.params, q.limit, q.offset]);
     return this.attachCodiciPortata(rows as Fuoco[]);
   }

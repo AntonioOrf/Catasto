@@ -3,7 +3,7 @@
 | Campo | Valore |
 |---|---|
 | Titolo | Backoffice `/admin` e database unico: decisioni e piano di lavoro |
-| Versione | 0.5 |
+| Versione | 0.6 |
 | Data | 2026-12-27 |
 | Stato | Bozza |
 | Classificazione | Interno |
@@ -154,22 +154,16 @@ Le quattro correzioni delle migrazioni 025 e 026 vengono registrate in `modifich
 
 Due utenti TiDB: quello completo solo nei segreti della CI, per le migrazioni; uno limitato per i siti, con `SELECT` su tutto e scrittura sulle sole tabelle applicative. Su `modifiche` ha solo `INSERT`: il registro resta così in sola aggiunta anche in caso di errore del codice.
 
+L'utente si crea come nella guida, §3.7. Con le PR 3, 4 e 5 gli servono anche:
+
 ```sql
--- <prefisso>: quello del cluster TiDB Cloud; <database>: DB_NAME
-CREATE USER '<prefisso>.catasto_app'@'%' IDENTIFIED BY '<password>';
-GRANT SELECT ON <database>.* TO '<prefisso>.catasto_app'@'%';
-GRANT INSERT, UPDATE, DELETE ON <database>.segnalazioni    TO '<prefisso>.catasto_app'@'%';
-GRANT INSERT, UPDATE, DELETE ON <database>.fuoco_segnature TO '<prefisso>.catasto_app'@'%';
-GRANT INSERT, UPDATE, DELETE ON <database>.rate_limit_hits TO '<prefisso>.catasto_app'@'%';
-GRANT INSERT, UPDATE ON <database>.cache_generazioni       TO '<prefisso>.catasto_app'@'%';
--- Con le PR 3, 4 e 5
-GRANT INSERT ON <database>.modifiche                       TO '<prefisso>.catasto_app'@'%';
-GRANT UPDATE ON <database>.fuochi                          TO '<prefisso>.catasto_app'@'%';
-GRANT UPDATE ON <database>.luoghi_geo                      TO '<prefisso>.catasto_app'@'%';
-GRANT INSERT, UPDATE ON <database>.traduzioni_lookup       TO '<prefisso>.catasto_app'@'%';
+GRANT INSERT ON <database>.modifiche                 TO '<prefisso>.catasto_app'@'%';
+GRANT UPDATE ON <database>.fuochi                    TO '<prefisso>.catasto_app'@'%';
+GRANT UPDATE ON <database>.luoghi_geo                TO '<prefisso>.catasto_app'@'%';
+GRANT INSERT, UPDATE ON <database>.traduzioni_lookup TO '<prefisso>.catasto_app'@'%';
 ```
 
-Il container applica le migrazioni a ogni avvio e con l'utente limitato si fermerebbe: prima del cambio quel passo va reso escludibile.
+Con l'utente limitato il container non può applicare le migrazioni: si avvia con `MIGRATE_ON_START=false`.
 
 ### 4.6 Errori nei dati
 
@@ -263,18 +257,20 @@ Ogni PR si può pubblicare da sola.
 
 ### PR 1. Database unico
 - [x] Confronto fra il MySQL del server e TiDB: nulla da trasferire
-- [ ] Sul server Docker: backup, poi passaggio (guida, §3.8)
+- [ ] Sul server Docker: backup, poi passaggio (guida, §3.9)
 - [x] Rate limit in memoria sul container, parenti nell'ordine della fonte, codici originali corretti nell'export dei luoghi
 - [x] Compose come al §4.1; `.env.prod.example` e guide aggiornati
 - [x] Test di integrazione anche su TiDB nella CI
 - [x] Job delle migrazioni (§4.2)
-- [ ] Segreti `TIDB_*` fra gli Actions secrets di GitHub
+- [x] Segreti `TIDB_*` fra gli Actions secrets di GitHub
 - [ ] `.env` di sviluppo su MySQL locale, caricato da un dump di TiDB senza email né hash IP
 - [ ] **Verifica:** una segnalazione inviata da un sito si legge dall'altro
 
 ### PR 1b. Permessi ed elenco
-- [ ] Avvio del container senza migrazioni, su richiesta; utente limitato su Vercel e server (§4.5)
-- [ ] Elenco dei fuochi: indice `(Nome_Fuoco, ID_Fuochi)` e paginazione prima dei join. Oggi l'offset 50.000 richiede 1,7 secondi
+- [x] Avvio del container senza migrazioni, su richiesta (`MIGRATE_ON_START=false`)
+- [ ] Utente limitato su Vercel e server (guida, §3.7)
+- [x] Elenco dei fuochi: paginazione prima dei join. Offset 50.000 da 1,6 a 0,4 secondi; l'indice sul nome non serve più
+- [x] Funzioni di Vercel a Francoforte (`fra1`), vicino a TiDB: erano a Washington e ogni query attraversava l'Atlantico
 - [ ] **Verifica:** con l'utente limitato il sito funziona e un `DROP` viene rifiutato
 
 ### PR 2. Accesso e segnalazioni
@@ -289,7 +285,7 @@ Ogni PR si può pubblicare da sola.
 
 Dopo la PR 2, così ogni correzione entra in `modifiche` con origine `migrazione`. La CI applica le migrazioni al merge: il backup va fatto **prima del merge**.
 
-- [ ] **Backup di TiDB** con il dump della guida, §3.7. Il file contiene dati personali: fuori dal repository, in un luogo ad accesso limitato
+- [ ] **Backup di TiDB** con il dump della guida, §3.8. Il file contiene dati personali: fuori dal repository, in un luogo ad accesso limitato
 - [ ] **Prova di ripristino:** il dump termina con `-- Dump completed`, si importa in un MySQL 8 vuoto e i conteggi di `fuochi`, `parenti`, `segnalazioni` e `fuoco_segnature` coincidono con TiDB
 - [x] Confronto con il file pubblicato: identico, le età del gruppo A mancano anche lì
 - [ ] Gruppo A, prima di tutto: leggere sulla carta le sei famiglie del campione (§4.6) e annotare l'età del decimo membro. Se si legge, l'errore è della trascrizione digitale e l'età si può recuperare; se manca anche lì, si rivede l'ipotesi
@@ -340,3 +336,4 @@ I CSV di luoghi e traduzioni restano per le importazioni massive.
 | 0.3 | 2026-12-27 | Pasquale Ruotolo | Errori trovati nei dati (§4.6) e PR 2b per correggerli, con backup preliminare |
 | 0.4 | 2026-12-27 | Pasquale Ruotolo | Confronto con il file pubblicato: gli errori dei dati sono all'origine (§4.6, PR 2b) |
 | 0.5 | 2026-12-27 | Pasquale Ruotolo | Decimi membri: campione da verificare sul manoscritto e percorso di recupero delle età (§4.6, PR 2b) |
+| 0.6 | 2026-12-27 | Pasquale Ruotolo | PR 1 unita; PR 1b: `MIGRATE_ON_START`, elenco più veloce, regione di Vercel (§4.5) |

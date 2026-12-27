@@ -6,7 +6,7 @@
 |---|---|
 | Identifier | `CAT-DOC-01` |
 | Title | Installation and deployment of the Florentine Catasto of 1427/30 portal |
-| Version | 2.7 |
+| Version | 2.8 |
 | Date | 2026-12-27 |
 | Status | Approved |
 | Classification | Public |
@@ -149,6 +149,7 @@ Variables to set in `.env` (the example file comments all of them):
 | `MODERAZIONE_SECRET` | recommended | enables the Accept/Reject links in the emails; the same as on Vercel |
 | `FORMSUBMIT_EMAIL`, `FORMSUBMIT_ORIGIN` | recommended | email forwarding of user reports |
 | `TRUST_PROXY` | depends | empty if port 1427 is exposed directly; `1` if a reverse proxy sits in front and the port cannot be reached without going through it. Use a number (`true` would make the IP spoofable) |
+| `MIGRATE_ON_START` | no | default `true`; `false` with the limited user of §3.7 |
 | `SHARED_STATE` | no | default `cache`: cache invalidation also reaches Vercel; `mysql` only with several replicas |
 | `CORS_ORIGIN`, `PUBLIC_API_URL` | no | only if frontend or API are on another domain |
 
@@ -194,7 +195,23 @@ docker build -t ipavon/catasto1427:latest .
 docker compose up -d
 ```
 
-### 3.7 Backing up the database
+### 3.7 Database user for the sites
+
+The sites never need to create or drop tables: give the server and Vercel a limited user, and keep the full one only in the CI secrets (§5.2), which applies the migrations. In the TiDB Cloud SQL editor, as the full user:
+
+```sql
+-- <prefix>: that of the TiDB Cloud cluster; <database>: DB_NAME
+CREATE USER '<prefix>.catasto_app'@'%' IDENTIFIED BY '<password>';
+GRANT SELECT ON <database>.* TO '<prefix>.catasto_app'@'%';
+GRANT INSERT, UPDATE, DELETE ON <database>.segnalazioni    TO '<prefix>.catasto_app'@'%';
+GRANT INSERT, UPDATE, DELETE ON <database>.fuoco_segnature TO '<prefix>.catasto_app'@'%';
+GRANT INSERT, UPDATE, DELETE ON <database>.rate_limit_hits TO '<prefix>.catasto_app'@'%';
+GRANT INSERT, UPDATE ON <database>.cache_generazioni       TO '<prefix>.catasto_app'@'%';
+```
+
+Then change `DB_USER` and `DB_PASSWORD` on Vercel and in the server's `.env`, which also needs `MIGRATE_ON_START=false`: with this user the runner cannot create `schema_migrations` and the container would not start. Scripts that write (`db:import-*`) need the full user.
+
+### 3.8 Backing up the database
 
 The contributed data (user reports and shelfmarks) exist only in TiDB: take a copy regularly. From the folder that contains `.env`, with the `mysql:8.0` client, over TLS with certificate verification:
 
@@ -208,7 +225,7 @@ The file must end with `-- Dump completed`. TiDB-specific comments (`/*T![...] *
 UPDATE segnalazioni SET email = NULL, ip_hash = NULL, updated_at = updated_at;
 ```
 
-### 3.8 Moving from the server's MySQL to TiDB
+### 3.9 Moving from the server's MySQL to TiDB
 
 Up to version 2.6 of this document compose started its own MySQL (`catasto-db`), separate from TiDB. To move to the single database, **before** updating `docker-compose.yml`:
 
@@ -262,6 +279,8 @@ The function does not import the backend sources: the frontend's `npm run build`
 | `SEGNALAZIONI_SALT`, `ADMIN_TOKEN` | as in Docker: `SEGNALAZIONI_SALT` must be the same, because the database is shared |
 | `FORMSUBMIT_EMAIL`, `FORMSUBMIT_ORIGIN`, `MODERAZIONE_SECRET`, `PUBLIC_API_URL` | optional; `PUBLIC_API_URL` is the site URL |
 | `DB_CONNECTION_LIMIT` | optional; default 5 connections per function instance |
+
+The function region is set in `vercel.json`: `fra1` (Frankfurt), close to the TiDB cluster. If the cluster moves to another region, change this too: each request runs several queries, and each one pays for the distance.
 
 Set the variables for the Production environment and, for working previews, for Preview as well.
 
@@ -358,3 +377,4 @@ npm run db:migrate -w catasto-backend
 | 2.5 | 2026-11-02 | Pasquale Ruotolo | Vercel: the backend's npm dependencies in the function bundle, install from the monorepo root (§4) |
 | 2.6 | 2026-11-02 | Pasquale Ruotolo | Vercel: migrations applied by hand (§4.3, verification moves to §4.4); map without coordinates and `schema_migrations` without tables in §6.1 |
 | 2.7 | 2026-12-27 | Pasquale Ruotolo | Single TiDB database for Docker and Vercel: compose without MySQL (§3), backup and move from the server's MySQL (§3.7, §3.8), migrations from the CI (§4.3, §5.2), development MySQL with `docker-compose.dev.yml` (§2.3) |
+| 2.8 | 2026-12-27 | Pasquale Ruotolo | Limited user for the sites and `MIGRATE_ON_START` (§3.7; backup and move become §3.8 and §3.9); Vercel functions in Frankfurt (§4) |

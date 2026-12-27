@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-03` |
-| Version | 2.24 |
+| Version | 2.25 |
 | Date | 2026-12-27 |
 | Status | Approved |
 | Classification | Public |
@@ -862,6 +862,7 @@ Migration `026` corrects household 55915 (Montagna di Pistoia, Com. Piteglio, vo
 | `EXPORT_MAX_ROWS` | `100000` | Maximum number of households in an export; above it, `400` with a message |
 | `FILTERS_CACHE_TTL` | `3600` | Lifetime in seconds of the filter options cache; `0` = no expiry. To clear it at once: `POST /api/filters/cache/invalidate` |
 | `SHARED_STATE` | empty = `memory` | What goes through the database: `cache` cache invalidation (a single instance, but a database shared with another site), `mysql` rate limiting as well (several instances) (§4.3, §4.15). Any value other than `memory`/`cache`/`mysql` stops the startup |
+| `MIGRATE_ON_START` | `true` | Docker image only: `false` skips migrations at startup (§8), for a limited database user |
 | `MIGRATION_LOCK_TIMEOUT` | `300` | Seconds to wait for the migration lock (§8) |
 
 Full production example, with fictitious values: [`.env.prod.example`](../../.env.prod.example).
@@ -1100,3 +1101,4 @@ The import is transactional and rejects the whole file if a row is inconsistent 
 | 2.22 | 2026-12-26 | Antonio Orfitelli | Brunellesco, name cut to 10 letters in three households: migration `025` (§ 8.2), test (§ 10.3) |
 | 2.23 | 2026-12-26 | Antonio Orfitelli | Giovanni Antellini, transcribed as Rutellini in household 55915: migration `026` (§ 8.3), test (§ 10.3) |
 | 2.24 | 2026-12-27 | Pasquale Ruotolo | Integration tests also on TiDB (§ 10.3); `SHARED_STATE=cache` (§ 4.3, § 4.15); relatives in source order, `N_Parenti`, in the household card and exports; original place codes taken from the households (§ 11.1) |
+| 2.25 | 2026-12-27 | Pasquale Ruotolo | `MIGRATE_ON_START` (§ 9); household list paginated before the joins |

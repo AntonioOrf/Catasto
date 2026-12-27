@@ -6,7 +6,7 @@
 |---|---|
 | Identifier | `CAT-DOC-07` |
 | Title | Portability of the Florentine Catasto of 1427/30 portal and transfer to a university's servers |
-| Version | 1.1 |
+| Version | 1.2 |
 | Date | 2026-12-27 |
 | Status | Approved |
 | Classification | Public |
@@ -134,10 +134,10 @@ No additional services are needed (Redis or similar): shared state uses the port
 
 ## 6. Data transfer
 
-1. Dump TiDB, with the application tables (`segnalazioni`, `fuoco_segnature`, `traduzioni_lookup`, `luoghi_geo`, `schema_migrations`) and their contents, as in [Installation and deployment](installation.md), §3.7.
+1. Dump TiDB, with the application tables (`segnalazioni`, `fuoco_segnature`, `traduzioni_lookup`, `luoghi_geo`, `schema_migrations`) and their contents, as in [Installation and deployment](installation.md), §3.8.
 2. Import it into the university's database with `--default-character-set=utf8mb4`.
 3. Start the portal: missing migrations are applied automatically.
-4. Compare the row counts of the main tables with the source server, as in [Installation and deployment](installation.md), §3.7, then run the checks of §3.4 and `GET /health/ready`.
+4. Compare the row counts of the main tables with the source server, then run the checks in [Installation and deployment](installation.md), §3.4, and `GET /health/ready`.
 5. Suspend moderation during the switch: user reports accepted on the old server after the dump would be lost.
 
 The dump contains personal data (IP hashes, reporters' optional emails): transfer it over an encrypted channel and delete it after the import.
@@ -150,3 +150,4 @@ The dump contains personal data (IP hashes, reporters' optional emails): transfe
 |---|---|---|---|
 | 1.0 | 2026-11-01 | Pasquale Ruotolo | First issue |
 | 1.1 | 2026-12-27 | Pasquale Ruotolo | TiDB as the single production database (§2, §4, §6) |
+| 1.2 | 2026-12-27 | Pasquale Ruotolo | References to the installation guide updated (§6) |
