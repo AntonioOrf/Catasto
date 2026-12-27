@@ -21,7 +21,7 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-README` |
-| Version | 2.2 |
+| Version | 2.3 |
 | Date | 2026-12-27 |
 | Status | Approved |
 | Classification | Public |
@@ -76,6 +76,20 @@ Data missing from the source stay missing: the portal neither estimates nor reco
 | 🗂️ | **Editors' panel** | `/admin`: personal access, reports with the folio beside the proposal, internal note and log of decisions; shelfmarks can also be moderated through signed email links |
 | 🌍 | **Italian and English** | Interface and data labels in both languages |
 | 🌓 | **Light and dark theme** | Targeting WCAG 2.1 AA accessibility |
+
+### 2.1 The household map
+
+<p align="center"><img src="docs/immagini/mappa-en.png" alt="The Map page: the places of the catasto in Tuscany, with the city coats of arms and the filter panel" style="max-width: 100%;" /></p>
+
+The **Map** page shows where the taxpayers of 1427/30 lived. Each circle is a place of the *catasto* (*popolo*, commune or city), sized by the number of households recorded.
+
+- **Households or mouths:** count the families or their recorded members.
+- **Colour:** position certainty or an indicator, including average taxable assets, occupation, migration and members per household.
+- **Cities up close:** Florence opens into its *gonfaloni*, Pisa and Pistoia into quarters, Volterra into *contrade*, San Miniato into *terzieri*, Prato into gates.
+- **Two backgrounds:** the current OpenStreetMap map or Inghirami's map of 1830.
+- **Same search as the table:** **See on the map** opens the map with the filters already set; the record of a place shows its data and lets you report a wrong position.
+
+It is a prototype: positions come from Repetti's *Dizionario* and from the historical place names of the Regione Toscana. Uncertain ones are marked as such, and the boundaries inside the cities are reconstructions.
 
 ## 3. Architecture at a glance
 
@@ -147,12 +161,3 @@ On every merge into `main` the CI publishes the Docker images automatically.
 ## 8. Authors and licence
 
 A project by **Antonio Orfitelli** and **Pasquale Ruotolo**. Copyright © 2025-2026 Antonio Orfitelli and Pasquale Ruotolo. Code released under the [GNU GPL v3 or later](LICENSE). The catasto data and the archival images remain subject to the terms of their respective sources.
-
-## 9. Change log
-
-| Version | Date | Author | Description |
-|---|---|---|---|
-| 1.x | — | Antonio Orfitelli, Pasquale Ruotolo | Earlier versions, without log |
-| 2.0 | 2026-10-29 | Pasquale Ruotolo | Rewrite according to CAT-DOC-00, source section, English translation |
-| 2.1 | 2026-11-01 | Pasquale Ruotolo | CAT-DOC-07 document on portability |
-| 2.2 | 2026-12-27 | Pasquale Ruotolo | Workbench, map, editors' panel and languages (§ 2); new screenshot, now in the repository; Vite 7 and TiDB (§ 3) |

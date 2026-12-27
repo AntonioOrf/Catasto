@@ -4,8 +4,8 @@
 |---|---|
 | Identificativo · Identifier | `CAT-DOC-00` |
 | Titolo · Title | Standard documentale del progetto Catasto Fiorentino 1427/30 · Documentation standard of the Catasto Fiorentino 1427/30 project |
-| Versione · Version | 1.1 |
-| Data · Date | 2026-11-01 |
+| Versione · Version | 1.2 |
+| Data · Date | 2026-12-27 |
 | Stato · Status | Approvato · Approved |
 | Classificazione · Classification | Pubblico · Public |
 | Responsabili · Owners | Antonio Orfitelli, Pasquale Ruotolo |
@@ -76,7 +76,7 @@ The documents draw on the following references, adapted to the nature of the pro
 3. **Scopo e destinatari**: un paragrafo che dice a chi serve il documento e cosa contiene.
 4. **Corpo**, in sezioni numerate (`## 1.`, `### 1.1`).
 5. **Riferimenti e fonti**, quando il documento cita dati o fonti storiche.
-6. **Registro delle modifiche**: tabella con versione, data, autore, descrizione.
+6. **Registro delle modifiche**: tabella con versione, data, autore, descrizione. Il `readme.md` non lo riporta: la sua storia è in Git.
 
 **EN.** Every document contains, in this order:
 
@@ -85,7 +85,7 @@ The documents draw on the following references, adapted to the nature of the pro
 3. **Purpose and audience**: one paragraph stating who the document is for and what it contains.
 4. **Body**, in numbered sections (`## 1.`, `### 1.1`).
 5. **References and sources**, when the document cites data or historical sources.
-6. **Change log**: a table with version, date, author, description.
+6. **Change log**: a table with version, date, author, description. The `readme.md` does not carry one: its history is in Git.
 
 ### 3.1 Valori ammessi · Allowed values
 
@@ -237,3 +237,4 @@ A datum missing from the source stays missing: it is neither estimated nor recon
 |---|---|---|---|
 | 1.0 | 2026-10-29 | Pasquale Ruotolo | Prima emissione · First issue |
 | 1.1 | 2026-11-01 | Pasquale Ruotolo | CAT-DOC-07 nel registro dei documenti · CAT-DOC-07 added to the document register |
+| 1.2 | 2026-12-27 | Pasquale Ruotolo | Il README non riporta il registro delle modifiche (§ 3) · The README carries no change log (§ 3) |

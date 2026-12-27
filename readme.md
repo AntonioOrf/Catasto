@@ -21,7 +21,7 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-README` |
-| Versione | 2.2 |
+| Versione | 2.3 |
 | Data | 2026-12-27 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -76,6 +76,20 @@ I dati assenti nella fonte restano assenti: il portale non li stima né li ricos
 | 🗂️ | **Pannello della redazione** | `/admin`: accesso personale, segnalazioni con la carta accanto alla proposta, nota interna e registro delle decisioni; le segnature si moderano anche dai link firmati nelle email |
 | 🌍 | **Italiano e inglese** | Interfaccia ed etichette dei dati nelle due lingue |
 | 🌓 | **Tema chiaro e scuro** | Con obiettivo di accessibilità WCAG 2.1 AA |
+
+### 2.1 La mappa dei fuochi
+
+<p align="center"><img src="docs/immagini/mappa.png" alt="La pagina Mappa: i luoghi del catasto in Toscana, con gli stemmi delle città e il pannello dei filtri" style="max-width: 100%;" /></p>
+
+La pagina **Mappa** mostra dove vivevano i contribuenti del 1427/30. Ogni cerchio è un luogo del catasto (popolo, comune o città), grande quanto il numero di fuochi registrati.
+
+- **Fuochi o bocche:** si contano le famiglie oppure i loro membri registrati.
+- **Colore:** certezza della posizione oppure un indicatore, tra cui imponibile medio, mestiere, migrazione e membri per fuoco.
+- **Città da vicino:** Firenze si apre nei gonfaloni, Pisa e Pistoia nei quartieri, Volterra nelle contrade, San Miniato nei terzieri, Prato nelle porte.
+- **Due fondi:** carta attuale di OpenStreetMap o carta dell'Inghirami del 1830.
+- **Stessa ricerca della tabella:** da **Vedi sulla mappa** si passa alla mappa con i filtri già impostati; dalla scheda di un luogo si leggono i dati e si segnala una posizione errata.
+
+È un prototipo: le posizioni vengono dal Dizionario del Repetti e dai toponimi storici della Regione Toscana. Quelle incerte sono indicate come tali, e i confini dentro le città sono ricostruzioni.
 
 ## 3. Architettura in breve
 
@@ -147,12 +161,3 @@ A ogni merge su `main` la CI pubblica automaticamente le immagini Docker.
 ## 8. Autori e licenza
 
 Progetto di **Antonio Orfitelli** e **Pasquale Ruotolo**. Copyright © 2025-2026 Antonio Orfitelli e Pasquale Ruotolo. Codice rilasciato con licenza [GNU GPL v3 o successiva](LICENSE). I dati del catasto e le immagini d'archivio restano soggetti ai termini delle rispettive fonti.
-
-## 9. Registro delle modifiche
-
-| Versione | Data | Autore | Descrizione |
-|---|---|---|---|
-| 1.x | — | Antonio Orfitelli, Pasquale Ruotolo | Versioni precedenti, senza registro |
-| 2.0 | 2026-10-29 | Pasquale Ruotolo | Riscrittura secondo CAT-DOC-00, sezione sulla fonte, traduzione inglese |
-| 2.1 | 2026-11-01 | Pasquale Ruotolo | Documento CAT-DOC-07 sulla portabilità |
-| 2.2 | 2026-12-27 | Pasquale Ruotolo | Banco di lavoro, mappa, pannello della redazione e lingue (§ 2); nuova schermata, ora nel repository; Vite 7 e TiDB (§ 3) |
