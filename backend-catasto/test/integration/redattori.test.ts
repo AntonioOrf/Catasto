@@ -40,6 +40,7 @@ describe("ruoli", () => {
     ["GET", "/redattori"],
     ["POST", "/redattori"],
     ["PATCH", "/redattori/1"],
+    ["DELETE", "/redattori/1"],
     ["POST", "/redattori/1/token"],
     ["GET", "/sistema"],
     ["POST", "/cache"],
@@ -85,6 +86,30 @@ describe("gestione dei redattori", () => {
     // Non è una correzione dei dati: «Dati modificati» non la mostra.
     const modifiche = (await (await chiama(admin.token, "/modifiche?q=Vanni%20Rossi")).json()) as ModificheElenco;
     expect(modifiche.data).toEqual([]);
+  });
+
+  it("elimina chi non ha mai lavorato: il token smette di valere e resta la storia", async () => {
+    const { redattore, token } = await crea("Neri Prova");
+    expect((await elenco()).data.find((r) => r.id === redattore.id)!.eliminabile).toBe(true);
+    const elimina = () => chiama(admin.token, `/redattori/${redattore.id}`, "DELETE");
+    expect((await elimina()).status).toBe(200);
+    expect((await chiama(token, "/sessione")).status).toBe(401);
+    expect((await elimina()).status).toBe(404);
+
+    const { data, storia } = await elenco();
+    expect(data.some((r) => r.id === redattore.id)).toBe(false);
+    expect(storia.filter((o) => o.redattore === "Neri Prova").map((o) => o.campo).sort()).toEqual(["creazione", "eliminazione"]);
+  });
+
+  it("non elimina chi compare nel registro, nemmeno se sospeso, né se stessi", async () => {
+    const { redattore, token } = await crea("Piero Prova", "admin");
+    await chiama(token, "/redattori", "POST", { nome: "Creato da Piero", ruolo: "base" });
+    await chiama(admin.token, `/redattori/${redattore.id}`, "PATCH", { attivo: false });
+    expect((await chiama(admin.token, `/redattori/${redattore.id}`, "DELETE")).status).toBe(409);
+    expect((await elenco()).data.find((r) => r.id === redattore.id)).toMatchObject({ attivo: false, eliminabile: false });
+
+    const nuovo = await crea("Solo Prova", "admin");
+    expect((await chiama(nuovo.token, `/redattori/${nuovo.redattore.id}`, "DELETE")).status).toBe(400);
   });
 
   it("un admin non si declassa e non si sospende, ma può rinominarsi", async () => {

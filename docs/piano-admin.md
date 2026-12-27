@@ -3,7 +3,7 @@
 | Campo | Valore |
 |---|---|
 | Titolo | Backoffice `/admin` e database unico: decisioni e piano di lavoro |
-| Versione | 0.12 |
+| Versione | 0.13 |
 | Data | 2026-12-27 |
 | Stato | Bozza |
 | Classificazione | Interno |
@@ -143,7 +143,7 @@ Scelte dello schema:
 - **`decisa_at`** sostituisce `updated_at` per scegliere la segnatura da ripristinare e per i 6 mesi di R10. Durante il rilascio il codice legge `COALESCE(decisa_at, updated_at)`.
 - **Ordine del registro:** `created_at`, poi `id`. Su TiDB gli `id` saltano e fra nodi diversi possono non seguire il tempo.
 - **Niente `CHECK`:** su TiDB sono disattivati. La coerenza fra `origine` e `id_redattore` la garantisce il model.
-- **I redattori si revocano, non si cancellano:** il registro li cita.
+- **Chi ha lavorato si revoca, non si cancella:** il registro lo cita. Si elimina solo chi non ha mai fatto nulla.
 
 Regole:
 
@@ -237,7 +237,7 @@ Campione per la verifica sul manoscritto: famiglie di Firenze 1427 in cui manca 
 **Conseguenza sulla sicurezza.** Finora il sito non poteva creare accessi, nemmeno se compromesso: `redattori` era in sola lettura per l'utente limitato (§4.5). La gestione dal pannello toglie questa barriera, e il token di un admin vale di più. In cambio non serve più dare l'utente completo del database a chi gestisce la redazione. All'utente limitato servirà:
 
 ```sql
-GRANT INSERT, UPDATE ON <database>.redattori         TO '<prefisso>.catasto_app'@'%';
+GRANT INSERT, UPDATE, DELETE ON <database>.redattori TO '<prefisso>.catasto_app'@'%';
 GRANT INSERT, UPDATE ON <database>.statistiche_giorno TO '<prefisso>.catasto_app'@'%';
 GRANT INSERT, UPDATE, DELETE ON <database>.visitatori_giorno TO '<prefisso>.catasto_app'@'%';
 GRANT INSERT, UPDATE, DELETE ON <database>.visitatori_sale   TO '<prefisso>.catasto_app'@'%';
@@ -306,6 +306,7 @@ Tutto sotto `/api/admin`, con limitatore, autenticazione e `Cache-Control: no-st
 | `GET /stato` | migrazioni, versione | 8 |
 | `GET` · `POST /redattori` | elenco; creazione, risponde con il token (solo admin) | 6 |
 | `PATCH /redattori/:id` | nome, ruolo, sospensione (solo admin) | 6 |
+| `DELETE /redattori/:id` | elimina chi non ha mai lavorato (solo admin) | 6 |
 | `POST /redattori/:id/token` | token nuovo; riattiva se sospeso (solo admin) | 6 |
 | `POST /api/visite` | contatori, pubblica e fuori da `/api/admin` | 7 |
 | `GET /statistiche?dal&al` | visitatori, utilizzo, redazione, qualità dei dati | 7, 8 |
@@ -464,3 +465,4 @@ I CSV di luoghi e traduzioni restano per le importazioni massive.
 | 0.10 | 2026-12-27 | Pasquale Ruotolo | PR 3: elenco **Dati modificati**; resta l'annullamento |
 | 0.11 | 2026-12-27 | Pasquale Ruotolo | Ruoli base e admin, gestione dei redattori (§4.7), statistiche (§4.8), PR 6–8; la pagina di stato passa alla PR 8 |
 | 0.12 | 2026-12-27 | Pasquale Ruotolo | PR 6, 7 e 8 realizzate; visitatori stimati spenti |
+| 0.13 | 2026-12-27 | Pasquale Ruotolo | Eliminazione dei redattori che non hanno mai lavorato |

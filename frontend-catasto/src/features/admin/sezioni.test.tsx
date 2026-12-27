@@ -14,6 +14,7 @@ const redattore = (id: number, nome: string, extra: Partial<RedattoreRiga> = {})
   ultimo_accesso: null,
   decisioni: 0,
   correzioni: 0,
+  eliminabile: false,
   ...extra,
 });
 
@@ -30,7 +31,7 @@ const server = async (input: RequestInfo | URL, init?: RequestInit): Promise<Res
   if (percorso === "/sessione") return json({ data: { id: 1, nome: "Ada", ruolo } });
   if (metodo !== "GET") {
     scritture.push({ metodo, percorso, corpo: init?.body ? JSON.parse(String(init.body)) : null });
-    if (metodo === "PATCH") return json({ ok: true });
+    if (metodo === "PATCH" || metodo === "DELETE") return json({ ok: true });
     return json({ data: { redattore: { id: 2, nome: "Bruno", ruolo: "base" }, token: "token-segreto" } });
   }
   if (percorso === "/redattori") return json({ data: righe, storia: [] });
@@ -78,6 +79,22 @@ describe("sezioni del pannello", () => {
     premi("Sospendi: Bruno");
     premi("Sospendi Bruno");
     await waitFor(() => expect(scritture).toEqual([{ metodo: "PATCH", percorso: "/redattori/2", corpo: { attivo: false } }]));
+  });
+
+  it("elimina, dopo la conferma, solo chi non ha mai lavorato e mai se stessi", async () => {
+    righe = [
+      redattore(1, "Ada", { ruolo: "admin", eliminabile: true }),
+      redattore(2, "Bruno", { eliminabile: true }),
+      redattore(3, "Carla", { attivo: false, decisioni: 4 }),
+    ];
+    apri("/admin?sezione=redattori");
+    await screen.findByText("Bruno");
+    expect(screen.queryByRole("button", { name: "Elimina: Ada" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Elimina: Carla" })).toBeNull();
+    premi("Elimina: Bruno");
+    expect(scritture).toEqual([]);
+    premi("Elimina Bruno");
+    await waitFor(() => expect(scritture).toEqual([{ metodo: "DELETE", percorso: "/redattori/2", corpo: null }]));
   });
 
   it("riattiva un sospeso con un token nuovo", async () => {

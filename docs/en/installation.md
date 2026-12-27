@@ -6,7 +6,7 @@
 |---|---|
 | Identifier | `CAT-DOC-01` |
 | Title | Installation and deployment of the Florentine Catasto of 1427/30 portal |
-| Version | 2.12 |
+| Version | 2.13 |
 | Date | 2026-12-27 |
 | Status | Approved |
 | Classification | Public |
@@ -208,7 +208,7 @@ GRANT INSERT, DELETE ON <database>.segnalazione_immagini   TO '<prefisso>.catast
 GRANT UPDATE ON <database>.fuochi                          TO '<prefisso>.catasto_app'@'%';
 GRANT UPDATE ON <database>.parenti                         TO '<prefisso>.catasto_app'@'%';
 GRANT INSERT ON <database>.modifiche                       TO '<prefix>.catasto_app'@'%';
-GRANT INSERT, UPDATE ON <database>.redattori               TO '<prefix>.catasto_app'@'%';
+GRANT INSERT, UPDATE, DELETE ON <database>.redattori       TO '<prefix>.catasto_app'@'%';
 GRANT INSERT, UPDATE ON <database>.statistiche_giorno      TO '<prefix>.catasto_app'@'%';
 GRANT INSERT, UPDATE, DELETE ON <database>.visitatori_giorno TO '<prefix>.catasto_app'@'%';
 GRANT INSERT, UPDATE, DELETE ON <database>.visitatori_sale TO '<prefix>.catasto_app'@'%';
@@ -216,7 +216,7 @@ GRANT INSERT, UPDATE, DELETE ON <database>.visitatori_sale TO '<prefix>.catasto_
 
 Then change `DB_USER` and `DB_PASSWORD` on Vercel and in the server's `.env`, which also needs `MIGRATE_ON_START=false`: with this user the runner cannot create `schema_migrations` and the container would not start. Scripts that write (`db:import-*`, `db:redattore`) need the full user.
 
-`modifiche` exists from migration 027 onwards: without its permission, accepting or rejecting a report fails. `segnalazione_immagini` exists since 031: its privilege is also needed to decide a report without an image. `UPDATE` on `fuochi` and `parenti` is needed by **Modifica i dati** (edit the data); `INSERT` and `UPDATE` on `redattori` by the management of access from the panel. `statistiche_giorno` exists since 035 and the two visitor tables since 036: without their privileges the site works but does not count visits.
+`modifiche` exists from migration 027 onwards: without its permission, accepting or rejecting a report fails. `segnalazione_immagini` exists since 031: its privilege is also needed to decide a report without an image. `UPDATE` on `fuochi` and `parenti` is needed by **Modifica i dati** (edit the data); `INSERT`, `UPDATE` and `DELETE` on `redattori` by the management of access from the panel. `statistiche_giorno` exists since 035 and the two visitor tables since 036: without their privileges the site works but does not count visits.
 
 **Access to the `/admin` panel.** From your own computer, with `backend-catasto/.env` pointing at the sites' database and the full user:
 
@@ -225,7 +225,7 @@ npm run db:redattore -w catasto-backend -- aggiungi "Name Surname"
 npm run db:redattore -w catasto-backend -- ruolo 3 admin
 ```
 
-The token is shown only at that moment; deliver it confidentially. `elenco` lists the editors with id and role, `revoca <id>` closes one access. The terminal is needed to appoint the first admin, who then manages the others from the **Redattori** (editors) section of the panel. It applies to both sites, because the database is the same; HTTPS is required ([Backend and API](backend.md), §6.4).
+The token is shown only at that moment; deliver it confidentially. `elenco` lists the editors with id and role, `revoca <id>` closes one access, `riattiva <id>` reopens it with a new token. The terminal is needed to appoint the first admin, who then manages the others from the **Redattori** (editors) section of the panel. It applies to both sites, because the database is the same; HTTPS is required ([Backend and API](backend.md), §6.4).
 
 ### 3.8 Backing up the database
 
@@ -397,3 +397,4 @@ npm run db:migrate -w catasto-backend
 | 2.10 | 2026-12-27 | Pasquale Ruotolo | Access to the `/admin` panel and permission on `modifiche` (§3.7); `ADMIN_TOKEN` removed (§2.3, §3, §4, §6.1) |
 | 2.11 | 2026-12-27 | Pasquale Ruotolo | FormSubmit and moderation link variables removed (§2.3, §3, §4, §6.1); privileges on `segnalazione_immagini`, `fuochi` and `parenti` (§3.7) |
 | 2.12 | 2026-12-27 | Pasquale Ruotolo | First admin and privileges for editors and statistics (§3.7); copy without the visitor tables (§3.8); `VISITATORI_STIMATI` (§3.2, §4) |
+| 2.13 | 2026-12-27 | Pasquale Ruotolo | `DELETE` privilege on `redattori`, `riattiva` command (§3.7) |

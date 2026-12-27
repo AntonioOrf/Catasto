@@ -5,7 +5,7 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-03` |
-| Versione | 2.29 |
+| Versione | 2.30 |
 | Data | 2026-12-27 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -698,6 +698,7 @@ npm run db:redattore -w catasto-backend -- aggiungi "Nome Cognome"  # mostra il 
 npm run db:redattore -w catasto-backend -- elenco
 npm run db:redattore -w catasto-backend -- revoca 3                 # vale dalla richiesta successiva
 npm run db:redattore -w catasto-backend -- ruolo 3 admin            # o base
+npm run db:redattore -w catasto-backend -- riattiva 3               # con un token nuovo
 ```
 
 La pagina `/admin` scambia il token con un cookie `HttpOnly; Secure; SameSite=Strict; Path=/api/admin`, valido 30 giorni. Con `Secure` il pannello funziona solo in HTTPS (e su `localhost`). Uscire cancella il cookie ma non invalida il token: se è compromesso va revocato. Dagli script si usa `Authorization: Bearer <token>`. Senza un token valido le rotte rispondono `401`.
@@ -713,6 +714,7 @@ La pagina `/admin` scambia il token con un cookie `HttpOnly; Secure; SameSite=St
 | `GET /statistiche?giorni=7\|30\|90\|365` · `GET /qualita` | statistiche e completezza dei dati (§ 6.7) |
 | `GET` · `POST /redattori` | *admin*: elenco con attività, ultimo accesso e storia; nuovo redattore (`{"nome", "ruolo"}`), con il token nella risposta |
 | `PATCH /redattori/:id` | *admin*: `nome`, `ruolo`, `attivo: false` |
+| `DELETE /redattori/:id` | *admin*: elimina chi non ha mai lavorato nel pannello, altrimenti `409` |
 | `POST /redattori/:id/token` | *admin*: token nuovo, il precedente smette di valere; riattiva un sospeso |
 | `GET /sistema` | *admin*: versione, database, migrazioni, variabili impostate o mancanti, mai i valori |
 | `POST /cache` | *admin*: svuota le cache (§ 4.15) |
@@ -727,7 +729,7 @@ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/js
 - **`stato_atteso`** è lo stato letto prima di decidere. Se nel frattempo è cambiato la risposta è `409` e non si scrive nulla.
 - **Copie.** Sono identiche due segnalazioni con lo stesso tipo, oggetto, campo e valore proposto, maiuscole comprese. Con `chiudi_copie` diventano `respinta` con la nota «Copia della segnalazione #57», anche se la 57 è accettata: se restassero accettate, ritirarla farebbe tornare visibile una copia.
 - **Registro.** Ogni cambio di stato aggiunge una riga a `modifiche` (stato prima e dopo, data, redattore), nella stessa transazione. `ModificheModel` è l'unico punto che ci scrive, e l'utente limitato dei siti può solo aggiungere righe. L'origine `email` compare solo nelle righe scritte quando esistevano i link.
-- **Ruoli.** `requireAdmin` protegge in blocco le rotte degli admin (`403`). Un admin non cambia il proprio ruolo e non si sospende: siccome le operazioni bloccano le righe degli admin attivi e ricontrollano l'autore, ne resta sempre almeno uno. I redattori non si cancellano; ogni operazione sugli accessi è nel registro con `entita = 'redattore'`, senza token.
+- **Ruoli.** `requireAdmin` protegge in blocco le rotte degli admin (`403`). Un admin non cambia il proprio ruolo e non si sospende: siccome le operazioni bloccano le righe degli admin attivi e ricontrollano l'autore, ne resta sempre almeno uno. Si elimina solo chi non compare come autore nel registro (`eliminabile`), altrimenti `409`: chi ha lavorato si sospende. Ogni operazione sugli accessi è nel registro con `entita = 'redattore'`, senza token.
 - **Dati personali.** Email e hash dell'IP si cancellano 6 mesi dopo la decisione (`decisa_at`). Il controllo gira a ogni nuova segnalazione e all'apertura dell'elenco.
 
 ### 6.5 Segnalazioni di localizzazione
@@ -917,7 +919,7 @@ Esempio completo per la produzione, con valori fittizi: [`.env.prod.example`](..
 | `npm start` | avvia `dist/server.js` |
 | `npm run db:migrate` | migrazioni da sorgente (`tsx`) |
 | `npm run db:migrate:prod` | migrazioni dalla build |
-| `npm run db:redattore -- aggiungi "Nome" \| elenco \| revoca <id> \| ruolo <id> admin\|base` | accessi al pannello `/admin` (§ 6.4) |
+| `npm run db:redattore -- aggiungi "Nome" \| elenco \| revoca <id> \| riattiva <id> \| ruolo <id> admin\|base` | accessi al pannello `/admin` (§ 6.4) |
 | `npm run db:export-traduzioni [-- file.csv]` | CSV dei valori di lookup senza traduzione inglese |
 | `npm run db:import-traduzioni -- file.csv` | importa il CSV compilato in `traduzioni_lookup` |
 | `npm run db:export-luoghi [-- file.csv]` | CSV dei luoghi (`id_registrazione`) con nomi non uniti, codici originali della fonte, numero di fuochi e avvisi sulle anomalie (§ 11.1), per la localizzazione sulla mappa |
@@ -1144,3 +1146,4 @@ L'import è transazionale e rifiuta il file intero se una riga è incoerente (ce
 | 2.27 | 2026-12-27 | Pasquale Ruotolo | Rimossi notifiche FormSubmit e link di moderazione, con le loro variabili (§ 6.3, § 9); email obbligatoria, immagine allegata e migrazione `031` (§ 6.1, § 6.3); ogni dato della scheda è segnalabile; correzioni della redazione, `/api/admin/fuochi/:id` (§ 6.6); copie raggruppate nell'elenco (§ 6.4); `/api/admin` fuori da `apiLimiter` (§ 4.3) |
 | 2.28 | 2026-12-27 | Pasquale Ruotolo | Elenco delle modifiche, `GET /api/admin/modifiche` (§ 6.6) |
 | 2.29 | 2026-12-27 | Pasquale Ruotolo | Ruoli `base` e `admin`, gestione dei redattori (§ 6.4); visite, statistiche, qualità dei dati e stato del sistema (§ 6.7); migrazioni `032`–`036`; `VISITATORI_STIMATI`, `COMMIT_SHA` (§ 9) |
+| 2.30 | 2026-12-27 | Pasquale Ruotolo | Eliminazione di chi non ha mai lavorato, comando `riattiva` (§ 6.4) |

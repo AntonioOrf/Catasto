@@ -60,4 +60,14 @@ export class RedattoreService {
       return { redattore, token };
     });
   }
+
+  static elimina(id: number, autore: Autore): Promise<void> {
+    return comeAdmin(id, autore, async (db, redattore) => {
+      if (id === autore.idRedattore) throw new ValidationError("Non puoi eliminare il tuo accesso: deve farlo un altro admin");
+      if (!(await RedattoreModel.elimina(db, id))) {
+        throw new HttpError(409, "Ha già lavorato nel pannello e il registro lo cita: si può solo sospendere");
+      }
+      await registra(db, redattore, "eliminazione", redattore.ruolo, null, autore);
+    });
+  }
 }

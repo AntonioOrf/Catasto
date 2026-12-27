@@ -241,3 +241,6 @@ export const useAggiornaRedattore = () =>
 
 export const useNuovoToken = () =>
   useOperazione((id: number) => richiesta<{ data: RedattoreConToken }>(`/redattori/${id}/token`, "Token non creato", "POST"));
+
+export const useEliminaRedattore = () =>
+  useOperazione((id: number) => richiesta<unknown>(`/redattori/${id}`, "Redattore non eliminato", "DELETE"));

@@ -3,7 +3,7 @@ import { PERIODI, etichettaValore, type Confronto, type EventoSito, type Periodo
 import { ArrowRight, Download } from "lucide-react";
 import { saveBlob } from "../../catasto/lib/download";
 import { useQualita, useStatistiche } from "../api";
-import { confrontabile, durata, numero, raggruppa } from "../periodi";
+import { confrontabile, durata, numero, quota, raggruppa } from "../periodi";
 import { pulsanteVuoto } from "../stili";
 import { giorno } from "../testi";
 import { Barre, Colonne, Misura, Registro, Riquadro, type VoceBarra } from "./Grafici";
@@ -11,9 +11,6 @@ import { Attesa, Errore, Pagina, Sezione } from "./Pagina";
 
 const NOMI_PERIODI: Record<Periodo, string> = { 7: "7 giorni", 30: "30 giorni", 90: "90 giorni", 365: "1 anno" };
 const VOCI_MAX = 8;
-
-const quota = (n: number, totale: number) =>
-  totale > 0 ? (n / totale).toLocaleString("it-IT", { style: "percent", maximumFractionDigits: 1 }) : "—";
 
 function esportaCsv({ dal, al, sito }: Dati) {
   const righe = [

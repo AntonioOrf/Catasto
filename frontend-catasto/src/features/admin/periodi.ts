@@ -34,6 +34,15 @@ export function raggruppa(serie: { giorno: string; n: number }[], dal: string, a
   return [...gruppi.values()];
 }
 
+/** Percentuale con un decimale: 100% solo se non manca nulla, 0% solo se non c'è nulla. */
+export function quota(n: number, totale: number): string {
+  if (totale <= 0) return "—";
+  const parte = n / totale;
+  if (parte > 0 && parte < 0.001) return "<0,1%";
+  if (parte > 0.999 && parte < 1) return ">99,9%";
+  return parte.toLocaleString("it-IT", { style: "percent", maximumFractionDigits: 1 });
+}
+
 /** «+12%» sul periodo precedente; null se non c'è un termine di paragone. */
 export function variazione({ attuale, precedente }: Confronto): string | null {
   if (precedente === 0) return null;

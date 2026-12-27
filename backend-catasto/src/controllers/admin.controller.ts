@@ -166,6 +166,11 @@ export const AdminController = {
     res.json({ ok: true });
   },
 
+  async eliminaRedattore(req: Request, res: Response) {
+    await RedattoreService.elimina(parseNumericId(req.params.id, "redattore id"), autore(res));
+    res.json({ ok: true });
+  },
+
   async nuovoToken(req: Request, res: Response) {
     const id = parseNumericId(req.params.id, "redattore id");
     const data = await RedattoreService.nuovoToken(id, autore(res));

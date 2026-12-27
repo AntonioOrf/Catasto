@@ -5,7 +5,7 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-04` |
-| Versione | 2.21 |
+| Versione | 2.22 |
 | Data | 2026-12-27 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -390,7 +390,7 @@ Quattro sezioni in un menu a sinistra (in alto sul telefono), scelte con `?sezio
 
 **Statistiche** (`Statistiche.tsx`, `Grafici.tsx`, `periodi.ts`): periodo di 7, 30, 90 giorni o un anno; visite in colonne per giorno, settimana o mese, leggibili anche da tastiera e in tabella; cifre d'uso con la variazione, solo se la raccolta copre anche il periodo precedente; lavoro della redazione; dati da completare. Grafici in HTML e CSS, senza librerie, con un solo colore (`--chart-1`).
 
-**Redattori** (`Redattori.tsx`): aggiunta, modifica, token nuovo, sospensione e storia. Le conferme si aprono nella riga. Il token si vede una volta sola.
+**Redattori** (`Redattori.tsx`): aggiunta, modifica, token nuovo, sospensione, eliminazione di chi non ha mai lavorato e storia. Le conferme si aprono nella riga. Il token si vede una volta sola.
 
 **Contatori del sito** (`features/visite`). `conta()` tiene gli eventi in memoria e li manda quando la pagina passa in secondo piano; solo dal sito pubblicato e mai dal browser di un redattore. Una ricerca conta quando ci si ferma due secondi, con i soli campi usati ([Backend e API](backend.md), § 6.7).
 
@@ -530,3 +530,4 @@ I problemi emersi dalla revisione di settembre 2026 sono stati corretti (storico
 | 2.19 | 2026-12-27 | Pasquale Ruotolo | Pannello: **Dati modificati** (§ 6.12); sigle fisse «v.» e «c.» per volume e foglio (§ 6.11, § 6.12) |
 | 2.20 | 2026-12-27 | Antonio Orfitelli | Glossario per tema, voci nuove e suggerimenti in tutti i filtri (§ 6.5) |
 | 2.21 | 2026-12-27 | Pasquale Ruotolo | Pannello: menu delle sezioni, **Statistiche**, **Redattori**, **Sistema** (§ 6.12); contatori delle visite |
+| 2.22 | 2026-12-27 | Pasquale Ruotolo | Redattori: pulsante **Elimina** (§ 6.12); quote mai arrotondate a 100% |
