@@ -21,8 +21,12 @@ export const infoPageMessages = defineMessages({
       "Per capire come viene usato il sito contiamo le visite, le pagine aperte, le ricerche con i campi usati, " +
       "le schede e le carte consultate, le esportazioni, la lingua, il tipo di dispositivo e il sito di provenienza.",
     statsP2:
-      "Sono solo totali giornalieri: non conservano indirizzi IP, nomi o il testo cercato, e non usano cookie. " +
-      "Non permettono di risalire a chi ha visitato il sito.",
+      "Per stimare quanti visitatori diversi arrivano in un giorno, a ogni visita l'indirizzo IP e i dati con cui si presenta " +
+      "il browser vengono trasformati in un codice, con una chiave casuale che cambia ogni giorno. L'indirizzo IP non viene " +
+      "conservato nelle statistiche. Codici e chiave si cancellano alla prima visita del giorno successivo: resta solo il numero.",
+    statsP3:
+      "Tutto il resto sono totali giornalieri, senza nomi né il testo cercato. Le statistiche non usano cookie e non servono " +
+      "a identificare chi visita il sito.",
   },
   en: {
     title: "About",
@@ -44,7 +48,11 @@ export const infoPageMessages = defineMessages({
       "To understand how the site is used, we count visits, pages opened, searches and the fields they use, " +
       "records and folios viewed, exports, language, type of device and referring site.",
     statsP2:
-      "These are daily totals only: they do not store IP addresses, names or the text searched, and they do not use cookies. " +
-      "They cannot be traced back to anyone who visited the site.",
+      "To estimate how many different visitors arrive in a day, at each visit the IP address and the details the browser sends " +
+      "about itself are turned into a code, using a random key that changes every day. The IP address is not stored in the " +
+      "statistics. Codes and key are deleted at the first visit of the following day: only the number remains.",
+    statsP3:
+      "Everything else is daily totals, without names or the text searched. The statistics do not use cookies and are not used " +
+      "to identify anyone who visits the site.",
   },
 });

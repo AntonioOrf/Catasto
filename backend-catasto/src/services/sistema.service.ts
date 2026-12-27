@@ -54,7 +54,7 @@ export class SistemaService {
         {
           nome: "VISITATORI_STIMATI",
           ok: true,
-          nota: visitatoriStimati(env) ? "Accesa" : "Spenta: in attesa della conferma sulla privacy",
+          nota: visitatoriStimati(env) ? "Accesa" : "Spenta",
         },
       ],
     };
