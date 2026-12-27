@@ -5,7 +5,7 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-03` |
-| Versione | 2.24 |
+| Versione | 2.25 |
 | Data | 2026-12-27 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -859,6 +859,7 @@ La migrazione `026` corregge il fuoco 55915 (Montagna di Pistoia, Com. Piteglio,
 | `EXPORT_MAX_ROWS` | `100000` | Numero massimo di fuochi di un export; oltre, `400` con un messaggio |
 | `FILTERS_CACHE_TTL` | `3600` | Durata in secondi della cache delle opzioni dei filtri; `0` = senza scadenza. Per svuotarla subito: `POST /api/filters/cache/invalidate` |
 | `SHARED_STATE` | vuota = `memory` | Che cosa passa dal database: `cache` l'invalidazione delle cache (una sola istanza, ma database comune a un altro sito), `mysql` anche i rate limit (più istanze) (§4.3, §4.15). Un valore diverso da `memory`/`cache`/`mysql` blocca l'avvio |
+| `MIGRATE_ON_START` | `true` | Solo immagine Docker: `false` salta le migrazioni all'avvio (§8), per un utente del database limitato |
 | `MIGRATION_LOCK_TIMEOUT` | `300` | Secondi di attesa del lock delle migrazioni (§8) |
 
 Esempio completo per la produzione, con valori fittizi: [`.env.prod.example`](../.env.prod.example).
@@ -1097,3 +1098,4 @@ L'import è transazionale e rifiuta il file intero se una riga è incoerente (ce
 | 2.22 | 2026-12-26 | Antonio Orfitelli | Brunellesco, nome tagliato a 10 lettere in tre fuochi: migrazione `025` (§ 8.2), test (§ 10.3) |
 | 2.23 | 2026-12-26 | Antonio Orfitelli | Giovanni Antellini, trascritto Rutellini nel fuoco 55915: migrazione `026` (§ 8.3), test (§ 10.3) |
 | 2.24 | 2026-12-27 | Pasquale Ruotolo | Test di integrazione anche su TiDB (§ 10.3); `SHARED_STATE=cache` (§ 4.3, § 4.15); parenti nell'ordine della fonte, `N_Parenti`, in scheda ed export; codici originali dei luoghi presi dai fuochi (§ 11.1) |
+| 2.25 | 2026-12-27 | Pasquale Ruotolo | `MIGRATE_ON_START` (§ 9); elenco dei fuochi paginato prima dei join |

@@ -36,6 +36,9 @@ services:
       - FILTERS_CACHE_TTL=${FILTERS_CACHE_TTL:-}
       - EXPORT_MAX_ROWS=${EXPORT_MAX_ROWS:-}
       - DB_QUERY_TIMEOUT=${DB_QUERY_TIMEOUT:-}
+      # "false" se l'utente del database non puo' creare tabelle: le migrazioni
+      # le applica la CI. Vedi docs/guides.md, §3.3.
+      - MIGRATE_ON_START=${MIGRATE_ON_START:-true}
       # Il database e' comune a Vercel: l'invalidazione delle cache passa da
       # li'. I rate limit restano in memoria perche' il container e' uno solo;
       # con piu' repliche serve "mysql". Vedi docs/portabilita.md, §4.

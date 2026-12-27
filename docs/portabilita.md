@@ -6,7 +6,7 @@
 |---|---|
 | Identificativo | `CAT-DOC-07` |
 | Titolo | Portabilità del portale Catasto fiorentino del 1427/30 e trasferimento sui server di un ateneo |
-| Versione | 1.1 |
+| Versione | 1.2 |
 | Data | 2026-12-27 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -134,10 +134,10 @@ Non servono servizi aggiuntivi (Redis o simili): lo stato condiviso usa il datab
 
 ## 6. Trasferimento dei dati
 
-1. Fare il dump di TiDB, con le tabelle applicative (`segnalazioni`, `fuoco_segnature`, `traduzioni_lookup`, `luoghi_geo`, `schema_migrations`) e il loro contenuto, come in [Installazione e deployment](guides.md), §3.7.
+1. Fare il dump di TiDB, con le tabelle applicative (`segnalazioni`, `fuoco_segnature`, `traduzioni_lookup`, `luoghi_geo`, `schema_migrations`) e il loro contenuto, come in [Installazione e deployment](guides.md), §3.8.
 2. Importarlo nel database dell'ateneo con `--default-character-set=utf8mb4`.
 3. Avviare il portale: le migrazioni mancanti vengono applicate da sole.
-4. Confrontare il numero di righe delle tabelle principali con il server di partenza, come in [Installazione e deployment](guides.md), §3.7, poi eseguire le verifiche del §3.4 e `GET /health/ready`.
+4. Confrontare il numero di righe delle tabelle principali con il server di partenza, poi eseguire le verifiche di [Installazione e deployment](guides.md), §3.4, e `GET /health/ready`.
 5. Durante il passaggio sospendere la moderazione: le segnalazioni accettate sul server vecchio dopo il dump andrebbero perse.
 
 Il dump contiene dati personali (hash degli IP, email facoltative dei segnalatori): va trasferito su un canale cifrato e cancellato dopo l'import.
@@ -150,3 +150,4 @@ Il dump contiene dati personali (hash degli IP, email facoltative dei segnalator
 |---|---|---|---|
 | 1.0 | 2026-11-01 | Pasquale Ruotolo | Prima emissione |
 | 1.1 | 2026-12-27 | Pasquale Ruotolo | TiDB come database di produzione unico (§2, §4, §6) |
+| 1.2 | 2026-12-27 | Pasquale Ruotolo | Riferimenti alla guida di installazione aggiornati (§6) |

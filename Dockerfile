@@ -66,4 +66,6 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
 # Applichiamo le migrazioni mancanti e avviamo il server: senza le tabelle
 # applicative la ricerca fallisce. Se una migrazione fallisce il container si
 # ferma (e il compose lo riavvia) invece di servire un'API rotta.
-CMD ["sh", "-c", "node backend-catasto/dist/scripts/migrate.js && exec node backend-catasto/dist/server.js"]
+# MIGRATE_ON_START=false le salta: serve quando l'utente del database non puo'
+# creare tabelle e le migrazioni le applica la CI.
+CMD ["sh", "-c", "if [ \"$MIGRATE_ON_START\" != false ]; then node backend-catasto/dist/scripts/migrate.js || exit 1; fi; exec node backend-catasto/dist/server.js"]

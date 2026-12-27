@@ -1,6 +1,7 @@
 {
   "installCommand": "cd .. && npm ci",
   "buildCommand": "npm run build",
+  "regions": ["fra1"],
   "rewrites": [
     {
       "source": "/api/(.*)",
