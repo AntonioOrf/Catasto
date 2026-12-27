@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import pool from "../config/db.js";
-import { isSharedStateMysql } from "../config/shared-state.js";
+import { isCacheShared } from "../config/shared-state.js";
 import { CommonModel } from "../models/common.model.js";
 import { TraduzioniModel } from "../models/traduzioni.model.js";
 import { CatastoService } from "./catasto.service.js";
@@ -12,7 +12,7 @@ import { StatsService } from "./stats.service.js";
  * statistiche e mappa) anche quando girano più istanze del backend.
  *
  * POST /api/filters/cache/invalidate arriva a una sola istanza: con
- * `SHARED_STATE=mysql` quella incrementa la "generazione" in
+ * `SHARED_STATE=cache` o `mysql` quella incrementa la "generazione" in
  * `cache_generazioni` (migrazione 005), e ogni istanza, al più una volta ogni
  * SYNC_INTERVAL_MS, la rilegge e svuota le proprie cache se è cambiata. Il
  * controllo è pigro (fatto da una richiesta /api, non da un timer): funziona
@@ -45,7 +45,7 @@ async function readGeneration(): Promise<number> {
  */
 export async function invalidateCaches(): Promise<void> {
   clearLocalCaches();
-  if (!isSharedStateMysql()) return;
+  if (!isCacheShared()) return;
   await pool.query(
     `INSERT INTO cache_generazioni (nome, generazione) VALUES (?, 1)
      ON DUPLICATE KEY UPDATE generazione = generazione + 1`,

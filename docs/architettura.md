@@ -5,8 +5,8 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-02` |
-| Versione | 2.2 |
-| Data | 2026-12-23 |
+| Versione | 2.3 |
+| Data | 2026-12-27 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
 | Responsabili | Antonio Orfitelli, Pasquale Ruotolo |
@@ -35,10 +35,10 @@ flowchart LR
     subgraph Server["Server (docker compose)"]
       direction LR
       A["catasto-app<br/>Node 20 / Express :3005 → host :1427<br/>sito statico + API"]
-      D[("catasto-db<br/>MySQL 8 :3306<br/>(solo 127.0.0.1)")]
     end
 
     subgraph Esterni["Servizi esterni"]
+      D[("TiDB Cloud :4000 (TLS)<br/>comune a Vercel")]
       I["Portale Archivi Nazionali / ASFi<br/>manifest e immagini IIIF"]
       F["FormSubmit<br/>email alla redazione"]
     end
@@ -53,7 +53,7 @@ flowchart LR
 
 - Un'unica immagine: lo stesso processo Express serve la build del frontend e l'API. Sito e API hanno la stessa origine, quindi la CSP è `connect-src 'self'` e non ci sono problemi di CORS.
 - Il backend scarica dall'Archivio di Stato di Firenze (ASFi) solo il **manifest** del volume; le **immagini** delle carte le carica direttamente il browser dal server IIIF.
-- Il database è esposto solo su loopback: dall'esterno si raggiunge unicamente la porta 1427, da porre dietro un terminatore TLS.
+- Il database è uno solo, TiDB Cloud, comune al server Docker e a Vercel. Il server espone unicamente la porta 1427, da porre dietro un terminatore TLS.
 
 ### 2.2 Monorepo
 
@@ -209,8 +209,7 @@ flowchart LR
 
 | Servizio | Immagine | Porta host | Note |
 |---|---|---|---|
-| `catasto-db` | `mysql:8.0` | `127.0.0.1:3306` | Dati in `./mysql_data` (bind mount), import iniziale da `./init/Catasto.sql` |
-| `catasto-app` | `ipavon/catasto1427` | `1427` | Parte quando il DB è `healthy`; sito statico e API dallo stesso processo |
+| `catasto-app` | `ipavon/catasto1427` | `1427` | Database esterno (TiDB); sito statico e API dallo stesso processo |
 
 ### 4.3 Sicurezza, in sintesi
 
@@ -238,3 +237,4 @@ flowchart LR
 | 2.0 | 2026-10-29 | Pasquale Ruotolo | Riscrittura secondo CAT-DOC-00 e traduzione inglese |
 | 2.1 | 2026-11-01 | Pasquale Ruotolo | Immagine Docker unica (`catasto-app`) al posto di backend e nginx; backend anche come Vercel Function |
 | 2.2 | 2026-12-23 | Antonio Orfitelli | Voce «Età» nel glossario |
+| 2.3 | 2026-12-27 | Pasquale Ruotolo | Database unico su TiDB, comune a Docker e Vercel (§2.1, §4.2) |

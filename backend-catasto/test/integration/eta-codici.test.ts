@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import type { PoolConnection } from "mysql2/promise";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pool from "../../src/config/db.js";
+import { nascondiConTemporanea } from "./tabelle-temporanee.js";
 import { normalizeLabel } from "../../src/models/traduzioni.model.js";
 
 const MIGRAZIONI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../migrations");
@@ -40,8 +41,7 @@ describe("migrazione 014: codici speciali delle età ed etichette", () => {
     statements = await leggi("014_eta_codici_speciali.sql");
     db = await pool.getConnection();
     for (const t of TABELLE) {
-      await db.query(`CREATE TEMPORARY TABLE ${t}_prova LIKE ${t}`);
-      await db.query(`ALTER TABLE ${t}_prova RENAME TO ${t}`);
+      await nascondiConTemporanea(db, t);
     }
     await db.query("INSERT INTO parenti (ID_FUOCO, Eta) VALUES (1, 78), (1, 79), (1, 80), (1, 81), (1, 88), (1, 89), (1, 90), (1, 91), (1, 99), (1, 1), (1, NULL)");
     await db.query(`INSERT INTO mestieri VALUES (8, '"Messere"" (titolo non precisato)"'), (13, 'Lavoratori dell''amminstrazione comunale'),

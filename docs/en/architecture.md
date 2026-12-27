@@ -5,8 +5,8 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-02` |
-| Version | 2.2 |
-| Date | 2026-12-23 |
+| Version | 2.3 |
+| Date | 2026-12-27 |
 | Status | Approved |
 | Classification | Public |
 | Owners | Antonio Orfitelli, Pasquale Ruotolo |
@@ -35,10 +35,10 @@ flowchart LR
     subgraph Server["Server (docker compose)"]
       direction LR
       A["catasto-app<br/>Node 20 / Express :3005 → host :1427<br/>static site + API"]
-      D[("catasto-db<br/>MySQL 8 :3306<br/>(127.0.0.1 only)")]
     end
 
     subgraph External["External services"]
+      D[("TiDB Cloud :4000 (TLS)<br/>shared with Vercel")]
       I["Portale Archivi Nazionali / ASFi<br/>IIIF manifests and images"]
       F["FormSubmit<br/>email to the editors"]
     end
@@ -53,7 +53,7 @@ flowchart LR
 
 - A single image: the same Express process serves the frontend build and the API. Site and API share the same origin, so the CSP is `connect-src 'self'` and there are no CORS issues.
 - The backend downloads only the volume **manifest** from the Archivio di Stato di Firenze (ASFi, the State Archive of Florence); the browser loads the folio **images** directly from the IIIF server.
-- The database is exposed on loopback only: from outside, only port 1427 is reachable, to be placed behind a TLS terminator.
+- There is a single database, TiDB Cloud, shared by the Docker server and Vercel. The server exposes only port 1427, to be placed behind a TLS terminator.
 
 ### 2.2 Monorepo
 
@@ -209,8 +209,7 @@ flowchart LR
 
 | Service | Image | Host port | Notes |
 |---|---|---|---|
-| `catasto-db` | `mysql:8.0` | `127.0.0.1:3306` | Data in `./mysql_data` (bind mount), initial import from `./init/Catasto.sql` |
-| `catasto-app` | `ipavon/catasto1427` | `1427` | Starts when the DB is `healthy`; static site and API from the same process |
+| `catasto-app` | `ipavon/catasto1427` | `1427` | External database (TiDB); static site and API from the same process |
 
 ### 4.3 Security at a glance
 
@@ -238,3 +237,4 @@ flowchart LR
 | 2.0 | 2026-10-29 | Pasquale Ruotolo | Rewritten according to CAT-DOC-00; English translation |
 | 2.1 | 2026-11-01 | Pasquale Ruotolo | Single Docker image (`catasto-app`) replacing backend and nginx; backend also as a Vercel Function |
 | 2.2 | 2026-12-23 | Antonio Orfitelli | "Age" entry in the glossary |
+| 2.3 | 2026-12-27 | Pasquale Ruotolo | Single TiDB database, shared by Docker and Vercel (§2.1, §4.2) |

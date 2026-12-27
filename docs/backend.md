@@ -5,8 +5,8 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-03` |
-| Versione | 2.23 |
-| Data | 2026-12-26 |
+| Versione | 2.24 |
+| Data | 2026-12-27 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
 | Responsabili | Antonio Orfitelli, Pasquale Ruotolo |
@@ -235,7 +235,7 @@ Tutti gli endpoint di lettura accettano `?lang=en` (anche `POST /api/catasto/que
 | `segnalazioneLimiter` | `POST /api/segnalazioni` | 5 / ora / IP, più 10 / ora per hash IP salvato nel DB |
 | `adminLimiter` | rotte admin e moderazione | 100 richieste **fallite** / 15 min / IP |
 
-Tutti i limiter sono creati da `createLimiter` (`src/utils/rate-limit.ts`). Con `SHARED_STATE` vuota i contatori sono in memoria: valgono per processo e si azzerano al riavvio. Con `SHARED_STATE=mysql` stanno nella tabella `rate_limit_hits` (migrazione 005) e valgono per tutte le istanze del backend, con l'orario calcolato dal database; se il database non risponde la richiesta passa senza conteggio. Dietro un proxy impostare `TRUST_PROXY` (vedi [variabili](#9-variabili-dambiente)), altrimenti tutte le richieste risultano dallo stesso IP.
+Tutti i limiter sono creati da `createLimiter` (`src/utils/rate-limit.ts`). Con `SHARED_STATE` vuota o `cache` i contatori sono in memoria: valgono per processo e si azzerano al riavvio. Con `SHARED_STATE=mysql` stanno nella tabella `rate_limit_hits` (migrazione 005) e valgono per tutte le istanze del backend, con l'orario calcolato dal database; se il database non risponde la richiesta passa senza conteggio. Dietro un proxy impostare `TRUST_PROXY` (vedi [variabili](#9-variabili-dambiente)), altrimenti tutte le richieste risultano dallo stesso IP.
 
 ### 4.4 Paginazione e ordinamento
 
@@ -447,7 +447,7 @@ Un fuoco inesistente restituisce `[]`.
 
 Rotta admin (header `Authorization: Bearer <ADMIN_TOKEN>`, stesso `adminLimiter` delle altre). Svuota le cache delle opzioni dei filtri, delle traduzioni, dei manifest IIIF, delle statistiche e della mappa: la richiesta successiva le rilegge dal DB. Serve dopo un reimport del dump o un import di traduzioni, per non aspettare la scadenza (`FILTERS_CACHE_TTL`, di default un'ora) né riavviare il backend.
 
-Con `SHARED_STATE=mysql` la richiesta arriva a una sola istanza, che incrementa la generazione in `cache_generazioni`; le altre la rileggono al più ogni 30 secondi, alla prima richiesta `/api`, e svuotano le proprie cache se è cambiata (`src/services/cache-sync.service.ts`). Il controllo è legato alle richieste e non a un timer, quindi funziona anche su Vercel.
+Con `SHARED_STATE=cache` o `mysql` la richiesta arriva a una sola istanza, che incrementa la generazione in `cache_generazioni`; le altre la rileggono al più ogni 30 secondi, alla prima richiesta `/api`, e svuotano le proprie cache se è cambiata (`src/services/cache-sync.service.ts`). Il controllo è legato alle richieste e non a un timer, quindi funziona anche su Vercel.
 
 ```bash
 curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" https://catasto.example.org/api/filters/cache/invalidate
@@ -858,7 +858,7 @@ La migrazione `026` corregge il fuoco 55915 (Montagna di Pistoia, Com. Piteglio,
 | `PUBLIC_API_URL` | origin del sito | Base di `/api` nei link, se diversa dal sito |
 | `EXPORT_MAX_ROWS` | `100000` | Numero massimo di fuochi di un export; oltre, `400` con un messaggio |
 | `FILTERS_CACHE_TTL` | `3600` | Durata in secondi della cache delle opzioni dei filtri; `0` = senza scadenza. Per svuotarla subito: `POST /api/filters/cache/invalidate` |
-| `SHARED_STATE` | vuota = `memory` | `mysql` quando più istanze servono il portale: rate limit e invalidazione delle cache passano dal database (§4.3, §4.15). Un valore diverso da `memory`/`mysql` blocca l'avvio |
+| `SHARED_STATE` | vuota = `memory` | Che cosa passa dal database: `cache` l'invalidazione delle cache (una sola istanza, ma database comune a un altro sito), `mysql` anche i rate limit (più istanze) (§4.3, §4.15). Un valore diverso da `memory`/`cache`/`mysql` blocca l'avvio |
 | `MIGRATION_LOCK_TIMEOUT` | `300` | Secondi di attesa del lock delle migrazioni (§8) |
 
 Esempio completo per la produzione, con valori fittizi: [`.env.prod.example`](../.env.prod.example).
@@ -878,7 +878,7 @@ Esempio completo per la produzione, con valori fittizi: [`.env.prod.example`](..
 | `npm run db:migrate:prod` | migrazioni dalla build |
 | `npm run db:export-traduzioni [-- file.csv]` | CSV dei valori di lookup senza traduzione inglese |
 | `npm run db:import-traduzioni -- file.csv` | importa il CSV compilato in `traduzioni_lookup` |
-| `npm run db:export-luoghi [-- file.csv]` | CSV dei luoghi (`id_registrazione`) con nomi non uniti, codici originali di `t_mappa_conversione`, numero di fuochi e avvisi sulle anomalie (§ 11.1), per la localizzazione sulla mappa |
+| `npm run db:export-luoghi [-- file.csv]` | CSV dei luoghi (`id_registrazione`) con nomi non uniti, codici originali della fonte, numero di fuochi e avvisi sulle anomalie (§ 11.1), per la localizzazione sulla mappa |
 | `npm run db:import-luoghi -- file.csv [--automatico] [--sql]` | Importa in `luoghi_geo` le coordinate dei luoghi (§ 11.4) |
 | `npm run repetti:luoghi -- <cartella repetti_data> [file.csv]` | CSV dei luoghi del Dizionario del Repetti con attributi e coordinate, note o calcolate dalla distanza (§ 11.2); non usa il database |
 | `npm run toponimi:punti -- RETORE.dbf punti.csv [wikidata.csv]` | CSV dei toponimi georeferenziati di RETORE e delle chiese di Wikidata (§ 11.3); non usa il database |
@@ -886,7 +886,7 @@ Esempio completo per la produzione, con valori fittizi: [`.env.prod.example`](..
 | `npm run repetti:differenze -- prima.csv dopo.csv [file.csv]` | Luoghi che cambiano fra due abbinamenti, dai più spostati (§ 11.3); non usa il database |
 | `npm run lint` | ESLint, con la configurazione condivisa `eslint.config.base.mjs` della root |
 | `npm test` | test unitari (`vitest run`, database simulato) |
-| `npm run test:integration` | test di integrazione su un MySQL vero (vedi sotto) |
+| `npm run test:integration` | test di integrazione su un MySQL o TiDB vero (vedi sotto) |
 
 ### 10.2 Test unitari
 
@@ -894,7 +894,7 @@ I **test unitari** (vitest, database sempre simulato) coprono query builder semp
 
 ### 10.3 Test di integrazione
 
-I **test di integrazione** (`test/integration/`) eseguono le query compilate su MySQL 8: il setup cancella tutte le tabelle del database indicato, carica il dump di prova `test/fixtures/catasto-fixture.sql` (pochi fuochi scelti per i casi limite) e applica le migrazioni con lo stesso runner della produzione. Il database si indica **solo** con variabili `TEST_DB_*`, mai con le `DB_*` del backend, e il nome deve contenere `test`:
+I **test di integrazione** (`test/integration/`) eseguono le query compilate su un database vero, MySQL 8 o TiDB: il setup cancella tutte le tabelle del database indicato, carica il dump di prova `test/fixtures/catasto-fixture.sql` (pochi fuochi scelti per i casi limite) e applica le migrazioni con lo stesso runner della produzione. Il database si indica **solo** con variabili `TEST_DB_*`, mai con le `DB_*` del backend, e il nome deve contenere `test`:
 
 ```bash
 # backend-catasto/.env.test (ignorato da git)
@@ -914,7 +914,7 @@ I test di `segnalazioni.test.ts` creano una segnalazione di localizzazione su un
 
 `posizione-porte-prato.test.ts` esegue la `021` allo stesso modo e controlla che si spostino solo le otto porte di Prato, ognuna su un punto suo. `posizione-contado-prato.test.ts` fa lo stesso con la `022` e i suoi 22 luoghi, e controlla che sul punto della città non ne resti nessuno. `posizione-tutto-il-contado.test.ts` esegue la `023` dopo tutte le precedenti e controlla i 238 luoghi, le loro certezze, quelli letti su CASTORE e i pochi punti condivisi. `posizione-firenze-san-miniato.test.ts` esegue la `024` e controlla i suoi 27 luoghi: gli otto popoli fuori delle mura lasciano il punto della città, ognuno per la sua porta.
 
-In CI girano in un job dedicato con il servizio `mysql:8.0` di GitHub Actions.
+In CI girano in due job, uno con il servizio `mysql:8.0` e uno con `pingcap/tidb`, il database di produzione. Un test che ha bisogno di una tabella temporanea usa `nascondiConTemporanea` (`tabelle-temporanee.ts`): TiDB non accetta `ALTER TABLE` su quelle temporanee.
 
 ---
 
@@ -933,10 +933,10 @@ La mappa usa come luogo l'`id_registrazione` (combinazione completa serie/quarti
 | Avviso | Luoghi | Fuochi | Descrizione e trattamento |
 |---|---|---|---|
 | `quartiere_mancante` | 0 | 0 | Serie 1: prima della `012` i gonfaloni di Santo Spirito (Nicchio, Ferza, Drago verde) avevano `id_quartiere` NULL. |
-| `codici_originali_incoerenti` | 15 | 1.651 | In `t_mappa_conversione` la serie originale non è quella del luogo: righe slittate ai confini fra serie. I codici originali di questi luoghi non vanno usati per collegare fonti esterne; la localizzazione usa i nomi. |
-| `codici_originali_assenti` | 8 | 1.881 | Luoghi aggiunti dopo la conversione (id 1749–1756, fra cui la Città di Arezzo e il gonfalone Scala del 1427). Nessun effetto sulla mappa. |
 | `luogo_aggregato` | 15 | 3.125 | Né piviere né popolo (Cortona, Arezzo, Montepulciano, parte di San Gimignano e Colle): tutti i fuochi cadono su un punto unico, da dichiarare nella scheda del luogo. |
-| `senza_fuochi` | 16 | 0 | Luoghi senza fuochi registrati: la mappa non li mostra. |
+| `senza_fuochi` | 16 | 0 | Luoghi senza fuochi registrati: la mappa non li mostra e i codici originali sono vuoti. |
+
+I codici originali (`old_*`) vengono dai fuochi, che per ogni luogo hanno tutti gli stessi. Non si usa `t_mappa_conversione`: è slittata e per 514 luoghi su 1.740 dà codici diversi.
 
 Altra anomalia nota, senza avviso per riga: `t_quartieri` contiene doppioni (4 e 5 Santo Spirito, 2 e 6 Santa Maria Novella), irrilevanti per la mappa perché l'unità è `id_registrazione`.
 
@@ -1096,3 +1096,4 @@ L'import è transazionale e rifiuta il file intero se una riga è incoerente (ce
 | 2.21 | 2026-12-26 | Antonio Orfitelli | Mappa: `bocche` accanto a `fuochi` in ogni totale (§ 4.18) |
 | 2.22 | 2026-12-26 | Antonio Orfitelli | Brunellesco, nome tagliato a 10 lettere in tre fuochi: migrazione `025` (§ 8.2), test (§ 10.3) |
 | 2.23 | 2026-12-26 | Antonio Orfitelli | Giovanni Antellini, trascritto Rutellini nel fuoco 55915: migrazione `026` (§ 8.3), test (§ 10.3) |
+| 2.24 | 2026-12-27 | Pasquale Ruotolo | Test di integrazione anche su TiDB (§ 10.3); `SHARED_STATE=cache` (§ 4.3, § 4.15); parenti nell'ordine della fonte, `N_Parenti`, in scheda ed export; codici originali dei luoghi presi dai fuochi (§ 11.1) |

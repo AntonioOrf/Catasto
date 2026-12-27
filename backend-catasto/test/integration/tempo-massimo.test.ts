@@ -4,8 +4,12 @@ import pool from "../../src/config/db.js";
 import { DEFAULT_QUERY_TIMEOUT_S, isQueryTimeout } from "../../src/config/query-timeout.js";
 import { FuocoModel } from "../../src/models/fuoco.model.js";
 
-/** Prodotto cartesiano enorme: senza limite non finirebbe mai. */
-const PESANTE = `SELECT COUNT(*) FROM ${Array.from({ length: 15 }, (_, i) => `parenti p${i}`).join(", ")} WHERE RAND() > 2`;
+/**
+ * Prodotto cartesiano enorme: senza limite non finirebbe mai. La condizione
+ * unisce la prima e l'ultima tabella, così il database non può scartarla prima
+ * (TiDB riconosce subito che `RAND() > 2` è falsa).
+ */
+const PESANTE = `SELECT COUNT(*) FROM ${Array.from({ length: 15 }, (_, i) => `parenti p${i}`).join(", ")} WHERE p0.ID_Parente * RAND() > p14.ID_Parente * 1000`;
 
 afterAll(() => pool.end());
 

@@ -6,8 +6,8 @@
 |---|---|
 | Identificativo | `CAT-DOC-07` |
 | Titolo | Portabilità del portale Catasto fiorentino del 1427/30 e trasferimento sui server di un ateneo |
-| Versione | 1.0 |
-| Data | 2026-11-01 |
+| Versione | 1.1 |
+| Data | 2026-12-27 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
 | Responsabili | Antonio Orfitelli, Pasquale Ruotolo |
@@ -31,7 +31,7 @@ Il portale è **un solo processo Node.js** che serve sia il sito sia l'API, più
 |---|---|
 | Esecuzione | Immagine Docker `ipavon/catasto1427` (Node 20 Alpine, utente non privilegiato `1000`), oppure Node.js ≥ 20 senza container |
 | Porta | Una porta HTTP interna (`PORT`, default `3005`); HTTPS lo fornisce il proxy davanti |
-| Database | MySQL 8 (testato) o TiDB (in uso su Vercel); MariaDB da verificare (§3.5). Circa 61.000 fuochi e 270.000 parenti |
+| Database | TiDB (in produzione) o MySQL 8, entrambi provati dalla CI; MariaDB da verificare (§3.5). Circa 61.000 fuochi e 270.000 parenti |
 | Filesystem | Sola lettura: nessuna scrittura durante il funzionamento |
 | Rete in uscita | `public-api.prod.os01.ocp.cineca.it` (manifest IIIF del Portale Archivi Nazionali, interrogato dal backend); `formsubmit.co` (email delle segnalazioni, facoltativo). Le immagini delle carte le scarica direttamente il browser dell'utente |
 | Risorse indicative | 0,1–0,5 CPU, 256 MB di RAM a riposo, fino a 1 GB durante gli export Excel più grandi |
@@ -51,7 +51,6 @@ Il portale è **un solo processo Node.js** che serve sia il sito sia l'API, più
 Frequente sulle distribuzioni Red Hat (RHEL, Rocky, Alma). Lo stesso `docker-compose.yml` funziona con `podman compose` (o `podman-compose`). Differenze da conoscere:
 
 - le immagini vanno indicate con il registro completo se l'ateneo non ha `docker.io` tra i registri di ricerca (`docker.io/ipavon/catasto1427:latest`, `docker.io/library/mysql:8.0`);
-- con SELinux attivo i volumi montati richiedono il suffisso `:Z` (`./mysql_data:/var/lib/mysql:Z`);
 - per l'avvio automatico al boot si usa un'unità systemd generata da Podman (Quadlet o `podman generate systemd`) invece di `restart: always`.
 
 ### 3.3 Kubernetes o OpenShift
@@ -105,15 +104,15 @@ Il nome del database di prova deve contenere `test`: il setup lo svuota.
 
 ## 4. Più istanze
 
-Con una sola istanza (Docker Compose, una VM) non serve nulla. Quando il portale gira su più istanze dietro un bilanciatore (repliche di Kubernetes, più VM, Vercel) bisogna impostare `SHARED_STATE=mysql`:
+Con una sola istanza e un database proprio non serve nulla. Quando il portale gira su più istanze dietro un bilanciatore (repliche di Kubernetes, più VM, Vercel), bisogna impostare `SHARED_STATE=mysql`. Un sito con una sola istanza che divide il database con un altro (il server Docker con Vercel) usa invece `SHARED_STATE=cache`: condivide l'invalidazione delle cache e tiene in memoria i rate limit, risparmiando fino a quattro query per richiesta.
 
-| Aspetto | Con `SHARED_STATE` vuota | Con `SHARED_STATE=mysql` |
-|---|---|---|
-| Rate limit | Contatori per istanza: con N istanze il limite reale è N volte quello dichiarato | Contatori nella tabella `rate_limit_hits`, comuni a tutte le istanze |
-| `POST /api/filters/cache/invalidate` | Svuota la cache della sola istanza che riceve la richiesta | Le altre istanze si allineano entro 30 secondi |
-| Migrazioni all'avvio | Lock MySQL in ogni caso: le istanze avviate insieme non si ostacolano | Uguale |
+| Aspetto | Vuota | `cache` | `mysql` |
+|---|---|---|---|
+| Rate limit | Contatori per istanza: con N istanze il limite reale è N volte quello dichiarato | Come vuota | Contatori nella tabella `rate_limit_hits`, comuni a tutte le istanze |
+| `POST /api/filters/cache/invalidate` | Svuota la cache della sola istanza che riceve la richiesta | Le altre istanze si allineano entro 30 secondi | Come `cache` |
+| Migrazioni all'avvio | Lock MySQL in ogni caso: le istanze avviate insieme non si ostacolano | Uguale | Uguale |
 
-Non servono servizi aggiuntivi (Redis o simili): lo stato condiviso usa il database del portale, con qualche scrittura in più per ogni richiesta `/api`. Il funzionamento è descritto in [Backend e API](backend.md), §4.3, §4.15 e §8.
+Non servono servizi aggiuntivi (Redis o simili): lo stato condiviso usa il database del portale, con qualche scrittura in più per ogni richiesta `/api` se vale `mysql`. Il funzionamento è descritto in [Backend e API](backend.md), §4.3, §4.15 e §8.
 
 ---
 
@@ -135,11 +134,7 @@ Non servono servizi aggiuntivi (Redis o simili): lo stato condiviso usa il datab
 
 ## 6. Trasferimento dei dati
 
-1. Sul server attuale fare il dump del database, con le tabelle applicative (`segnalazioni`, `fuoco_segnature`, `traduzioni_lookup`, `luoghi_geo`, `schema_migrations`) e il loro contenuto:
-   ```bash
-   docker compose exec -T db sh -c 'mysqldump -u root -p"$MYSQL_ROOT_PASSWORD" --single-transaction --no-tablespaces --default-character-set=utf8mb4 "$MYSQL_DATABASE"' > catasto-$(date +%F).sql
-   ```
-   Il file deve terminare con `-- Dump completed`. Se la produzione usa TiDB, il dump si fa da lì come in [Installazione e deployment](guides.md), §3.7.
+1. Fare il dump di TiDB, con le tabelle applicative (`segnalazioni`, `fuoco_segnature`, `traduzioni_lookup`, `luoghi_geo`, `schema_migrations`) e il loro contenuto, come in [Installazione e deployment](guides.md), §3.7.
 2. Importarlo nel database dell'ateneo con `--default-character-set=utf8mb4`.
 3. Avviare il portale: le migrazioni mancanti vengono applicate da sole.
 4. Confrontare il numero di righe delle tabelle principali con il server di partenza, come in [Installazione e deployment](guides.md), §3.7, poi eseguire le verifiche del §3.4 e `GET /health/ready`.
@@ -154,3 +149,4 @@ Il dump contiene dati personali (hash degli IP, email facoltative dei segnalator
 | Versione | Data | Autore | Descrizione |
 |---|---|---|---|
 | 1.0 | 2026-11-01 | Pasquale Ruotolo | Prima emissione |
+| 1.1 | 2026-12-27 | Pasquale Ruotolo | TiDB come database di produzione unico (§2, §4, §6) |

@@ -81,8 +81,9 @@ describe("export CSV", () => {
     expect(header.slice(0, 2)).toEqual(["ID fuoco", "Nome fuoco"]);
     expect(data).toHaveLength(4);
     expect(new Set(data.map((r) => r[0]))).toEqual(new Set(["1"]));
-    // Età 0: un neonato, non un dato mancante.
-    expect(data.map((r) => r[header.indexOf("Età")])).toContain("0");
+    // Nell'ordine della fonte (N_Parenti), non d'inserimento. Età 0: un
+    // neonato, non un dato mancante.
+    expect(data.map((r) => r[header.indexOf("Età")])).toEqual(["45", "38", "12", "0"]);
   });
 
   it("in inglese intestazioni e lookup sono tradotti", async () => {

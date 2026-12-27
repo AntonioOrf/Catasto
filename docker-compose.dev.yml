@@ -1,0 +1,31 @@
+# MySQL per lo sviluppo, separato dal database di produzione:
+#   docker compose -f docker-compose.dev.yml up -d
+# In backend-catasto/.env: DB_HOST=127.0.0.1, DB_PORT=3306, DB_SSL=false e
+# utente, password e nome "catasto". Al primo avvio importa init/Catasto.sql,
+# se c'e'; poi npm run db:migrate -w catasto-backend.
+name: catasto-dev
+
+services:
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: catasto
+      MYSQL_USER: catasto
+      MYSQL_PASSWORD: catasto
+    # Solo loopback: Docker scavalca il firewall dell'host.
+    ports:
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - dati:/var/lib/mysql
+      - ./init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # 127.0.0.1 e non localhost: durante l'import iniziale MySQL ascolta solo
+      # sul socket e risulterebbe pronto troppo presto.
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-proot"]
+      timeout: 10s
+      retries: 60
+      interval: 10s
+
+volumes:
+  dati:
