@@ -9,7 +9,7 @@ describe("GlossaryTerm", () => {
     renderWithProviders(<GlossaryTerm id="imponibile" />);
     const button = screen.getByRole("button", { name: "Che cos'è: Imponibile?" });
     const description = document.getElementById(button.getAttribute("aria-describedby")!);
-    expect(description?.textContent).toBe("Base tassabile risultante.");
+    expect(description?.textContent).toBe("Il patrimonio del fuoco (Fortune) meno le deduzioni.");
     expect(button.getAttribute("aria-expanded")).toBe("false");
   });
 
@@ -35,7 +35,7 @@ describe("GlossaryTerm", () => {
     );
     const button = screen.getByRole("button", { name: /Fuoco/ });
     fireEvent.click(button);
-    expect(screen.getByText("Nucleo familiare censito: l'unità del catasto, intestata al capofamiglia.", { selector: "p" })).toBeTruthy();
+    expect(screen.getByText("Il contribuente e i familiari registrati con lui: l'unità su cui si calcolava l'imposta.", { selector: "p" })).toBeTruthy();
     fireEvent.click(button);
     expect(button.getAttribute("aria-expanded")).toBe("false");
     expect(rowClicks).toBe(0);

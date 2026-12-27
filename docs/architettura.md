@@ -5,7 +5,7 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-02` |
-| Versione | 2.5 |
+| Versione | 2.6 |
 | Data | 2026-12-27 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -196,22 +196,69 @@ I tipi delle colonne del dump sono indicativi (dedotti dalle query); fanno fede 
 
 ### 3.4 Glossario
 
-Questa tabella è la fonte delle definizioni mostrate nel portale (suggerimenti accanto alle etichette e pagina `/glossario`, dati in `frontend-catasto/src/i18n/glossary.ts`): una modifica qui va riportata lì, e viceversa. Gli equivalenti inglesi sono fissati nella terminologia controllata dello [standard documentale](standard-documentale.md#6-terminologia-controllata--controlled-terminology).
+Questa tabella è la fonte delle definizioni mostrate nel portale (suggerimenti accanto alle etichette e pagina `/glossario`, dati in `frontend-catasto/src/i18n/glossary.ts`): una modifica qui va riportata lì, e viceversa. Gli equivalenti inglesi sono fissati nella terminologia controllata dello [standard documentale](standard-documentale.md#6-terminologia-controllata--controlled-terminology). Le definizioni vengono dal codice dei dati ACRH (§ 5) e dal codebook dell'Online Catasto della Brown University; `Fortune_Fuoco` contiene il totale (colonna `TOTAL` della fonte) e `Imponibile_Fuoco` il totale meno le deduzioni (colonna `FORTUNE`), come nel fuoco di Filippo Brunelleschi (vol. 79, c. 219): 56 di credito + 1.226 ai Monti = 1.282 di Fortune; 1.282 − 69 di deduzioni = 1.213 di imponibile.
+
+**La fonte e i documenti**
 
 | Termine | Significato |
 |---|---|
-| **Fuoco** | Nucleo familiare censito: l'unità del catasto, intestata al capofamiglia |
-| **Portata** | Dichiarazione presentata dal contribuente; la sua segnatura non è nei dati ACRH e viene raccolta con le segnalazioni |
-| **Campione** | Registro ufficiale redatto dagli ufficiali del catasto: `Volume_Fuoco` / `Foglio_Fuoco` si riferiscono a questo |
-| **Carta (c.)** | Foglio del registro, con recto (`r`) e verso (`v`) |
-| **Fortune / Credito / Credito ai Monti** | Componenti del patrimonio in fiorini (beni, crediti privati, crediti sul debito pubblico) |
-| **Deduzioni** | Detrazioni (bocche a carico, debiti, abitazione) |
-| **Imponibile** | Base tassabile risultante |
-| **Età** | In anni compiuti: 0 è un bambino sotto l'anno. Nella fonte 81 vale 79 o 81, 91 vale 89 o 91, 99 vale 99 o più ([Backend](backend.md), § 8.1) |
-| **Serie** | Serie territoriale: città, contado o distretto |
-| **Quartiere / Gonfalone** | Suddivisione urbana di Firenze (Santo Spirito, Santa Croce, Santa Maria Novella, San Giovanni) |
-| **Piviere / Popolo** | Circoscrizioni ecclesiastiche usate come unità territoriali |
-| **ASFi** | Archivio di Stato di Firenze |
+| **Catasto** | Il censimento di persone e beni che Firenze fece nei suoi territori fra il 1427 e il 1430 per calcolare le imposte. Durò più anni, e per questo si scrive «1427/30». |
+| **Portata** | Dichiarazione presentata dal contribuente. La sua segnatura non è nei dati di partenza. La raccogliamo con le segnalazioni degli utenti e la pubblichiamo dopo la verifica della redazione. |
+| **Campione** | Registro in cui gli ufficiali ricopiavano le dichiarazioni e facevano i calcoli dell'imposta. Il volume e la carta indicati per ogni fuoco sono quelli del campione. |
+| **Sommario** | Registro che riassume, per ogni contribuente, il nome, l'imponibile e il numero di bocche. Di alcuni luoghi resta solo il sommario, e l'età delle persone non si conosce. |
+| **Ufficiali del catasto** | Gli incaricati del catasto. A Firenze se ne distinguono tre gruppi: primi, secondi e terzi. I primi ufficiali registrarono la città nel 1427. I secondi aggiunsero altri fuochi nel 1428-1429, i terzi nel 1429-1430. |
+| **Carta (c.)** | Foglio del registro. La faccia davanti è il recto (r), quella dietro il verso (v). Il portale indica la carta in cui comincia la dichiarazione del fuoco. |
+| **Segnatura** | L'indirizzo di un documento in archivio: fondo, volume e carta. Si scrive così: «ASFi, Catasto, 80, c. 12r» (numeri di esempio). |
+| **ASFi** | Archivio di Stato di Firenze. |
+
+**Il fuoco e le persone**
+
+| Termine | Significato |
+|---|---|
+| **Fuoco** | Il contribuente e i familiari registrati con lui: l'unità su cui si calcolava l'imposta. Può comprendere anche chi era assente o viveva altrove. Alcuni fuochi non sono famiglie, ma comunità religiose, confraternite o eredità senza eredi. |
+| **Capofamiglia** | La persona a cui è intestato il fuoco. Quando i capifamiglia sono più di uno, il fuoco porta il nome del primo citato. Nomi e patronimici lunghi sono spesso tagliati a 10 lettere già nei dati di partenza. |
+| **Bocca** | Persona a carico del fuoco, per la quale spettava una detrazione. Ogni bocca valeva 200 fiorini di detrazione a Firenze e 50 a Pisa. Il numero di bocche mostrato dal portale conta tutti i membri registrati, capofamiglia compreso, anche quelli che gli ufficiali non accettarono come bocche. |
+| **Età** | In anni compiuti: 0 è un bambino sotto l'anno. La fonte usa alcuni codici: 81 vale 79 o 81 anni, 91 vale 89 o 91, 99 vale 99 o più. Le età non dichiarate, o ignote nei luoghi noti solo dai sommari, risultano assenti. |
+| **Particolarità** | Una nota della fonte su un fuoco o su una persona. Un fuoco può essere esente da imposta o avere dati incompleti. Una persona può essere a balia, inferma, assente dal territorio, oppure cancellata perché morta o sposata da poco. |
+
+**Il patrimonio**
+
+| Termine | Significato |
+|---|---|
+| **Fiorino (fl.)** | La moneta in cui sono espressi tutti i valori, arrotondati al fiorino. |
+| **Fortune** | Tutto ciò che il fuoco possiede, prima delle deduzioni e senza contare la casa in cui abita. Comprende il credito, il credito ai Monti, le terre e gli altri immobili, gli animali e gli schiavi. |
+| **Credito** | Crediti verso privati e beni mobili: denaro, merci, derrate, investimenti in commerci e botteghe. È compreso in Fortune. |
+| **Credito ai Monti** | Crediti del fuoco verso il Monte, cioè il debito pubblico di Firenze. È compreso in Fortune. |
+| **Deduzioni** | Debiti e oneri che il fisco accettava di togliere dal patrimonio. A Firenze e a Pisa si toglieva anche una somma per ogni bocca. Qui non è contata: i ricercatori l'hanno esclusa per poter confrontare le due città con il resto del territorio. |
+| **Imponibile** | Il patrimonio del fuoco (Fortune) meno le deduzioni. A Firenze e a Pisa la cifra tassata era più bassa, perché si toglieva ancora la detrazione per le bocche. |
+| **Casa** | Dice se il fuoco vive in casa propria, in affitto o ospite di qualcuno. Per alcuni proprietari di Firenze e Pisa manca il campione, e non si sa se il valore della casa sia stato tolto dall'imponibile. |
+| **Bestiame** | Il tipo di animali che il fuoco possiede o tiene in affitto. La fonte distingue i bovini, il bestiame minuto (pecore, capre, maiali) e gli animali da tiro o da soma, senza dire quanti sono. |
+
+**Lavoro e provenienza**
+
+| Termine | Significato |
+|---|---|
+| **Mestiere** | La professione del capofamiglia, quando la fonte la indica. I mestieri vicini stanno in un'unica categoria, come «albergatore, oste, tavernaio». |
+| **Arte** | Corporazione di mestiere, come l'arte della Lana, della Seta o del Cambio. |
+| **Rapporto di mestiere** | Precisa il legame con il mestiere indicato quando il capofamiglia non lo esercita in proprio. Può lavorare per chi lo esercita, averlo abbandonato, oppure essere la vedova o l'orfano di chi lo esercitava. |
+| **Immigrazione** | Dice se il capofamiglia viene da un altro luogo o vive lontano da dove paga le imposte. Comprende anche i forestieri che hanno beni nel territorio fiorentino ma abitano altrove. |
+
+**Il territorio**
+
+| Termine | Significato |
+|---|---|
+| **Serie (territoriale)** | La parte dello Stato fiorentino in cui è registrato il fuoco, come la città di Pisa o il contado di Arezzo. In archivistica «serie» ha un altro significato, che qui non c'entra. |
+| **Contado** | Il territorio soggetto da più tempo a Firenze, fuori dalla città. Anche le città conquistate avevano il proprio: per questo si trovano il contado di Pisa e quello di Arezzo. |
+| **Distretto** | Le città e le terre che Firenze acquisì soprattutto dal Trecento, fuori dal suo contado. |
+| **Quartiere** | Una delle quattro parti in cui erano divisi Firenze e il suo contado. Sono Santo Spirito, Santa Croce, Santa Maria Novella e San Giovanni. Negli altri territori questo campo contiene le divisioni locali: i quartieri di Pisa, le porte di Pistoia, i vicariati. |
+| **Gonfalone** | Divisione della città di Firenze. Ogni quartiere ne aveva quattro, per un totale di sedici. Nel portale si trova nel campo Piviere. |
+| **Piviere** | Il territorio di una pieve, cioè di una chiesa con il battistero. Riunisce più popoli. Per la città di Firenze questo campo contiene il gonfalone, e fuori dal contado fiorentino spesso la podesteria. |
+| **Popolo** | La parrocchia, la più piccola divisione del territorio. Dove non c'erano popoli, il campo contiene comuni, ville o cappelle. Per la città di Firenze il catasto non lo indica. |
+| **Vicariato** | Territorio affidato a un vicario mandato da Firenze. |
+| **Podesteria** | Territorio governato da un podestà in nome del Comune di Firenze. |
+| **Comune** | Centro abitato del contado o del distretto con una certa individualità politica. |
+| **Villa** | La più piccola unità amministrativa, quando non corrisponde a una parrocchia. |
+| **Cappella** | A Pisa e a Pistoia, la più piccola divisione della città. |
 
 ---
 
@@ -247,6 +294,7 @@ flowchart LR
 
 - Herlihy, David, e Christiane Klapisch-Zuber. *Les Toscans et leurs familles. Une étude du catasto florentin de 1427*. Paris: Presses de la Fondation nationale des sciences politiques – Éditions de l'EHESS, 1978.
 - Dati digitalizzati: ACRH, <https://journals.openedition.org/acrh/7458> (dump `init/Catasto.sql`).
+- Codebook dell'Online Catasto (città di Firenze), Brown University: <https://cds.library.brown.edu/projects/catasto/newsearch/catasto_codebook.html>.
 - Immagini: Archivio di Stato di Firenze, Portale Archivi Nazionali, servizio IIIF (manifest e immagini delle carte).
 
 ---
@@ -262,3 +310,4 @@ flowchart LR
 | 2.3 | 2026-12-27 | Pasquale Ruotolo | Database unico su TiDB, comune a Docker e Vercel (§2.1, §4.2) |
 | 2.4 | 2026-12-27 | Pasquale Ruotolo | Accesso personale della redazione e registro delle modifiche (tabelle `redattori` e `modifiche`) |
 | 2.5 | 2026-12-27 | Pasquale Ruotolo | Tolto l'inoltro email delle segnalazioni (§2.1, §4.3); tabella `segnalazione_immagini` |
+| 2.6 | 2026-12-27 | Antonio Orfitelli | Glossario rifatto per tema: 37 voci, corrette «Fortune» e «Deduzioni» (§ 3.4) |
