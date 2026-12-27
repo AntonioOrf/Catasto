@@ -5,7 +5,7 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-03` |
-| Versione | 2.30 |
+| Versione | 2.31 |
 | Data | 2026-12-27 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -420,7 +420,7 @@ Proxy verso il manifest IIIF (Presentation 3) del volume sul Portale Archivi Naz
 
 - Solo immagini `https`; `label` (la carta, recto/verso, come la indica il manifest) troncato a 200 caratteri.
 - Cache in memoria di 24 h (max 500 volumi) e `Cache-Control: public, max-age=86400`; le richieste contemporanee per lo stesso volume sono unite in una sola chiamata.
-- Errori: `400` id non numerico · `404` volume non trovato o non digitalizzato · `502` servizio esterno non disponibile o manifest oltre 10 MB (in produzione il 502 arriva come messaggio generico).
+- Errori: `400` id non numerico · `404` volume non trovato o non digitalizzato · `502` Archivio non raggiungibile, risposta non valida o manifest oltre 10 MB · `504` Archivio oltre il tempo massimo. In produzione 502 e 504 hanno un messaggio generico: il visore li riconosce dallo stato e dice che non risponde il sito dell'Archivio.
 - Se il portale cambia gli identificativi basta aggiornare le righe di `archivio_nazionale_volumi` e chiamare `POST /api/admin/cache` (§4.15), che svuota anche la cache dei manifest.
 
 `GET /api/catasto/scheda/:id` usa la stessa tabella e risponde `302` verso la scheda del volume (`https://archivinazionali.cultura.gov.it/it/unita-archivistica/-/ua/view/{id}`), o verso la home del portale se il volume non è mappato: è il link "sito originale" del visore.
@@ -1147,3 +1147,4 @@ L'import è transazionale e rifiuta il file intero se una riga è incoerente (ce
 | 2.28 | 2026-12-27 | Pasquale Ruotolo | Elenco delle modifiche, `GET /api/admin/modifiche` (§ 6.6) |
 | 2.29 | 2026-12-27 | Pasquale Ruotolo | Ruoli `base` e `admin`, gestione dei redattori (§ 6.4); visite, statistiche, qualità dei dati e stato del sistema (§ 6.7); migrazioni `032`–`036`; `VISITATORI_STIMATI`, `COMMIT_SHA` (§ 9) |
 | 2.30 | 2026-12-27 | Pasquale Ruotolo | Eliminazione di chi non ha mai lavorato, comando `riattiva` (§ 6.4) |
+| 2.31 | 2026-12-27 | Pasquale Ruotolo | Manifest: guasti dell'Archivio come `502` e `504` (§ 4.12) |

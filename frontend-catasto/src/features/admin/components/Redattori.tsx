@@ -193,7 +193,7 @@ export default function Redattori() {
                     <span className="font-semibold">{o.redattore}</span>. {operazione(o)}
                   </span>
                   <span className="text-text-accent">
-                    {o.autore}, {giornoEOra(o.created_at)}
+                    {o.autore ?? "Autore non più in elenco"}, {giornoEOra(o.created_at)}
                   </span>
                 </li>
               ))}

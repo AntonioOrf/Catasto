@@ -1,4 +1,4 @@
-import { apiDownload, apiRequest } from "./client";
+import { ApiError, apiDownload, apiRequest } from "./client";
 import { translate } from "../i18n/messages";
 import { clientMessages as messages } from "./client.messages";
 import type {
@@ -102,7 +102,13 @@ export const fetchManifestPages = (archiveId: string, signal?: AbortSignal) =>
     `/api/catasto/manifest/${encodeURIComponent(archiveId)}`,
     translate(messages, "manifestFailed"),
     { signal },
-  );
+  ).catch((error: unknown) => {
+    // 502 e 504: non risponde il sito dell'Archivio, non il nostro.
+    if (error instanceof ApiError && (error.status === 502 || error.status === 504)) {
+      throw new ApiError(translate(messages, "archivioFailed"), error.status);
+    }
+    throw error;
+  });
 
 export type ExportFormat = "csv" | "xlsx";
 
