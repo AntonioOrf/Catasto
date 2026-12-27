@@ -205,7 +205,7 @@ export default function CatastoTable({
                   <th scope="col" className="pl-3 pr-0 py-2.5 w-10">
                     <span className="sr-only">{t("colSelect")}</span>
                   </th>
-                  {sortableHeader("nome", t("colHead"), "fuoco")}
+                  {sortableHeader("nome", t("colHead"), "capofamiglia")}
                   {sortableHeader("localita", t("colPlace"))}
                   {sortableHeader("fortune", t("colSummary"), undefined, true)}
                   <th scope="col" className={thClasses}>

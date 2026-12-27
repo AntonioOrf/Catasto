@@ -44,12 +44,12 @@ const TEXT_FILTERS: { key: SimpleFilterKey; label: MsgKey; placeholder: MsgKey; 
 ];
 
 const ATTRIBUTE_FILTERS: SelectFilter[] = [
-  { key: "filterMestiere", label: "mestiere", options: "mestieri", placeholder: "mestierePh" },
-  { key: "filterRapporto", label: "rapporto", options: "rapporto" },
-  { key: "filterBestiame", label: "bestiame", options: "bestiame" },
-  { key: "filterImmigrazione", label: "immigrazione", options: "immigrazione" },
-  { key: "filterParticolaritaParente", label: "particolaritaParente", options: "particolaritaParente" },
-  { key: "filterCasa", label: "casa", options: "casa" },
+  { key: "filterMestiere", label: "mestiere", options: "mestieri", placeholder: "mestierePh", term: "mestiere" },
+  { key: "filterRapporto", label: "rapporto", options: "rapporto", term: "rapporto" },
+  { key: "filterBestiame", label: "bestiame", options: "bestiame", term: "bestiame" },
+  { key: "filterImmigrazione", label: "immigrazione", options: "immigrazione", term: "immigrazione" },
+  { key: "filterParticolaritaParente", label: "particolaritaParente", options: "particolaritaParente", term: "particolarita" },
+  { key: "filterCasa", label: "casa", options: "casa", term: "casa" },
 ];
 
 /** I luoghi omonimi sono un'opzione sola («3,7»); dalla mappa può arrivare uno solo dei suoi id. */

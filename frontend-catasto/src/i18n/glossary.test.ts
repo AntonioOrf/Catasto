@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FIELDS_WITHOUT_GLOSSARY_DECISION, FIELD_TERMS, GLOSSARY, getGlossaryEntry } from "./glossary";
+import { FIELDS_WITHOUT_GLOSSARY_DECISION, FIELD_TERMS, GLOSSARY, GLOSSARY_THEMES, getGlossaryEntry } from "./glossary";
 
 describe("glossario", () => {
   it("ogni campo del registry ha una decisione, e ogni termine indicato esiste", () => {
@@ -12,6 +12,12 @@ describe("glossario", () => {
   it("i termini tecnici dei campi economici e geografici hanno una voce", () => {
     for (const field of ["nome", "volume", "foglio", "fortune", "credito", "credito_m", "imponibile", "deduzioni", "serie", "quartiere", "piviere", "popolo", "segnatura_portata"]) {
       expect(FIELD_TERMS[field], field).toBeTruthy();
+    }
+  });
+
+  it("ogni tema ha almeno una voce", () => {
+    for (const theme of GLOSSARY_THEMES) {
+      expect(GLOSSARY.some((e) => e.theme === theme.id), theme.id).toBe(true);
     }
   });
 

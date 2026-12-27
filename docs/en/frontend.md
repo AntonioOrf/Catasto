@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-04` |
-| Version | 2.20 |
+| Version | 2.21 |
 | Date | 2026-12-27 |
 | Status | Approved |
 | Classification | Public |
@@ -214,8 +214,8 @@ Virtualised list (name + occupation) of the *fuochi* in the current search. Clic
 ### 6.5 Glossary and contextual help (`features/glossary`, `features/tour`)
 
 - **Glossary as a single source of truth**: `src/i18n/glossary.ts` (term, short and, where needed, extended definition, in Italian and English). The definitions follow the glossary in [Architecture and data model](architecture.md) and must be reviewed by the authors before entries are added: a term without a verified definition does not go in. `FIELD_TERMS` states, for **every** field of `FIELD_REGISTRY`, which entry explains it (`null` = no technical term or no verified definition); a test fails if a new field has no decision. The same glossary is aligned with the controlled terminology of the [documentation standard](../standard-documentale.md) (§6).
-- **Hints** (`GlossaryTerm`): an "i" button next to labels in the table (Head of household → *fuoco*, References → *campione*), in the household record (economic data), in the filters (volume, territorial series, quarter, *piviere*, *popolo*, ranges in florins), in the QueryBuilder (chosen field) and in the statistics table. It opens on mouse hover, focus and tap; Esc closes it and returns focus; the definition is always linked through `aria-describedby`; the popover (in a portal, so the table does not clip it) contains the **Read more in the glossary** link to the glossary entry. It sits next to the controls, never inside another button or a `<label>`.
-- **`/glossario` page**: all entries in alphabetical order, each with the anchor `#termine-<id>` (scrolled into view and focused on arrival) and an initial index. Linked from the footer.
+- **Hints** (`GlossaryTerm`): an "i" button next to labels in the table (Head of household → head of household, References → *campione*), in the household record (economic data), in the filters (all except the person and place searches), in the QueryBuilder (chosen field) and in the statistics table. It opens on mouse hover, focus and tap; Esc closes it and returns focus; the definition is always linked through `aria-describedby`; the popover (in a portal, so the table does not clip it) contains the **Read more in the glossary** link to the glossary entry. It sits next to the controls, never inside another button or a `<label>`.
+- **`/glossario` page**: all entries divided into the themes of `GLOSSARY_THEMES`, each with the anchor `#termine-<id>` (scrolled into view and focused on arrival) and an initial index, also by theme. Linked from the footer.
 - **Guided tour** (`GuidedTour`): five steps (search, household record, folio viewer, user report, comparison/export/statistics) in a modal window. It opens by itself on the first visit to the home page, but not over a shared link; closing it in any way (Skip, Esc, Got it) marks it as seen in `localStorage` (`catasto.tour.v1`); the **Guide** button in the header reopens it.
 
 ### 6.6 Selecting and comparing households (`features/compare`)
@@ -473,7 +473,7 @@ With Testing Library, in jsdom (declared at the top of the file with `// @vitest
 - `glossary.test.ts`: one glossary decision for every registry field, complete IT/EN entries;
 - `GlossaryTerm.test.tsx`: description always linked, opening on focus, Esc with focus returned, tap without propagating the click to the row;
 - `GuidedTour.test.tsx`: opening on the first visit, full tour, Skip and Esc remembered, reopening from the button;
-- `GlossarioPage.test.tsx`: one anchor per entry and the index;
+- `GlossarioPage.test.tsx`: one anchor per entry, the index and the theme sections;
 - `compare-selection.test.ts` and `compare-format.test.ts`: serialisation and parsing of the `#confronta=` link, invalid ids, limit of five, tampered `sessionStorage`, differences with missing data;
 - `Compare.test.tsx`: checkboxes and bar, opening from two *fuochi*, columns and differences, links with non-existent ids, limit of five, Esc and Clear;
 - `StatsPanel.test.tsx`: "Other" and "Not stated" bars, grouping of large *fuochi*, economic table with non-computable values, data tables, error with Retry;
@@ -528,4 +528,5 @@ The issues raised by the September 2026 review have been fixed (history in [Code
 | 2.17 | 2026-12-27 | Pasquale Ruotolo | Editors' panel `/admin` (§ 3, § 6.12) |
 | 2.18 | 2026-12-27 | Pasquale Ruotolo | User reports: every datum on the card, mandatory email, image (§ 6.11); panel: grouped copies, automatic refresh, editing the data from the site too (§ 6.12); Vercel without FormSubmit variables (§ 8) |
 | 2.19 | 2026-12-27 | Pasquale Ruotolo | Panel: **Dati modificati** (§ 6.12); fixed "v." and "c." prefixes for volume and folio (§ 6.11, § 6.12) |
-| 2.20 | 2026-12-27 | Pasquale Ruotolo | Panel: section menu, **Statistiche**, **Redattori**, **Sistema** (§ 6.12); visit counters |
+| 2.20 | 2026-12-27 | Antonio Orfitelli | Glossary by theme, new entries and hints in all the filters (§ 6.5) |
+| 2.21 | 2026-12-27 | Pasquale Ruotolo | Panel: section menu, **Statistiche**, **Redattori**, **Sistema** (§ 6.12); visit counters |

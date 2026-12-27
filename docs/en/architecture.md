@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-02` |
-| Version | 2.6 |
+| Version | 2.7 |
 | Date | 2026-12-27 |
 | Status | Approved |
 | Classification | Public |
@@ -204,22 +204,69 @@ The dump column types are indicative (inferred from the queries); those in `Cata
 
 ### 3.4 Glossary
 
-The Italian version of this table is the source of the definitions shown in the portal (hints next to labels and the `/glossario` page, data in `frontend-catasto/src/i18n/glossary.ts`): a change there must be carried over to the glossary file, and vice versa. English equivalents are fixed by the controlled terminology of the [documentation standard](../standard-documentale.md#6-terminologia-controllata--controlled-terminology).
+The Italian version of this table is the source of the definitions shown in the portal (hints next to labels and the `/glossario` page, data in `frontend-catasto/src/i18n/glossary.ts`): a change there must be carried over to the glossary file, and vice versa. English equivalents are fixed by the controlled terminology of the [documentation standard](../standard-documentale.md#6-terminologia-controllata--controlled-terminology). The definitions come from the ACRH data codebook (§ 5) and from the codebook of Brown University's Online Catasto; `Fortune_Fuoco` holds the total (the source's `TOTAL` column) and `Imponibile_Fuoco` the total minus the deductions (the `FORTUNE` column), as in Filippo Brunelleschi's household (vol. 79, c. 219): 56 of credit + 1,226 in the Monte = 1,282 of Fortune; 1,282 − 69 of deductions = 1,213 of taxable assets.
+
+**The source and its documents**
 
 | Term | Meaning |
 |---|---|
-| ***Fuoco*** (household) | Registered family unit: the unit of the *catasto*, entered under the head of household |
-| ***Portata*** (declaration) | Declaration submitted by the taxpayer; its shelfmark is not in the ACRH data and is collected through user reports |
-| ***Campione*** (official register) | Official register compiled by the *catasto* officials: `Volume_Fuoco` / `Foglio_Fuoco` refer to it |
-| **Folio (c.)** | Leaf of the register, with recto (`r`) and verso (`v`) |
-| ***Fortune*** (property) **/ Credit / Credit in the Monte** | Components of wealth in florins (assets, private credits, credits on the public debt) |
-| **Deductions** | Allowances (dependent *bocche*, i.e. dependants; debts; dwelling) |
-| **Taxable assets** | Resulting tax base |
-| **Age** | In completed years: 0 is a child under one. In the source 81 means 79 or 81, 91 means 89 or 91, 99 means 99 or over ([Backend](backend.md), § 8.1) |
-| **Territorial series** (*Serie*) | City, *contado* or district |
-| **Quarter / *Gonfalone*** | Urban subdivision of Florence (Santo Spirito, Santa Croce, Santa Maria Novella, San Giovanni) |
-| ***Piviere*** (pieve district) **/ *Popolo*** (parish) | Ecclesiastical districts used as territorial units |
-| **ASFi** | Archivio di Stato di Firenze (State Archive of Florence) |
+| **Catasto** | The survey of people and property that Florence carried out in its territories between 1427 and 1430 to work out taxes. It took several years, which is why it is written “1427/30”. |
+| **Portata (declaration)** | The declaration submitted by the taxpayer. Its shelfmark is not in the source data. We collect it through user reports and publish it once the editors have checked it. |
+| **Campione (official register)** | The register in which the officials copied the declarations and worked out the tax. The volume and folio given for each household are those of the campione. |
+| **Sommario (summary register)** | A register that sums up the name, taxable assets and number of bocche of each taxpayer. For some places only the sommario is available, and people's ages are unknown. |
+| **Catasto officials (Ufficiali)** | The officials in charge of the catasto. In Florence there were three groups: primi, secondi and terzi (first, second and third). The first officials registered the city in 1427. The second added more households in 1428-1429, the third in 1429-1430. |
+| **Carta (folio, c.)** | A leaf of the register. The front is the recto (r), the back the verso (v). The portal gives the folio where the household's declaration begins. |
+| **Shelfmark (segnatura)** | The address of a document in the archive: fonds, volume and folio. It is written like this: “ASFi, Catasto, 80, c. 12r” (example numbers). |
+| **ASFi** | Archivio di Stato di Firenze (State Archives of Florence). |
+
+**The household and its people**
+
+| Term | Meaning |
+|---|---|
+| **Fuoco (household)** | The taxpayer and the family members registered with them: the unit on which the tax was worked out. It may include people who were away or lived elsewhere. Some households are not families but religious communities, confraternities or estates without heirs. |
+| **Head of household** | The person under whose name the household is registered. When there is more than one head, the household carries the name of the first one listed. Long first names and patronymics are often cut to 10 letters in the source data. |
+| **Bocca (“mouth”, dependant)** | A dependant of the household, for whom an allowance was due. Each bocca was worth an allowance of 200 florins in Florence and 50 in Pisa. The number of bocche shown in the portal counts every registered member, including the head of household and those the officials did not accept as bocche. |
+| **Age** | In completed years: 0 is a child under one. The source uses some codes: 81 means 79 or 81, 91 means 89 or 91, 99 means 99 or over. Ages not declared, or unknown for places known only from the summaries, are shown as missing. |
+| **Particularity** | A note in the source about a household or a person. A household may be exempt from tax or have incomplete data. A person may be with a wet nurse, infirm, away from the territory, or struck off because they had recently died or married. |
+
+**Wealth**
+
+| Term | Meaning |
+|---|---|
+| **Florin (fl.)** | The currency in which all values are given, to the nearest florin. |
+| **Fortune** | Everything the household owns, before deductions and not counting the house it lives in. It includes credit, credit in the Monte, land and other real estate, animals and slaves. |
+| **Credit** | Private credits and movable goods: cash, merchandise, foodstuffs, investments in trade and workshops. It is included in Fortune. |
+| **Credit in the Monte** | The household's credits in the Monte, the public debt of Florence. It is included in Fortune. |
+| **Deductions** | Debts and charges the tax officials agreed to take off the household’s wealth. In Florence and Pisa a sum was also taken off for each bocca. It is not counted here: the researchers left it out so that the two cities could be compared with the rest of the territory. |
+| **Taxable assets** | The household’s wealth (Fortune) minus the deductions. In Florence and Pisa the sum actually taxed was lower, because the allowance for the bocche still had to be taken off. |
+| **House** | States whether the household lives in its own house, rents, or is lodged by someone else. For some owners in Florence and Pisa the campione is missing, and it is not known whether the value of the house was taken off the taxable assets. |
+| **Livestock** | The kind of animals the household owns or rents. The source distinguishes cattle, small livestock (sheep, goats, pigs) and draught or pack animals, without saying how many there are. |
+
+**Work and origin**
+
+| Term | Meaning |
+|---|---|
+| **Occupation** | The occupation of the head of household, when the source gives it. Similar occupations share a single category, such as “innkeeper, host, tavern keeper”. |
+| **Arte (guild)** | A trade guild, such as the wool guild (Lana), the silk guild (Seta) or the bankers’ guild (Cambio). |
+| **Employment relation** | Explains the link with the occupation given when the head of household does not practise it on their own account. They may work for someone who practises it, have given it up, or be the widow or orphan of someone who practised it. |
+| **Immigration** | States whether the head of household comes from another place or lives away from where they are taxed. It also covers outsiders who own property in Florentine territory but live elsewhere. |
+
+**The territory**
+
+| Term | Meaning |
+|---|---|
+| **Series (territorial)** | The part of the Florentine state where the household is registered, such as the city of Pisa or the contado of Arezzo. In archival science “series” has another meaning, which does not apply here. |
+| **Contado (countryside)** | The territory longest subject to Florence, outside the city. The conquered cities had their own too, hence the contado of Pisa and that of Arezzo. |
+| **Distretto (district)** | The cities and lands that Florence acquired mostly from the fourteenth century on, outside its contado. |
+| **Quarter** | One of the four parts into which Florence and its contado were divided. They are Santo Spirito, Santa Croce, Santa Maria Novella and San Giovanni. In the other territories this field holds the local divisions: the quarters of Pisa, the gates (porte) of Pistoia, the vicariates. |
+| **Gonfalone** | A division of the city of Florence. Each quarter had four, sixteen in all. In the portal it is found in the Piviere (Pieve) field. |
+| **Piviere (pieve district)** | The territory of a pieve, a church with a baptistery. It brings together several popoli. For the city of Florence this field holds the gonfalone, and outside the Florentine contado often the podesteria. |
+| **Popolo (parish)** | The parish, the smallest division of the territory. Where there were no popoli, the field holds comuni, ville or cappelle. For the city of Florence the catasto does not give it. |
+| **Vicariato (vicariate)** | A territory entrusted to a vicar (vicario) sent from Florence. |
+| **Podesteria** | A territory governed by a podestà on behalf of the Commune of Florence. |
+| **Comune (commune)** | A settlement in the contado or the distretto with a political identity of its own. |
+| **Villa** | The smallest administrative unit, when it does not match a parish. |
+| **Cappella** | In Pisa and Pistoia, the smallest division of the city. |
 
 ---
 
@@ -255,6 +302,7 @@ flowchart LR
 
 - Herlihy, David, and Christiane Klapisch-Zuber. *Les Toscans et leurs familles. Une étude du catasto florentin de 1427*. Paris: Presses de la Fondation nationale des sciences politiques – Éditions de l'EHESS, 1978.
 - Digitised data: ACRH, <https://journals.openedition.org/acrh/7458> (dump `init/Catasto.sql`).
+- Codebook of the Online Catasto (city of Florence), Brown University: <https://cds.library.brown.edu/projects/catasto/newsearch/catasto_codebook.html>.
 - Images: Archivio di Stato di Firenze, Portale Archivi Nazionali, IIIF service (manifests and folio images).
 
 ---
@@ -270,4 +318,5 @@ flowchart LR
 | 2.3 | 2026-12-27 | Pasquale Ruotolo | Single TiDB database, shared by Docker and Vercel (§2.1, §4.2) |
 | 2.4 | 2026-12-27 | Pasquale Ruotolo | Personal access for the editors and change log (tables `redattori` and `modifiche`) |
 | 2.5 | 2026-12-27 | Pasquale Ruotolo | Email forwarding of user reports removed (§2.1, §4.3); `segnalazione_immagini` table |
-| 2.6 | 2026-12-27 | Pasquale Ruotolo | Editor roles; statistics tables |
+| 2.6 | 2026-12-27 | Antonio Orfitelli | Glossary rewritten by theme: 37 entries, "Fortune" and "Deductions" corrected (§ 3.4) |
+| 2.7 | 2026-12-27 | Pasquale Ruotolo | Editor roles; statistics tables |

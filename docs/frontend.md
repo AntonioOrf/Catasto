@@ -5,7 +5,7 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-04` |
-| Versione | 2.20 |
+| Versione | 2.21 |
 | Data | 2026-12-27 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -214,8 +214,8 @@ Elenco virtualizzato (nome + mestiere) dei fuochi della ricerca corrente. Clicca
 ### 6.5 Glossario e aiuto contestuale (`features/glossary`, `features/tour`)
 
 - **Glossario come dato unico**: `src/i18n/glossary.ts` (termine, definizione breve e, se serve, estesa, in italiano e inglese). Le definizioni riprendono il glossario di [Architettura e modello dati](architettura.md) e vanno riviste dagli autori prima di aggiungere voci: un termine senza definizione verificata non entra. `FIELD_TERMS` dice, per **ogni** campo di `FIELD_REGISTRY`, quale voce lo spiega (`null` = nessun termine tecnico o nessuna definizione verificata); un test fallisce se un campo nuovo non ha una decisione. Lo stesso glossario è allineato alla terminologia controllata dello [standard documentale](standard-documentale.md) (§6).
-- **Suggerimenti** (`GlossaryTerm`): pulsante "i" accanto alle etichette nella tabella (Capofamiglia → fuoco, Riferimenti → campione), nella scheda del fuoco (dati economici), nei filtri (volume, serie, quartiere, piviere, popolo, intervalli in fiorini), nel QueryBuilder (campo scelto) e nella tabella delle statistiche. Si apre al passaggio del mouse, al focus e al tocco; Esc lo chiude e restituisce il focus; la definizione è sempre collegata con `aria-describedby`; il riquadro (in un portal, così la tabella non lo taglia) contiene il link **Approfondisci** alla voce del glossario. Sta accanto ai controlli, mai dentro un altro pulsante o un `<label>`.
-- **Pagina `/glossario`**: tutte le voci in ordine alfabetico, ciascuna con l'ancora `#termine-<id>` (portata in vista e messa a fuoco all'arrivo) e un indice iniziale. Collegata dal footer.
+- **Suggerimenti** (`GlossaryTerm`): pulsante "i" accanto alle etichette nella tabella (Capofamiglia → capofamiglia, Riferimenti → campione), nella scheda del fuoco (dati economici), nei filtri (tutti, tranne le ricerche per persona e località), nel QueryBuilder (campo scelto) e nella tabella delle statistiche. Si apre al passaggio del mouse, al focus e al tocco; Esc lo chiude e restituisce il focus; la definizione è sempre collegata con `aria-describedby`; il riquadro (in un portal, così la tabella non lo taglia) contiene il link **Approfondisci** alla voce del glossario. Sta accanto ai controlli, mai dentro un altro pulsante o un `<label>`.
+- **Pagina `/glossario`**: tutte le voci divise nei temi di `GLOSSARY_THEMES`, ciascuna con l'ancora `#termine-<id>` (portata in vista e messa a fuoco all'arrivo) e un indice iniziale, anch'esso per tema. Collegata dal footer.
 - **Percorso guidato** (`GuidedTour`): cinque passi (ricerca, scheda del fuoco, visore, segnalazione, confronto/export/statistiche) in una finestra modale. Si apre da sola alla prima visita della home, ma non sopra un link condiviso; chiuderla in qualunque modo (Salta, Esc, Ho capito) la segna come vista in `localStorage` (`catasto.tour.v1`); il pulsante **Guida** nell'header la riapre.
 
 ### 6.6 Selezione e confronto tra fuochi (`features/compare`)
@@ -473,7 +473,7 @@ Con Testing Library, in jsdom (dichiarato in testa al file con `// @vitest-envir
 - `glossary.test.ts`: una decisione nel glossario per ogni campo del registry, voci complete in IT/EN;
 - `GlossaryTerm.test.tsx`: descrizione sempre collegata, apertura al focus, Esc con focus restituito, tocco senza propagare il clic alla riga;
 - `GuidedTour.test.tsx`: apertura alla prima visita, percorso completo, Salta ed Esc ricordati, riapertura dal pulsante;
-- `GlossarioPage.test.tsx`: un'ancora per ogni voce e l'indice;
+- `GlossarioPage.test.tsx`: un'ancora per ogni voce, l'indice e le sezioni per tema;
 - `compare-selection.test.ts` e `compare-format.test.ts`: serializzazione e parsing del link `#confronta=`, id non validi, limite di cinque, `sessionStorage` alterato, differenze con dati assenti;
 - `Compare.test.tsx`: caselle e barra, apertura da due fuochi, colonne e differenze, link con id inesistenti, limite di cinque, Esc e Svuota;
 - `StatsPanel.test.tsx`: barre di "Altro" e "Non indicato", raggruppamento dei fuochi numerosi, tabella economica con valori non calcolabili, tabelle dei dati, errore con Riprova;
@@ -528,4 +528,5 @@ I problemi emersi dalla revisione di settembre 2026 sono stati corretti (storico
 | 2.17 | 2026-12-27 | Pasquale Ruotolo | Pannello della redazione `/admin` (§ 3, § 6.12) |
 | 2.18 | 2026-12-27 | Pasquale Ruotolo | Segnalazioni: ogni dato della scheda, email obbligatoria, immagine (§ 6.11); pannello: copie raggruppate, aggiornamento automatico, modifica dei dati anche dal sito (§ 6.12); Vercel senza variabili di FormSubmit (§ 8) |
 | 2.19 | 2026-12-27 | Pasquale Ruotolo | Pannello: **Dati modificati** (§ 6.12); sigle fisse «v.» e «c.» per volume e foglio (§ 6.11, § 6.12) |
-| 2.20 | 2026-12-27 | Pasquale Ruotolo | Pannello: menu delle sezioni, **Statistiche**, **Redattori**, **Sistema** (§ 6.12); contatori delle visite |
+| 2.20 | 2026-12-27 | Antonio Orfitelli | Glossario per tema, voci nuove e suggerimenti in tutti i filtri (§ 6.5) |
+| 2.21 | 2026-12-27 | Pasquale Ruotolo | Pannello: menu delle sezioni, **Statistiche**, **Redattori**, **Sistema** (§ 6.12); contatori delle visite |
