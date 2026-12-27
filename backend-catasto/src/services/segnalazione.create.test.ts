@@ -7,6 +7,7 @@ const model = vi.hoisted(() => ({
   findLuogoRiepilogo: vi.fn(),
   countRecentByIp: vi.fn(),
   create: vi.fn(),
+  cancellaDatiPersonali: vi.fn(async () => {}),
 }));
 vi.mock("../models/segnalazione.model.js", () => ({ SegnalazioneModel: model }));
 

@@ -56,7 +56,7 @@ async function loadStaticFilters(): Promise<FilterOptions> {
  * Durata della cache delle opzioni dei filtri, in secondi (`FILTERS_CACHE_TTL`).
  * Le opzioni cambiano solo con un reimport del dump: un'ora evita di dover
  * riavviare il backend, e `0` disattiva la scadenza (comportamento storico).
- * Per renderle subito visibili c'è POST /api/filters/cache/invalidate.
+ * Per renderle subito visibili c'è POST /api/admin/cache.
  */
 export const DEFAULT_FILTERS_CACHE_TTL_S = 3600;
 

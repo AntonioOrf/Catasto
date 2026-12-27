@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-03` |
-| Version | 2.25 |
+| Version | 2.26 |
 | Date | 2026-12-27 |
 | Status | Approved |
 | Classification | Public |
@@ -78,15 +78,17 @@ backend-catasto/
     ├── config/segreti.ts          # stops the startup with the example secrets
     ├── routes/
     │   ├── catasto.routes.ts      # /api/catasto (+ dedicated limiter for the manifest)
-    │   ├── filter.routes.ts       # /api/filters (+ admin cache invalidation)
+    │   ├── filter.routes.ts       # /api/filters
     │   ├── parenti.routes.ts      # /api/parenti/:id
     │   ├── mestieri.routes.ts     # /api/mestieri (public API, not used by the frontend)
-    │   ├── segnalazione.routes.ts # /api/segnalazioni (public, admin, moderation)
+    │   ├── segnalazione.routes.ts # /api/segnalazioni (public submission, email links)
+    │   ├── admin.routes.ts        # /api/admin: sign-in, moderation, cache (§ 6.4)
     │   └── mappa.routes.ts        # /api/mappa
     ├── controllers/
     │   ├── catasto.controller.ts  # households, advanced search, manifest, family members, occupations
     │   ├── filter.controller.ts   # filter options
     │   ├── segnalazione.controller.ts
+    │   ├── admin.controller.ts    # session, moderation, cache
     │   └── mappa.controller.ts    # map places (simple and advanced search)
     ├── services/
     │   ├── catasto.service.ts     # query orchestration + IIIF manifest proxy/caching
@@ -102,9 +104,11 @@ backend-catasto/
     │   ├── traduzioni.model.ts    # language (`lang`), label translations (with cache)
     │   ├── stats.model.ts         # SQL aggregates: sums, quantiles with window functions, distributions
     │   ├── mappa.model.ts         # aggregates per id_registrazione, places with coordinates
-    │   └── segnalazione.model.ts
+    │   ├── segnalazione.model.ts
+    │   ├── redattore.model.ts     # editors' access (token hashes)
+    │   └── modifiche.model.ts     # only writer of the change log
     ├── middlewares/
-    │   ├── admin.middleware.ts    # Bearer ADMIN_TOKEN, timing-safe comparison, adminLimiter
+    │   ├── redattore.middleware.ts # requireRedattore (cookie or Bearer), adminLimiter
     │   ├── async-handler.ts       # forwards async errors to the error handler
     │   └── error.middleware.ts    # 404 + error handling (masks 5xx in production)
     ├── utils/
@@ -210,14 +214,12 @@ Economic values (*fortune* (property), credit, credit in the Monte, taxable asse
 | GET | `/api/catasto/manifest/:id` | public, 30 req/15 min | Pages of the digitised volume (IIIF) |
 | GET | `/api/catasto/scheda/:id` | public, 30 req/15 min | Redirect (302) to the volume page on the Portale Archivi Nazionali |
 | GET | `/api/filters` | public | Filter options |
-| POST | `/api/filters/cache/invalidate` | admin | Clears the filter, translation, manifest, statistics and map caches |
 | GET | `/api/parenti/:id` | public | Members of the household |
 | GET | `/api/mestieri` | public (API) | Raw list of occupations, for API users |
 | GET | `/api/mappa/luoghi` | public, 150 req/15 min | Map places with aggregates of the simple search |
 | POST | `/api/mappa/query` | public, 150 req/15 min | Map places for the advanced search |
 | POST | `/api/segnalazioni` | public, 5 req/hour | Submits a user report |
-| GET | `/api/segnalazioni` | admin | List of user reports |
-| PATCH | `/api/segnalazioni/:id` | admin | Changes the state of a user report |
+| — | `/api/admin/*` | editors | Sign-in, moderation and cache (§ 6.4) |
 | GET | `/api/segnalazioni/moderazione?t=` | signed token | Confirmation page (changes nothing) |
 | POST | `/api/segnalazioni/moderazione` | signed token | Applies the decision |
 
@@ -233,7 +235,7 @@ Every read endpoint accepts `?lang=en` (including `POST /api/catasto/query`, in 
 | `mappaLimiter` | `GET /api/mappa/luoghi`, `POST /api/mappa/query` | 150 requests / 15 min / IP |
 | `exportLimiter` | `GET /api/catasto/export`, `POST /api/catasto/query/export` | 20 requests / 15 min / IP |
 | `segnalazioneLimiter` | `POST /api/segnalazioni` | 5 / hour / IP, plus 10 / hour per IP hash stored in the DB |
-| `adminLimiter` | admin and moderation routes | 100 **failed** requests / 15 min / IP |
+| `adminLimiter` | `/api/admin` and email links | 100 **failed** requests / 15 min / IP |
 
 All limiters are created by `createLimiter` (`src/utils/rate-limit.ts`). With `SHARED_STATE` empty or `cache`, counters are kept in memory: they apply per process and reset on restart. With `SHARED_STATE=mysql` they live in the `rate_limit_hits` table (migration 005) and apply across all backend instances, with time computed by the database; if the database does not respond, the request goes through uncounted. Behind a proxy, set `TRUST_PROXY` (see [variables](#9-environment-variables)), otherwise all requests appear to come from the same IP.
 
@@ -411,7 +413,7 @@ Proxy to the volume's IIIF manifest (Presentation 3) on the Portale Archivi Nazi
 - `https` images only; `label` (the folio, recto/verso, as given by the manifest) truncated to 200 characters.
 - 24 h in-memory cache (max 500 volumes) and `Cache-Control: public, max-age=86400`; concurrent requests for the same volume are merged into a single call.
 - Errors: `400` non-numeric id · `404` volume not found or not digitized · `502` external service unavailable or manifest over 10 MB (in production the 502 comes as a generic message).
-- If the portal changes its identifiers, update the rows of `archivio_nazionale_volumi` and call `POST /api/filters/cache/invalidate` (§4.15), which also clears the manifest cache.
+- If the portal changes its identifiers, update the rows of `archivio_nazionale_volumi` and call `POST /api/admin/cache` (§4.15), which also clears the manifest cache.
 
 `GET /api/catasto/scheda/:id` uses the same table and answers `302` to the volume page (`https://archivinazionali.cultura.gov.it/it/unita-archivistica/-/ua/view/{id}`), or to the portal home if the volume is not mapped: it is the viewer's "original site" link.
 
@@ -443,14 +445,14 @@ Example (illustrative values):
 
 A non-existent household returns `[]`.
 
-### 4.15 Cache invalidation: `POST /api/filters/cache/invalidate`
+### 4.15 Cache invalidation: `POST /api/admin/cache`
 
-Admin route (header `Authorization: Bearer <ADMIN_TOKEN>`, same `adminLimiter` as the others). Clears the filter options, translations, IIIF manifest, statistics and map caches: the next request reloads them from the DB. Use it after re-importing the dump or importing translations, so as not to wait for expiry (`FILTERS_CACHE_TTL`, one hour by default) or restart the backend.
+Editors' route, with the personal token (§ 6.4). Clears the filter options, translations, IIIF manifest, statistics and map caches: the next request reloads them from the DB. Use it after re-importing the dump or importing translations, so as not to wait for expiry (`FILTERS_CACHE_TTL`, one hour by default) or restart the backend.
 
 With `SHARED_STATE=cache` or `mysql` the request reaches a single instance, which increments the generation in `cache_generazioni`; the others re-read it at most every 30 seconds, on the first `/api` request, and clear their own caches if it has changed (`src/services/cache-sync.service.ts`). The check is driven by requests rather than a timer, so it also works on Vercel.
 
 ```bash
-curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" https://catasto.example.org/api/filters/cache/invalidate
+curl -X POST -H "Authorization: Bearer $TOKEN" https://catasto.example.org/api/admin/cache
 # {"ok":true}
 ```
 
@@ -651,13 +653,13 @@ The rules are in the zod schema of `segnalazione.controller.ts`. For the types `
 ```mermaid
 stateDiagram-v2
     [*] --> nuova: POST /api/segnalazioni
-    nuova --> in_esame: PATCH (admin)
-    nuova --> accettata: email link / PATCH
-    nuova --> respinta: email link / PATCH
-    in_esame --> accettata: email link / PATCH
-    in_esame --> respinta: email link / PATCH
-    accettata --> respinta: PATCH only (withdraws the shelfmark)
-    respinta --> accettata: PATCH only
+    nuova --> in_esame: panel
+    nuova --> accettata: email link / panel
+    nuova --> respinta: email link / panel
+    in_esame --> accettata: email link / panel
+    in_esame --> respinta: email link / panel
+    accettata --> in_esame: panel (withdraws the shelfmark)
+    respinta --> in_esame: panel
     accettata --> [*]
     respinta --> [*]
 ```
@@ -665,7 +667,8 @@ stateDiagram-v2
 State values: `nuova` (new), `in_esame` (under review), `accettata` (accepted), `respinta` (rejected).
 
 - **Email links** act only on reports in state `nuova` or `in_esame`; otherwise they respond `409`.
-- The **admin PATCH** accepts any transition.
+- The **panel** also reopens a report already decided. The `PATCH` accepts any transition.
+- `decisa_at` is the date of the decision; reopening the report clears it.
 - Effects for `tipo = segnatura`: on becoming `accettata`, the *portata* shelfmark is published in `fuoco_segnature`. On leaving `accettata`, if it was the published one, the latest other shelfmark still accepted for the same household becomes visible again; if there is none, the household is left without one. All of this runs in a transaction with `SELECT … FOR UPDATE`.
 - For `dato_errato` and `altro` only the state changes: correcting the datum remains a manual task.
 - For `localizzazione` only the state changes: the coordinates in `luoghi_geo` are not modified (§ 6.5).
@@ -705,23 +708,39 @@ Moderation outcomes: `403` secret not configured · `400` invalid token · `410`
 | `⚠️ FormSubmit: invio ... non riuscito` | FormSubmit refused (e.g. form still to be activated) |
 | `📧 FormSubmit: segnalazione #N inoltrata` | accepted by FormSubmit: check the spam folder |
 
-> **Security note.** Moderation links pass through FormSubmit and the editors' mailbox: anyone with access to them can decide open reports until the token expires. Protect the mailbox as you would protect `ADMIN_TOKEN`.
+> **Security note.** Moderation links pass through FormSubmit and the editors' mailbox: anyone with access to them can decide open reports until the token expires. Protect the mailbox as you would protect an editor's token.
 
-### 6.4 Admin API
+### 6.4 `/admin` panel and editors' API
 
-Header `Authorization: Bearer <ADMIN_TOKEN>` (the `Bearer ` prefix is case-sensitive). Without a configured `ADMIN_TOKEN` the routes respond `403`; wrong token → `401`.
+Each editor has a personal random token; the database (table `redattori`) stores only its SHA-256. Tokens are managed from the command line, with the full database user:
 
 ```bash
-# List new user reports
-curl -H "Authorization: Bearer $ADMIN_TOKEN" \
-  "https://catasto.example.org/api/segnalazioni?stato=nuova&limit=20"
-
-# Accept report 57
-curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
-  -d '{"stato":"accettata"}' https://catasto.example.org/api/segnalazioni/57
+npm run db:redattore -w catasto-backend -- aggiungi "Name Surname"  # add: shows the token only once
+npm run db:redattore -w catasto-backend -- elenco                   # list
+npm run db:redattore -w catasto-backend -- revoca 3                 # revoke: effective from the next request
 ```
 
-The list (`GET /api/segnalazioni`) and the detail also return `id_registrazione` and `nome_luogo` (series › quarter › piviere › parish, taken from `t_struttura_catastale`).
+The `/admin` page exchanges the token for a cookie `HttpOnly; Secure; SameSite=Strict; Path=/api/admin`, valid for 30 days. Because of `Secure`, the panel works only over HTTPS (and on `localhost`). Signing out deletes the cookie but does not invalidate the token: revoke a compromised token. Scripts use `Authorization: Bearer <token>`. Without a valid token the routes respond `401`.
+
+| Method and path (under `/api/admin`) | Function |
+|---|---|
+| `POST` · `GET` · `DELETE /sessione` | sign in (`{"token": "…"}`), current editor, sign out |
+| `GET /segnalazioni?stato=&tipo=&q=&page=` | 50 per page, newest first; `conteggi` = counts per state; `copie` = other identical reports still open |
+| `GET /segnalazioni/:id` | detail: the household as it is now, current position of the place, internal note, copies, decisions with their author |
+| `PATCH /segnalazioni/:id` | `{ "stato", "stato_atteso", "nota_interna"?, "chiudi_copie"? }` |
+| `POST /cache` | clears the caches (§ 4.15) |
+
+```bash
+# Accept report 57 and reject the identical copies still open
+curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"stato":"accettata","stato_atteso":"nuova","chiudi_copie":true}' \
+  https://catasto.example.org/api/admin/segnalazioni/57
+```
+
+- **`stato_atteso`** is the state read before deciding. If it has changed in the meantime the response is `409` and nothing is written.
+- **Copies.** Two reports are identical when type, subject, field and proposed value are the same, letter case included. With `chiudi_copie` the copies become `respinta` with the note "Copia della segnalazione #57", even if 57 is accepted: if they stayed accepted, withdrawing it would make a copy visible again.
+- **Log.** Each change of state adds a row to `modifiche` (state before and after, date, `origine` `pannello` with the editor, or `email`), in the same transaction. `ModificheModel` is the only code that writes to it, and the sites' limited user can only add rows.
+- **Personal data.** Email and IP hash are deleted 6 months after the decision (`decisa_at`). The check runs on every new report and when the list is opened.
 
 ### 6.5 Location reports
 
@@ -736,7 +755,7 @@ The `localizzazione` type ("Localizzazione errata", wrong location) reports that
 **Correction.** The complete flow:
 
 1. The user reports the place from the map.
-2. The editors receive the email and decide with the links, or with the admin PATCH.
+2. The editors receive the email and decide with the links or from the panel (§ 6.4).
 3. If the proposal is right, the editors bring the correction into `luoghi_geo` with `db:import-luoghi` (§ 11.4): the row becomes `revisionato = 1` and a later automatic migration does not overwrite it.
 
 ---
@@ -844,7 +863,7 @@ Migration `026` corrects household 55915 (Montagna di Pistoia, Com. Piteglio, vo
 | Variable | Default | Use |
 |---|---|---|
 | `PORT` | `3005` | HTTP port |
-| `NODE_ENV` | — (`production` in the Docker image) | In production, masks 5xx errors, makes `SEGNALAZIONI_SALT` mandatory and stops the startup if `ADMIN_TOKEN`, `SEGNALAZIONI_SALT` or `MODERAZIONE_SECRET` still has the example value from the repository |
+| `NODE_ENV` | — (`production` in the Docker image) | In production, masks 5xx errors, makes `SEGNALAZIONI_SALT` mandatory and stops the startup if `SEGNALAZIONI_SALT` or `MODERAZIONE_SECRET` still has the example value from the repository |
 | `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | — | MySQL connection |
 | `DB_PORT` | `3306` | |
 | `DB_SSL` | `false` | `true` enables TLS ≥ 1.2 with certificate verification |
@@ -854,13 +873,12 @@ Migration `026` corrects household 55915 (Montagna di Pistoia, Com. Piteglio, vo
 | `CORS_ORIGIN` | empty = all origins | Allowed origins, comma-separated |
 | `TRUST_PROXY` | not set | Number of reverse proxies in front of the backend (empty if the port is exposed directly, usually `1` behind a proxy, `1` on Vercel). Also accepts `true`/`false` or names such as `loopback`, but `true` trusts any `X-Forwarded-For`: use a number |
 | `SEGNALAZIONI_SALT` | mandatory in production | Salt for the IP hash |
-| `ADMIN_TOKEN` | empty = admin area closed | Bearer token for moderation via API |
 | `FORMSUBMIT_EMAIL` | empty = no email | Recipient of user reports |
 | `FORMSUBMIT_ORIGIN` | first `CORS_ORIGIN` | Origin sent to FormSubmit and base of the links |
 | `MODERAZIONE_SECRET` | empty = no links | HMAC key for the Accept/Reject links |
 | `PUBLIC_API_URL` | site origin | Base of `/api` in links, if different from the site |
 | `EXPORT_MAX_ROWS` | `100000` | Maximum number of households in an export; above it, `400` with a message |
-| `FILTERS_CACHE_TTL` | `3600` | Lifetime in seconds of the filter options cache; `0` = no expiry. To clear it at once: `POST /api/filters/cache/invalidate` |
+| `FILTERS_CACHE_TTL` | `3600` | Lifetime in seconds of the filter options cache; `0` = no expiry. To clear it at once: `POST /api/admin/cache` |
 | `SHARED_STATE` | empty = `memory` | What goes through the database: `cache` cache invalidation (a single instance, but a database shared with another site), `mysql` rate limiting as well (several instances) (§4.3, §4.15). Any value other than `memory`/`cache`/`mysql` stops the startup |
 | `MIGRATE_ON_START` | `true` | Docker image only: `false` skips migrations at startup (§8), for a limited database user |
 | `MIGRATION_LOCK_TIMEOUT` | `300` | Seconds to wait for the migration lock (§8) |
@@ -894,7 +912,7 @@ Full production example, with fictitious values: [`.env.prod.example`](../../.en
 
 ### 10.2 Unit tests
 
-The **unit tests** (vitest, database always mocked) cover the simple and AST query builders (including geographical lists, stable sorting and over-nested ASTs), search controllers, middleware (admin, errors), `validation.ts`, the filter options cache, moderation tokens, the notification service, user report state changes (with restoration of the previous shelfmark), creation validation (including the `localizzazione` rules), creation of a location report with the current position (`segnalazione.create.test.ts`), the moderation page (`moderazione.page.test.ts`), moderation routes, `TRUST_PROXY`, the manifest's `toPages`, the *portata*→volume association and translations (`lang` parsing, normalisation, fallback, cache, export/import CSV).
+The **unit tests** (vitest, database always mocked) cover the simple and AST query builders (including geographical lists, stable sorting and over-nested ASTs), search controllers, middleware (editors' access, errors), `validation.ts`, the filter options cache, moderation tokens, the notification service, user report state changes (with restoration of the previous shelfmark), creation validation (including the `localizzazione` rules), creation of a location report with the current position (`segnalazione.create.test.ts`), the moderation page (`moderazione.page.test.ts`), moderation routes, `TRUST_PROXY`, the manifest's `toPages`, the *portata*→volume association and translations (`lang` parsing, normalisation, fallback, cache, export/import CSV).
 
 ### 10.3 Integration tests
 
@@ -910,7 +928,7 @@ TEST_DB_NAME=catasto_test
 npm run test:integration -w catasto-backend
 ```
 
-The tests in `segnalazioni.test.ts` create a location report on a place of the test dump, check the stored current position and that accepting it leaves `luoghi_geo` unchanged, and that a non-existent place gives `400`. `correzione-luoghi.test.ts` runs migrations `012` and `013`, also twice in a row, on temporary tables holding the dump rows they concern.
+The tests in `admin.test.ts` cover the `/api/admin` routes from sign-in to revocation: a shelfmark accepted with its copies, the `409` conflict, the log, the deletion of personal data and the rows written by migration `027`. The tests in `segnalazioni.test.ts` create a location report on a place of the test dump, check the stored current position and that accepting it leaves `luoghi_geo` unchanged, and that a non-existent place gives `400`. `correzione-luoghi.test.ts` runs migrations `012` and `013`, also twice in a row, on temporary tables holding the dump rows they concern.
 
 `eta-codici.test.ts` runs migration `014`, also twice in a row, on temporary tables holding the codes and labels of the real dump. `nomi-tagliati.test.ts` does the same with `025` and checks that only the three expected names change, `nome-giovanni-antellini.test.ts` with `026` and its single household.
 
@@ -1102,3 +1120,4 @@ The import is transactional and rejects the whole file if a row is inconsistent 
 | 2.23 | 2026-12-26 | Antonio Orfitelli | Giovanni Antellini, transcribed as Rutellini in household 55915: migration `026` (§ 8.3), test (§ 10.3) |
 | 2.24 | 2026-12-27 | Pasquale Ruotolo | Integration tests also on TiDB (§ 10.3); `SHARED_STATE=cache` (§ 4.3, § 4.15); relatives in source order, `N_Parenti`, in the household card and exports; original place codes taken from the households (§ 11.1) |
 | 2.25 | 2026-12-27 | Pasquale Ruotolo | `MIGRATE_ON_START` (§ 9); household list paginated before the joins |
+| 2.26 | 2026-12-27 | Pasquale Ruotolo | Personal access for the editors, `/admin` panel and `/api/admin` routes, `modifiche` log, migrations `027`–`030` (§ 6.4); removed `ADMIN_TOKEN`, `GET`/`PATCH /api/segnalazioni` and `POST /api/filters/cache/invalidate` |

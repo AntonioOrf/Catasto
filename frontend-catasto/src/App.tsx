@@ -15,6 +15,7 @@ const InfoPage = lazy(() => import('./pages/InfoPage'));
 const MappaPage = lazy(() => import('./pages/MappaPage'));
 const ContattiPage = lazy(() => import('./pages/ContattiPage'));
 const GlossarioPage = lazy(() => import('./pages/GlossarioPage'));
+const AdminPage = lazy(() => import('./pages/AdminPage'));
 const BancoPage = lazy(() => import('./pages/BancoPage'));
 
 type TitleKey = Exclude<keyof (typeof appMessages)['it'], 'loadingPage'>;
@@ -51,6 +52,7 @@ export default function App() {
               <Route path="/contatti" element={<Titled title="contacts"><ContattiPage /></Titled>} />
               <Route path="/glossario" element={<Titled title="glossary"><GlossarioPage /></Titled>} />
               <Route path="/banco" element={<Titled title="banco"><BancoPage /></Titled>} />
+              <Route path="/admin" element={<Titled title="admin"><AdminPage /></Titled>} />
             </Routes>
           </Suspense>
           <CompareView />

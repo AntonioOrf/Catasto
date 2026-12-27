@@ -1,10 +1,26 @@
 import { createHash } from "node:crypto";
 import { ipKeyGenerator } from "express-rate-limit";
-import { SegnalazioneModel, type LuogoRiepilogo } from "../models/segnalazione.model.js";
+import { FuocoModel } from "../models/fuoco.model.js";
+import type { Autore } from "../models/modifiche.model.js";
+import {
+  SegnalazioneModel,
+  type FiltriSegnalazioni,
+  type LuogoRiepilogo,
+  type SegnalazioneTx,
+} from "../models/segnalazione.model.js";
+import { CatastoService } from "./catasto.service.js";
 import { NotificaService } from "./notifica.service.js";
 import { HttpError, ValidationError } from "../utils/validation.js";
-import { STATO_SEGNALAZIONE_LABELS } from "@catasto/shared";
-import type { SegnalazioneInput, Segnalazione, StatoSegnalazione } from "@catasto/shared";
+import {
+  isDaModerare,
+  STATO_SEGNALAZIONE_LABELS,
+  volumeCatastoPortata,
+  type Segnalazione,
+  type SegnalazioneDettaglio,
+  type SegnalazioneInput,
+  type SegnalazioniElenco,
+  type StatoSegnalazione,
+} from "@catasto/shared";
 
 const CERTEZZA_LABEL: Record<string, string> = {
   sicura: "sicura",
@@ -33,6 +49,20 @@ export function descriviPosizione(luogo: LuogoRiepilogo): string {
 /** Finestra e soglia del limite applicativo (il rate limit HTTP è la prima barriera). */
 const ABUSE_WINDOW_MINUTES = 60;
 const ABUSE_MAX_PER_WINDOW = 10;
+
+const MESI_DATI_PERSONALI = 6;
+
+interface OpzioniDecisione {
+  autore: Autore;
+  /** Rifiuta se la segnalazione è già stata decisa (link dell'email). */
+  soloSeDaModerare?: boolean;
+  /** Stato letto da chi decide: se è cambiato, 409 e nessuna scrittura. */
+  statoAtteso?: StatoSegnalazione;
+  /** Assente = la nota resta com'è. */
+  notaInterna?: string | null;
+  /** Respinge anche le copie identiche ancora da decidere. */
+  chiudiCopie?: boolean;
+}
 
 export class SegnalazioneService {
   /**
@@ -111,13 +141,10 @@ export class SegnalazioneService {
       NotificaService.invia(id, { ...input, id_registrazione: idRegistrazione, valore_attuale: valoreAttuale }))().catch(
       (err) => console.error(`❌ Avviso della segnalazione #${id} non inviato:`, err),
     );
-    if (process.env.VERCEL) await avviso;
+    const pulizia = this.cancellaDatiPersonali();
+    if (process.env.VERCEL) await Promise.all([avviso, pulizia]);
 
     return id;
-  }
-
-  static isDaModerare(stato: StatoSegnalazione): boolean {
-    return stato === "nuova" || stato === "in_esame";
   }
 
   static async findById(id: number): Promise<Segnalazione> {
@@ -128,18 +155,55 @@ export class SegnalazioneService {
     return segnalazione;
   }
 
-  static async list(
-    stato: StatoSegnalazione | undefined,
-    page: number,
-    limit: number,
-  ): Promise<Segnalazione[]> {
-    return await SegnalazioneModel.findAll(stato, limit, (page - 1) * limit);
+  static async elenco(filtri: FiltriSegnalazioni, page: number, limit: number): Promise<SegnalazioniElenco> {
+    await this.cancellaDatiPersonali();
+    const [data, conteggi] = await Promise.all([
+      SegnalazioneModel.elenco(filtri, limit, (page - 1) * limit),
+      SegnalazioneModel.conteggi(filtri),
+    ]);
+    const total = filtri.stato ? conteggi[filtri.stato] : Object.values(conteggi).reduce((a, b) => a + b, 0);
+    return { data, conteggi, pagination: { total, page, limit, totalPages: Math.ceil(total / limit) } };
+  }
+
+  /** Tutto ciò che serve per decidere, con i valori di adesso e non quelli del giorno della segnalazione. */
+  static async dettaglio(id: number): Promise<SegnalazioneDettaglio> {
+    const s = await this.findById(id);
+    const volume = s.tipo === "segnatura" ? volumeCatastoPortata(s.valore_proposto) : null;
+    const [redazionali, copie, decisioni, fuochi, luogo, codice] = await Promise.all([
+      SegnalazioneModel.findRedazionali(id),
+      SegnalazioneModel.findCopieAperte(id),
+      SegnalazioneModel.findDecisioni(id),
+      s.id_fuoco ? CatastoService.getFuochiByIds([s.id_fuoco]) : null,
+      s.id_registrazione ? SegnalazioneModel.findLuogoRiepilogo(s.id_registrazione) : null,
+      volume ? FuocoModel.findCodiciArchivio([volume]) : null,
+    ]);
+    return {
+      ...s,
+      ...redazionali,
+      copie: isDaModerare(s.stato) ? copie : [],
+      decisioni,
+      fuoco: fuochi?.[0] ?? null,
+      posizione_attuale: luogo ? descriviPosizione(luogo) : null,
+      codice_archivio_proposta: (volume && codice?.get(volume)) || null,
+    };
+  }
+
+  /**
+   * Email e hash dell'IP servono finché si può chiedere un chiarimento o
+   * fermare un abuso: dopo MESI_DATI_PERSONALI dalla decisione si cancellano.
+   * Un errore qui non deve impedire di segnalare né di moderare.
+   */
+  private static async cancellaDatiPersonali(): Promise<void> {
+    await SegnalazioneModel.cancellaDatiPersonali(MESI_DATI_PERSONALI).catch((err) =>
+      console.error("❌ Cancellazione dei dati personali scaduti non riuscita:", err),
+    );
   }
 
   /**
    * Cambio di stato con effetto sui dati pubblicati: accettare una segnalazione
    * di tipo `segnatura` pubblica il valore proposto sulla scheda del fuoco,
    * revocarla lo ritira. È l'unico percorso di scrittura su fuoco_segnature.
+   * Ogni cambio di stato resta nel registro `modifiche` con il suo autore.
    *
    * Stato e segnatura cambiano nella stessa transazione: un errore a metà non
    * deve lasciare una segnalazione "accettata" senza dato pubblicato, o
@@ -148,7 +212,7 @@ export class SegnalazioneService {
   static async updateStato(
     id: number,
     stato: StatoSegnalazione,
-    { soloSeDaModerare = false } = {},
+    { autore, soloSeDaModerare = false, statoAtteso, notaInterna, chiudiCopie = false }: OpzioniDecisione,
   ): Promise<Segnalazione> {
     return SegnalazioneModel.transaction(async (tx) => {
       const segnalazione = await tx.findByIdForUpdate(id);
@@ -157,37 +221,74 @@ export class SegnalazioneService {
       }
 
       // I link dell'email valgono una volta sola: una segnalazione già decisa
-      // si ricambia solo dall'area di moderazione, non con un vecchio link.
-      if (soloSeDaModerare && !this.isDaModerare(segnalazione.stato)) {
-        throw new HttpError(409, `Segnalazione già ${STATO_SEGNALAZIONE_LABELS[segnalazione.stato].toLowerCase()}`);
+      // si ricambia solo dal pannello, non con un vecchio link.
+      const attuale = STATO_SEGNALAZIONE_LABELS[segnalazione.stato].toLowerCase();
+      if (soloSeDaModerare && !isDaModerare(segnalazione.stato)) {
+        throw new HttpError(409, `Segnalazione già ${attuale}`);
+      }
+      if (statoAtteso && statoAtteso !== segnalazione.stato) {
+        throw new HttpError(409, `Nel frattempo la segnalazione è passata a «${attuale}». Ricaricala prima di decidere.`);
       }
 
-      const idFuoco = segnalazione.tipo === "segnatura" ? segnalazione.id_fuoco : null;
+      if (notaInterna !== undefined) await tx.updateNota(id, notaInterna);
 
-      if (idFuoco && stato === "accettata" && !segnalazione.valore_proposto) {
-        throw new ValidationError("Impossibile accettare una segnatura senza valore proposto");
-      }
-
-      await tx.updateStato(id, stato);
-
-      if (idFuoco) {
-        if (stato === "accettata" && segnalazione.valore_proposto) {
-          await tx.upsertSegnatura(idFuoco, segnalazione.valore_proposto, id);
-        } else if (segnalazione.stato === "accettata") {
-          // Era pubblicata e non lo è più: il dato cambia solo se è ancora
-          // quello di questa segnalazione, non una correzione accettata dopo.
-          // Se un'altra segnatura resta accettata torna visibile quella,
-          // altrimenti il fuoco resta senza.
-          const precedente = await tx.findUltimaSegnaturaAccettata(idFuoco, id);
-          if (precedente) {
-            await tx.replaceSegnatura(idFuoco, id, precedente.valore_proposto, precedente.id);
-          } else {
-            await tx.deleteSegnatura(idFuoco, id);
+      if (stato !== segnalazione.stato) {
+        await this.cambiaStato(tx, segnalazione, stato, autore);
+        // Le copie si respingono anche quando questa è accettata: se restassero
+        // accettate, ritirare la segnatura farebbe tornare visibile una copia.
+        if (chiudiCopie && !isDaModerare(stato)) {
+          const motivo = `Copia della segnalazione #${id}`;
+          for (const copia of await tx.findCopieAperteForUpdate(id)) {
+            await tx.aggiungiNota(copia.id, motivo);
+            await this.cambiaStato(tx, { ...segnalazione, ...copia }, "respinta", autore, motivo);
           }
         }
       }
 
       return { ...segnalazione, stato };
     });
+  }
+
+  private static async cambiaStato(
+    tx: SegnalazioneTx,
+    segnalazione: Segnalazione,
+    stato: StatoSegnalazione,
+    autore: Autore,
+    motivo?: string,
+  ): Promise<void> {
+    const { id } = segnalazione;
+    const idFuoco = segnalazione.tipo === "segnatura" ? segnalazione.id_fuoco : null;
+
+    if (idFuoco && stato === "accettata" && !segnalazione.valore_proposto) {
+      throw new ValidationError("Impossibile accettare una segnatura senza valore proposto");
+    }
+
+    await tx.updateStato(id, stato);
+    await tx.registra({
+      entita: "segnalazione",
+      chiave: id,
+      campo: "stato",
+      prima: segnalazione.stato,
+      dopo: stato,
+      motivo,
+      idSegnalazione: id,
+      autore,
+    });
+
+    if (!idFuoco) return;
+    if (stato === "accettata" && segnalazione.valore_proposto) {
+      await tx.upsertSegnatura(idFuoco, segnalazione.valore_proposto, id);
+    } else if (segnalazione.stato === "accettata") {
+      // Era pubblicata e non lo è più: il dato cambia solo se è ancora quello
+      // di questa segnalazione, non una correzione accettata dopo. Se un'altra
+      // segnatura resta accettata torna visibile quella, altrimenti il fuoco
+      // resta senza.
+      const precedente = await tx.findUltimaSegnaturaAccettata(idFuoco, id);
+      if (precedente) {
+        await tx.replaceSegnatura(idFuoco, id, precedente.valore_proposto, precedente.id);
+      } else {
+        await tx.deleteSegnatura(idFuoco, id);
+      }
+    }
   }
 }

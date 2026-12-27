@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-05` |
-| Version | 2.2 |
+| Version | 2.3 |
 | Date | 2026-12-27 |
 | Status | Approved |
 | Classification | Public |
@@ -297,7 +297,7 @@ sequenceDiagram
 
 **Variants**
 
-- *2a. Link expired* (after 14 days): `410`; the decision is taken through the admin API.
+- *2a. Link expired* (after 14 days): `410`; the decision is taken in the `/admin` panel.
 - *2b. User report already decided* (for instance by another editor): the page says so and does not show the button; a POST answers `409`.
 - *3a. Reject*: status `respinta`, nothing is published.
 - *4a. Type `dato_errato` or `altro`*: only the status changes; the correction must be made on the datum ([UC-6](#8-uc-6--report-and-correct-a-wrong-datum)).
@@ -344,16 +344,13 @@ sequenceDiagram
 1. While comparing the folio ([UC-1](#3-uc-1--find-a-head-of-household-and-check-them-on-the-folio)), the user notices that the transcribed taxable assets are 120 but the folio reads 210.
 2. Click **Segnala un errore** (report an error), choose **Campo errato = Imponibile** (wrong field = taxable assets); the form shows the published value (120) and the user types **Valore corretto = 210** (correct value), with a note citing the folio.
 3. `POST /api/segnalazioni` with `{"tipo":"dato_errato","campo":"imponibile","valore_attuale":"120","valore_proposto":"210",…}` → `201`.
-4. The editorial team receives the email and uses the admin API to put it under review:
-   ```bash
-   curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
-     -d '{"stato":"in_esame"}' https://catasto.example.org/api/segnalazioni/58
-   ```
+4. The editorial team receives the email, opens the report in the `/admin` panel and puts it under review. The panel shows the value published now, the proposed one and the folio of the *campione*.
 5. Once the folio has been checked, the editors correct the datum in the database (manual operation) and set the user report to `accettata`.
 
 **Variants**
 
-- *4a. List of user reports to process*: `GET /api/segnalazioni?stato=nuova` with the same header.
+- *4a. Several identical reports*: the list counts them and a single decision closes them all.
+- *4b. Somebody else has already decided*: the panel says so and does not overwrite.
 - *5a. The proposal is wrong*: status `respinta`; if the user left an email address, the editorial team can reply directly (reply-to).
 
 ```mermaid
@@ -431,7 +428,7 @@ done
 
 ### 10.1 First installation
 
-1. Copy `docker-compose.yml` to the server and create `.env` from `.env.prod.example` (MySQL password, `SEGNALAZIONI_SALT`, `ADMIN_TOKEN`, `MODERAZIONE_SECRET`, `FORMSUBMIT_*`, `CORS_ORIGIN`).
+1. Copy `docker-compose.yml` to the server and create `.env` from `.env.prod.example` (MySQL password, `SEGNALAZIONI_SALT`, `MODERAZIONE_SECRET`, `FORMSUBMIT_*`, `CORS_ORIGIN`).
 2. Put the dump in `init/Catasto.sql`.
 3. `docker compose up -d`: MySQL imports the dump on first start (this can take several minutes); the backend starts once the DB is healthy.
 4. The backend applies the migrations by itself at startup: `docker compose logs app` shows the lines `✅ 001_segnalazioni.sql`.
@@ -479,3 +476,4 @@ flowchart LR
 | 2.0 | 2026-10-29 | Pasquale Ruotolo | Rewritten according to CAT-DOC-00 and translated into English |
 | 2.1 | 2026-11-01 | Pasquale Ruotolo | UC-8 updated to the single Docker image (`app` service) |
 | 2.2 | 2026-12-27 | Pasquale Ruotolo | UC-8: re-importing the dump applies to development only |
+| 2.3 | 2026-12-27 | Pasquale Ruotolo | UC-5 and UC-6: moderation from the `/admin` panel; UC-8: without `ADMIN_TOKEN` |

@@ -11,7 +11,7 @@ import { StatsService } from "./stats.service.js";
  * Invalidazione delle cache in memoria (opzioni dei filtri, traduzioni, manifest,
  * statistiche e mappa) anche quando girano più istanze del backend.
  *
- * POST /api/filters/cache/invalidate arriva a una sola istanza: con
+ * POST /api/admin/cache arriva a una sola istanza: con
  * `SHARED_STATE=cache` o `mysql` quella incrementa la "generazione" in
  * `cache_generazioni` (migrazione 005), e ogni istanza, al più una volta ogni
  * SYNC_INTERVAL_MS, la rilegge e svuota le proprie cache se è cambiata. Il

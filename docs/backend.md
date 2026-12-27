@@ -5,7 +5,7 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-03` |
-| Versione | 2.25 |
+| Versione | 2.26 |
 | Data | 2026-12-27 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -69,7 +69,11 @@ backend-catasto/
 │   ├── 023_posizione_tutto_il_contado.sql # 238 luoghi, tutta la mappa ricontrollata (§ 11.4)
 │   ├── 024_posizione_firenze_san_miniato.sql # 27 luoghi, porte di Firenze e San Miniato (§ 11.4)
 │   ├── 025_nomi_tagliati_brunellesco.sql # Brunellesco, tagliato a 10 lettere in tre fuochi (§ 8.2)
-│   └── 026_nome_giovanni_antellini.sql # Giovanni Antellini, trascritto Rutellini (§ 8.3)
+│   ├── 026_nome_giovanni_antellini.sql # Giovanni Antellini, trascritto Rutellini (§ 8.3)
+│   ├── 027_redattori_modifiche.sql # accessi della redazione e registro delle modifiche (§ 6.4)
+│   ├── 028_segnalazioni_nota_interna.sql # nota della redazione
+│   ├── 029_segnalazioni_decisa_at.sql # data della decisione
+│   └── 030_segnalazioni_decisa_at_storico.sql # data delle decisioni già prese
 └── src/
     ├── server.ts                  # bootstrap Express: helmet, CORS, rate limit, rotte, /health
     ├── config/db.ts               # pool mysql2 (connectionLimit 50, TLS opzionale)
@@ -78,15 +82,17 @@ backend-catasto/
     ├── config/segreti.ts          # blocca l'avvio con i segreti di esempio
     ├── routes/
     │   ├── catasto.routes.ts      # /api/catasto (+ limiter dedicato al manifest)
-    │   ├── filter.routes.ts       # /api/filters (+ invalidazione admin della cache)
+    │   ├── filter.routes.ts       # /api/filters
     │   ├── parenti.routes.ts      # /api/parenti/:id
     │   ├── mestieri.routes.ts     # /api/mestieri (API pubblica, non usata dal frontend)
-    │   ├── segnalazione.routes.ts # /api/segnalazioni (pubblica, admin, moderazione)
+    │   ├── segnalazione.routes.ts # /api/segnalazioni (invio pubblico, link delle email)
+    │   ├── admin.routes.ts        # /api/admin: accesso, moderazione, cache (§ 6.4)
     │   └── mappa.routes.ts        # /api/mappa
     ├── controllers/
     │   ├── catasto.controller.ts  # fuochi, ricerca avanzata, manifest, parenti, mestieri
     │   ├── filter.controller.ts   # opzioni dei filtri
     │   ├── segnalazione.controller.ts
+    │   ├── admin.controller.ts    # sessione, moderazione, cache
     │   └── mappa.controller.ts    # luoghi della mappa (ricerca semplice e avanzata)
     ├── services/
     │   ├── catasto.service.ts     # orchestrazione query + proxy/caching manifest IIIF
@@ -102,9 +108,11 @@ backend-catasto/
     │   ├── traduzioni.model.ts    # lingua (`lang`), traduzioni delle etichette (con cache)
     │   ├── stats.model.ts         # aggregati SQL: somme, quantili con window function, distribuzioni
     │   ├── mappa.model.ts         # aggregati per id_registrazione, luoghi con coordinate
-    │   └── segnalazione.model.ts
+    │   ├── segnalazione.model.ts
+    │   ├── redattore.model.ts     # accessi della redazione (hash dei token)
+    │   └── modifiche.model.ts     # unica scrittura sul registro delle modifiche
     ├── middlewares/
-    │   ├── admin.middleware.ts    # Bearer ADMIN_TOKEN, confronto timing-safe, adminLimiter
+    │   ├── redattore.middleware.ts # requireRedattore (cookie o Bearer), adminLimiter
     │   ├── async-handler.ts       # inoltra gli errori async all'error handler
     │   └── error.middleware.ts    # 404 + gestione errori (maschera i 5xx in produzione)
     ├── utils/
@@ -129,6 +137,7 @@ backend-catasto/
     ├── views/moderazione.page.ts  # pagine HTML di conferma/esito della moderazione
     └── scripts/
         ├── migrate.ts             # runner delle migrazioni (con lock MySQL fra istanze)
+        ├── redattore.ts           # accessi al pannello: aggiungi, elenco, revoca
         ├── export-traduzioni.ts   # CSV dei valori di lookup senza traduzione
         ├── import-traduzioni.ts   # import del CSV compilato dalla redazione
         ├── export-luoghi.ts       # CSV dei luoghi (id_registrazione) con il numero di fuochi
@@ -148,7 +157,7 @@ Il pacchetto **`packages/shared`** contiene ciò che frontend e backend devono v
 | `query-ast.ts` | Tipi `QueryGroup` / `QueryCondition` e limiti (`AST_MAX_DEPTH`, `AST_MAX_CONDITIONS`, …) |
 | `index.ts` | Tipi delle risposte (`Fuoco`, `FilterOptions`, `CatastoStats`, …) |
 | `labels.ts` | Etichette inglesi di campi e operatori, `describeQuery` (descrizione leggibile di una query, usata dall'anteprima e dagli export) |
-| `segnalazioni.ts` | Tipi e stati delle segnalazioni (`TIPI_SEGNALAZIONE`; `TIPI_SEGNALAZIONE_FUOCO` per quelli della scheda del fuoco) |
+| `segnalazioni.ts` | Tipi e stati delle segnalazioni, risposte di `/api/admin` (`TIPI_SEGNALAZIONE`; `TIPI_SEGNALAZIONE_FUOCO` per quelli della scheda del fuoco) |
 | `segnatura.ts` | Parser della segnatura della portata (`ASFi, Catasto 81, c. 245r`) |
 
 ---
@@ -210,14 +219,12 @@ I valori economici (fortune, credito, credito ai Monti, imponibile, deduzioni) s
 | GET | `/api/catasto/manifest/:id` | pubblico, 30 req/15 min | Pagine del volume digitalizzato (IIIF) |
 | GET | `/api/catasto/scheda/:id` | pubblico, 30 req/15 min | Rinvio (302) alla scheda del volume sul Portale Archivi Nazionali |
 | GET | `/api/filters` | pubblico | Opzioni per i filtri |
-| POST | `/api/filters/cache/invalidate` | admin | Svuota le cache di filtri, traduzioni, manifest, statistiche e mappa |
 | GET | `/api/parenti/:id` | pubblico | Membri del fuoco |
 | GET | `/api/mestieri` | pubblico (API) | Elenco grezzo dei mestieri, per chi usa l'API |
 | GET | `/api/mappa/luoghi` | pubblico, 150 req/15 min | Luoghi della mappa con gli aggregati della ricerca semplice |
 | POST | `/api/mappa/query` | pubblico, 150 req/15 min | Luoghi della mappa sulla ricerca avanzata |
 | POST | `/api/segnalazioni` | pubblico, 5 req/ora | Invia una segnalazione |
-| GET | `/api/segnalazioni` | admin | Elenco segnalazioni |
-| PATCH | `/api/segnalazioni/:id` | admin | Cambia lo stato di una segnalazione |
+| — | `/api/admin/*` | redazione | Accesso, moderazione e cache (§ 6.4) |
 | GET | `/api/segnalazioni/moderazione?t=` | token firmato | Pagina di conferma (non modifica nulla) |
 | POST | `/api/segnalazioni/moderazione` | token firmato | Applica la decisione |
 
@@ -233,7 +240,7 @@ Tutti gli endpoint di lettura accettano `?lang=en` (anche `POST /api/catasto/que
 | `mappaLimiter` | `GET /api/mappa/luoghi`, `POST /api/mappa/query` | 150 richieste / 15 min / IP |
 | `exportLimiter` | `GET /api/catasto/export`, `POST /api/catasto/query/export` | 20 richieste / 15 min / IP |
 | `segnalazioneLimiter` | `POST /api/segnalazioni` | 5 / ora / IP, più 10 / ora per hash IP salvato nel DB |
-| `adminLimiter` | rotte admin e moderazione | 100 richieste **fallite** / 15 min / IP |
+| `adminLimiter` | `/api/admin` e link delle email | 100 richieste **fallite** / 15 min / IP |
 
 Tutti i limiter sono creati da `createLimiter` (`src/utils/rate-limit.ts`). Con `SHARED_STATE` vuota o `cache` i contatori sono in memoria: valgono per processo e si azzerano al riavvio. Con `SHARED_STATE=mysql` stanno nella tabella `rate_limit_hits` (migrazione 005) e valgono per tutte le istanze del backend, con l'orario calcolato dal database; se il database non risponde la richiesta passa senza conteggio. Dietro un proxy impostare `TRUST_PROXY` (vedi [variabili](#9-variabili-dambiente)), altrimenti tutte le richieste risultano dallo stesso IP.
 
@@ -411,7 +418,7 @@ Proxy verso il manifest IIIF (Presentation 3) del volume sul Portale Archivi Naz
 - Solo immagini `https`; `label` (la carta, recto/verso, come la indica il manifest) troncato a 200 caratteri.
 - Cache in memoria di 24 h (max 500 volumi) e `Cache-Control: public, max-age=86400`; le richieste contemporanee per lo stesso volume sono unite in una sola chiamata.
 - Errori: `400` id non numerico · `404` volume non trovato o non digitalizzato · `502` servizio esterno non disponibile o manifest oltre 10 MB (in produzione il 502 arriva come messaggio generico).
-- Se il portale cambia gli identificativi basta aggiornare le righe di `archivio_nazionale_volumi` e chiamare `POST /api/filters/cache/invalidate` (§4.15), che svuota anche la cache dei manifest.
+- Se il portale cambia gli identificativi basta aggiornare le righe di `archivio_nazionale_volumi` e chiamare `POST /api/admin/cache` (§4.15), che svuota anche la cache dei manifest.
 
 `GET /api/catasto/scheda/:id` usa la stessa tabella e risponde `302` verso la scheda del volume (`https://archivinazionali.cultura.gov.it/it/unita-archivistica/-/ua/view/{id}`), o verso la home del portale se il volume non è mappato: è il link "sito originale" del visore.
 
@@ -443,14 +450,14 @@ Esempio (valori illustrativi):
 
 Un fuoco inesistente restituisce `[]`.
 
-### 4.15 Invalidazione della cache: `POST /api/filters/cache/invalidate`
+### 4.15 Invalidazione della cache: `POST /api/admin/cache`
 
-Rotta admin (header `Authorization: Bearer <ADMIN_TOKEN>`, stesso `adminLimiter` delle altre). Svuota le cache delle opzioni dei filtri, delle traduzioni, dei manifest IIIF, delle statistiche e della mappa: la richiesta successiva le rilegge dal DB. Serve dopo un reimport del dump o un import di traduzioni, per non aspettare la scadenza (`FILTERS_CACHE_TTL`, di default un'ora) né riavviare il backend.
+Rotta della redazione, con il token personale (§ 6.4). Svuota le cache delle opzioni dei filtri, delle traduzioni, dei manifest IIIF, delle statistiche e della mappa: la richiesta successiva le rilegge dal DB. Serve dopo un reimport del dump o un import di traduzioni, per non aspettare la scadenza (`FILTERS_CACHE_TTL`, di default un'ora) né riavviare il backend.
 
 Con `SHARED_STATE=cache` o `mysql` la richiesta arriva a una sola istanza, che incrementa la generazione in `cache_generazioni`; le altre la rileggono al più ogni 30 secondi, alla prima richiesta `/api`, e svuotano le proprie cache se è cambiata (`src/services/cache-sync.service.ts`). Il controllo è legato alle richieste e non a un timer, quindi funziona anche su Vercel.
 
 ```bash
-curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" https://catasto.example.org/api/filters/cache/invalidate
+curl -X POST -H "Authorization: Bearer $TOKEN" https://catasto.example.org/api/admin/cache
 # {"ok":true}
 ```
 
@@ -650,19 +657,20 @@ Le regole sono nello schema zod di `segnalazione.controller.ts`. Per i tipi `dat
 ```mermaid
 stateDiagram-v2
     [*] --> nuova: POST /api/segnalazioni
-    nuova --> in_esame: PATCH (admin)
-    nuova --> accettata: link email / PATCH
-    nuova --> respinta: link email / PATCH
-    in_esame --> accettata: link email / PATCH
-    in_esame --> respinta: link email / PATCH
-    accettata --> respinta: solo PATCH (ritira la segnatura)
-    respinta --> accettata: solo PATCH
+    nuova --> in_esame: pannello
+    nuova --> accettata: link email / pannello
+    nuova --> respinta: link email / pannello
+    in_esame --> accettata: link email / pannello
+    in_esame --> respinta: link email / pannello
+    accettata --> in_esame: pannello (ritira la segnatura)
+    respinta --> in_esame: pannello
     accettata --> [*]
     respinta --> [*]
 ```
 
 - I **link email** agiscono solo su segnalazioni `nuova` o `in_esame`; altrimenti rispondono `409`.
-- La **PATCH admin** accetta qualunque transizione.
+- Il **pannello** riapre anche una segnalazione già decisa. La `PATCH` accetta qualunque transizione.
+- `decisa_at` è la data della decisione; riaprire la segnalazione la azzera.
 - Effetti per `tipo = segnatura`: diventando `accettata` la segnatura della portata è pubblicata in `fuoco_segnature`. Lasciando `accettata`, se era quella pubblicata, torna visibile l'ultima altra segnatura ancora accettata per lo stesso fuoco; se non ce ne sono, il fuoco resta senza. Tutto in transazione con `SELECT … FOR UPDATE`.
 - Per `dato_errato` e `altro` cambia solo lo stato: la correzione del dato resta manuale.
 - Per `localizzazione` cambia solo lo stato: le coordinate in `luoghi_geo` non si modificano (§ 6.5).
@@ -702,23 +710,39 @@ Esiti della moderazione: `403` secret non configurato · `400` token non valido 
 | `⚠️ FormSubmit: invio ... non riuscito` | FormSubmit ha rifiutato (es. form da attivare) |
 | `📧 FormSubmit: segnalazione #N inoltrata` | accettata da FormSubmit: controllare lo spam |
 
-> **Nota di sicurezza.** I link di moderazione transitano per FormSubmit e per la casella della redazione: chi vi ha accesso può decidere le segnalazioni aperte finché il token non scade. Proteggere la casella come si proteggerebbe `ADMIN_TOKEN`.
+> **Nota di sicurezza.** I link di moderazione transitano per FormSubmit e per la casella della redazione: chi vi ha accesso può decidere le segnalazioni aperte finché il token non scade. Proteggere la casella come si proteggerebbe un token della redazione.
 
-### 6.4 API admin
+### 6.4 Pannello `/admin` e API della redazione
 
-Header `Authorization: Bearer <ADMIN_TOKEN>` (prefisso `Bearer ` sensibile alle maiuscole). Senza `ADMIN_TOKEN` configurato le rotte rispondono `403`; token errato → `401`.
+Ogni persona della redazione ha un proprio token casuale; nel database (tabella `redattori`) c'è solo lo SHA-256. Si gestisce da riga di comando, con l'utente completo del database:
 
 ```bash
-# Elenco delle segnalazioni nuove
-curl -H "Authorization: Bearer $ADMIN_TOKEN" \
-  "https://catasto.example.org/api/segnalazioni?stato=nuova&limit=20"
-
-# Accetta la segnalazione 57
-curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
-  -d '{"stato":"accettata"}' https://catasto.example.org/api/segnalazioni/57
+npm run db:redattore -w catasto-backend -- aggiungi "Nome Cognome"  # mostra il token una volta sola
+npm run db:redattore -w catasto-backend -- elenco
+npm run db:redattore -w catasto-backend -- revoca 3                 # vale dalla richiesta successiva
 ```
 
-L'elenco (`GET /api/segnalazioni`) e il dettaglio restituiscono anche `id_registrazione` e `nome_luogo` (serie › quartiere › piviere › popolo, ricavato da `t_struttura_catastale`).
+La pagina `/admin` scambia il token con un cookie `HttpOnly; Secure; SameSite=Strict; Path=/api/admin`, valido 30 giorni. Con `Secure` il pannello funziona solo in HTTPS (e su `localhost`). Uscire cancella il cookie ma non invalida il token: se è compromesso va revocato. Dagli script si usa `Authorization: Bearer <token>`. Senza un token valido le rotte rispondono `401`.
+
+| Metodo e percorso (sotto `/api/admin`) | Funzione |
+|---|---|
+| `POST` · `GET` · `DELETE /sessione` | accesso (`{"token": "…"}`), redattore corrente, uscita |
+| `GET /segnalazioni?stato=&tipo=&q=&page=` | 50 per pagina, dalle più recenti; `conteggi` per stato; `copie` = altre segnalazioni identiche ancora aperte |
+| `GET /segnalazioni/:id` | dettaglio: fuoco com'è adesso, posizione attuale del luogo, nota interna, copie, decisioni con autore |
+| `PATCH /segnalazioni/:id` | `{ "stato", "stato_atteso", "nota_interna"?, "chiudi_copie"? }` |
+| `POST /cache` | svuota le cache (§ 4.15) |
+
+```bash
+# Accetta la segnalazione 57 e respinge le copie identiche ancora aperte
+curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"stato":"accettata","stato_atteso":"nuova","chiudi_copie":true}' \
+  https://catasto.example.org/api/admin/segnalazioni/57
+```
+
+- **`stato_atteso`** è lo stato letto prima di decidere. Se nel frattempo è cambiato la risposta è `409` e non si scrive nulla.
+- **Copie.** Sono identiche due segnalazioni con lo stesso tipo, oggetto, campo e valore proposto, maiuscole comprese. Con `chiudi_copie` diventano `respinta` con la nota «Copia della segnalazione #57», anche se la 57 è accettata: se restassero accettate, ritirarla farebbe tornare visibile una copia.
+- **Registro.** Ogni cambio di stato aggiunge una riga a `modifiche` (stato prima e dopo, data, `origine` `pannello` con il redattore oppure `email`), nella stessa transazione. `ModificheModel` è l'unico punto che ci scrive, e l'utente limitato dei siti può solo aggiungere righe.
+- **Dati personali.** Email e hash dell'IP si cancellano 6 mesi dopo la decisione (`decisa_at`). Il controllo gira a ogni nuova segnalazione e all'apertura dell'elenco.
 
 ### 6.5 Segnalazioni di localizzazione
 
@@ -733,7 +757,7 @@ Il tipo `localizzazione` («Localizzazione errata») segnala che un luogo della 
 **Correzione.** Il flusso completo:
 
 1. L'utente segnala il luogo dalla mappa.
-2. La redazione riceve l'email e decide con i link, o con la PATCH admin.
+2. La redazione riceve l'email e decide con i link o dal pannello (§ 6.4).
 3. Se la proposta è corretta, la redazione porta la correzione in `luoghi_geo` con `db:import-luoghi` (§ 11.4): la riga diventa `revisionato = 1` e una migrazione automatica successiva non la sovrascrive.
 
 ---
@@ -788,7 +812,7 @@ Il CSV segue RFC 4180 (campi con virgole o apici fra doppi apici). L'import è t
 
 ## 8. Migrazioni
 
-Il dump dell'Archivio (`init/Catasto.sql`) contiene i dati storici (dati della fonte). Le tabelle applicative (`segnalazioni`, `fuoco_segnature`, `traduzioni_lookup`, `luoghi_geo`, `schema_migrations`) sono create dal runner in `src/scripts/migrate.ts`, che applica in ordine i file `migrations/*.sql` non ancora registrati. La migrazione `008` modifica `segnalazioni` (§ 6.5).
+Il dump dell'Archivio (`init/Catasto.sql`) contiene i dati storici (dati della fonte). Le tabelle applicative (`segnalazioni`, `fuoco_segnature`, `redattori`, `modifiche`, `traduzioni_lookup`, `luoghi_geo`, `schema_migrations`) sono create dal runner in `src/scripts/migrate.ts`, che applica in ordine i file `migrations/*.sql` non ancora registrati. La migrazione `008` modifica `segnalazioni` (§ 6.5).
 
 La ricerca in tabella legge `fuoco_segnature`: senza migrazioni risponde 500.
 
@@ -841,7 +865,7 @@ La migrazione `026` corregge il fuoco 55915 (Montagna di Pistoia, Com. Piteglio,
 | Variabile | Default | Uso |
 |---|---|---|
 | `PORT` | `3005` | Porta HTTP |
-| `NODE_ENV` | — (`production` nell'immagine Docker) | In produzione maschera i 5xx, rende obbligatorio `SEGNALAZIONI_SALT` e blocca l'avvio se `ADMIN_TOKEN`, `SEGNALAZIONI_SALT` o `MODERAZIONE_SECRET` hanno il valore di esempio del repository |
+| `NODE_ENV` | — (`production` nell'immagine Docker) | In produzione maschera i 5xx, rende obbligatorio `SEGNALAZIONI_SALT` e blocca l'avvio se `SEGNALAZIONI_SALT` o `MODERAZIONE_SECRET` hanno il valore di esempio del repository |
 | `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | — | Connessione MySQL |
 | `DB_PORT` | `3306` | |
 | `DB_SSL` | `false` | `true` attiva TLS ≥ 1.2 con verifica del certificato |
@@ -851,13 +875,12 @@ La migrazione `026` corregge il fuoco 55915 (Montagna di Pistoia, Com. Piteglio,
 | `CORS_ORIGIN` | vuota = tutte le origini | Origini ammesse, separate da virgola |
 | `TRUST_PROXY` | non impostata | Numero di reverse proxy davanti al backend (vuota se la porta è esposta direttamente, di solito `1` dietro un proxy, `1` su Vercel). Accetta anche `true`/`false` o nomi come `loopback`, ma `true` fa fidare di qualunque `X-Forwarded-For`: usare un numero |
 | `SEGNALAZIONI_SALT` | obbligatoria in produzione | Salt dell'hash degli IP |
-| `ADMIN_TOKEN` | vuota = area admin chiusa | Token Bearer della moderazione via API |
 | `FORMSUBMIT_EMAIL` | vuota = nessuna email | Destinatario delle segnalazioni |
 | `FORMSUBMIT_ORIGIN` | primo `CORS_ORIGIN` | Origin inviata a FormSubmit e base dei link |
 | `MODERAZIONE_SECRET` | vuota = niente link | Chiave HMAC dei link Accetta/Respingi |
 | `PUBLIC_API_URL` | origin del sito | Base di `/api` nei link, se diversa dal sito |
 | `EXPORT_MAX_ROWS` | `100000` | Numero massimo di fuochi di un export; oltre, `400` con un messaggio |
-| `FILTERS_CACHE_TTL` | `3600` | Durata in secondi della cache delle opzioni dei filtri; `0` = senza scadenza. Per svuotarla subito: `POST /api/filters/cache/invalidate` |
+| `FILTERS_CACHE_TTL` | `3600` | Durata in secondi della cache delle opzioni dei filtri; `0` = senza scadenza. Per svuotarla subito: `POST /api/admin/cache` |
 | `SHARED_STATE` | vuota = `memory` | Che cosa passa dal database: `cache` l'invalidazione delle cache (una sola istanza, ma database comune a un altro sito), `mysql` anche i rate limit (più istanze) (§4.3, §4.15). Un valore diverso da `memory`/`cache`/`mysql` blocca l'avvio |
 | `MIGRATE_ON_START` | `true` | Solo immagine Docker: `false` salta le migrazioni all'avvio (§8), per un utente del database limitato |
 | `MIGRATION_LOCK_TIMEOUT` | `300` | Secondi di attesa del lock delle migrazioni (§8) |
@@ -877,6 +900,7 @@ Esempio completo per la produzione, con valori fittizi: [`.env.prod.example`](..
 | `npm start` | avvia `dist/server.js` |
 | `npm run db:migrate` | migrazioni da sorgente (`tsx`) |
 | `npm run db:migrate:prod` | migrazioni dalla build |
+| `npm run db:redattore -- aggiungi "Nome" \| elenco \| revoca <id>` | accessi al pannello `/admin` (§ 6.4) |
 | `npm run db:export-traduzioni [-- file.csv]` | CSV dei valori di lookup senza traduzione inglese |
 | `npm run db:import-traduzioni -- file.csv` | importa il CSV compilato in `traduzioni_lookup` |
 | `npm run db:export-luoghi [-- file.csv]` | CSV dei luoghi (`id_registrazione`) con nomi non uniti, codici originali della fonte, numero di fuochi e avvisi sulle anomalie (§ 11.1), per la localizzazione sulla mappa |
@@ -891,7 +915,7 @@ Esempio completo per la produzione, con valori fittizi: [`.env.prod.example`](..
 
 ### 10.2 Test unitari
 
-I **test unitari** (vitest, database sempre simulato) coprono query builder semplice e AST (compresi liste geografiche, ordinamento stabile e AST troppo annidati), controller di ricerca, middleware (admin, errori), `validation.ts`, cache delle opzioni dei filtri, token di moderazione, servizio di notifica, cambi di stato delle segnalazioni (con il ripristino della segnatura precedente), validazione della creazione (comprese le regole di `localizzazione`), creazione di una segnalazione di localizzazione con la posizione attuale (`segnalazione.create.test.ts`), pagina di moderazione (`moderazione.page.test.ts`), rotte di moderazione, `TRUST_PROXY`, `toPages` del manifest, l'associazione portata→volume e le traduzioni (parsing di `lang`, normalizzazione, fallback, cache, CSV di export/import).
+I **test unitari** (vitest, database sempre simulato) coprono query builder semplice e AST (compresi liste geografiche, ordinamento stabile e AST troppo annidati), controller di ricerca, middleware (accesso della redazione, errori), `validation.ts`, cache delle opzioni dei filtri, token di moderazione, servizio di notifica, cambi di stato delle segnalazioni (con il ripristino della segnatura precedente), validazione della creazione (comprese le regole di `localizzazione`), creazione di una segnalazione di localizzazione con la posizione attuale (`segnalazione.create.test.ts`), pagina di moderazione (`moderazione.page.test.ts`), rotte di moderazione, `TRUST_PROXY`, `toPages` del manifest, l'associazione portata→volume e le traduzioni (parsing di `lang`, normalizzazione, fallback, cache, CSV di export/import).
 
 ### 10.3 Test di integrazione
 
@@ -907,7 +931,7 @@ TEST_DB_NAME=catasto_test
 npm run test:integration -w catasto-backend
 ```
 
-I test di `segnalazioni.test.ts` creano una segnalazione di localizzazione su un luogo del dump di prova, controllano la posizione attuale salvata e che accettarla non cambi `luoghi_geo`, e che un luogo inesistente dia `400`. `correzione-luoghi.test.ts` esegue le migrazioni `012` e `013`, anche due volte di seguito, su tabelle temporanee con le righe del dump che le riguardano.
+I test di `admin.test.ts` provano le rotte `/api/admin` dall'accesso alla revoca: segnatura accettata con le copie, conflitto `409`, registro, cancellazione dei dati personali e righe scritte dalla migrazione `027`. I test di `segnalazioni.test.ts` creano una segnalazione di localizzazione su un luogo del dump di prova, controllano la posizione attuale salvata e che accettarla non cambi `luoghi_geo`, e che un luogo inesistente dia `400`. `correzione-luoghi.test.ts` esegue le migrazioni `012` e `013`, anche due volte di seguito, su tabelle temporanee con le righe del dump che le riguardano.
 
 `eta-codici.test.ts` esegue la migrazione `014`, anche due volte di seguito, su tabelle temporanee con i codici e le etichette del dump reale. `nomi-tagliati.test.ts` fa lo stesso con la `025` e controlla che cambino solo i tre nomi attesi, `nome-giovanni-antellini.test.ts` con la `026` e il suo unico fuoco.
 
@@ -1099,3 +1123,4 @@ L'import è transazionale e rifiuta il file intero se una riga è incoerente (ce
 | 2.23 | 2026-12-26 | Antonio Orfitelli | Giovanni Antellini, trascritto Rutellini nel fuoco 55915: migrazione `026` (§ 8.3), test (§ 10.3) |
 | 2.24 | 2026-12-27 | Pasquale Ruotolo | Test di integrazione anche su TiDB (§ 10.3); `SHARED_STATE=cache` (§ 4.3, § 4.15); parenti nell'ordine della fonte, `N_Parenti`, in scheda ed export; codici originali dei luoghi presi dai fuochi (§ 11.1) |
 | 2.25 | 2026-12-27 | Pasquale Ruotolo | `MIGRATE_ON_START` (§ 9); elenco dei fuochi paginato prima dei join |
+| 2.26 | 2026-12-27 | Pasquale Ruotolo | Accesso personale della redazione, pannello `/admin` e rotte `/api/admin`, registro `modifiche`, migrazioni `027`–`030` (§ 6.4); rimossi `ADMIN_TOKEN`, `GET`/`PATCH /api/segnalazioni` e `POST /api/filters/cache/invalidate` |

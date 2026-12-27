@@ -5,8 +5,8 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-04` |
-| Versione | 2.16 |
-| Data | 2026-12-26 |
+| Versione | 2.17 |
+| Data | 2026-12-27 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
 | Responsabili | Antonio Orfitelli, Pasquale Ruotolo |
@@ -26,7 +26,7 @@ Il documento è rivolto agli sviluppatori che lavorano sull'interfaccia del port
 
 ### 2.1 Tecnologie
 
-Applicazione **React 18 + TypeScript** costruita con **Vite 6**, stile **Tailwind CSS v4**, dati via **TanStack Query 5** e routing con **React Router 7**. Interfaccia in italiano e in inglese (§7), tema chiaro e scuro (§8), obiettivo di accessibilità WCAG 2.1 AA.
+Applicazione **React 18 + TypeScript** costruita con **Vite 7**, stile **Tailwind CSS v4**, dati via **TanStack Query 5** e routing con **React Router 7**. Interfaccia in italiano e in inglese (§7), tema chiaro e scuro (§8), obiettivo di accessibilità WCAG 2.1 AA.
 
 ### 2.2 Provenienza dei dati mostrati
 
@@ -52,6 +52,7 @@ Un dato assente nella fonte resta assente anche nell'interfaccia: non diventa 0,
 | `/glossario` | `pages/GlossarioPage.tsx` | Termini del catasto con le definizioni, un'ancora per voce (lazy) |
 | `/contatti` | `pages/ContattiPage.tsx` | Indirizzi email e link al repository (lazy) |
 | `/mappa` | `pages/MappaPage.tsx` | Prototipo della mappa dei fuochi: un cerchio per luogo (Leaflet, fondo OpenStreetMap o Carta dell'Inghirami dal WMS della Regione Toscana), colore per certezza della posizione o per indicatore (imponibile medio, mestiere, migrazione, membri per fuoco), soglia di fuochi, scheda del luogo, elenco accessibile da tastiera dei luoghi principali. La ricerca arriva dall'URL (`features/mappa/lib/ricerca.ts`): filtri della ricerca semplice nella query string (`/mappa?mestiere=3`), ricerca avanzata nel fragment (`/mappa#q=…`, stessa codifica dei link condivisi); dati da `GET /api/mappa/luoghi` o `POST /api/mappa/query`. `?luogo=<id_registrazione>` apre la scheda del luogo e centra la mappa (se il luogo non è localizzato compare una nota). Dalla scheda si segnala una localizzazione errata (§ 6.11). Voce **Mappa** nel menu (lazy) |
+| `/admin` | `pages/AdminPage.tsx` | Pannello della redazione (§ 6.12): solo in italiano, `noindex`, senza collegamenti dal sito (lazy) |
 
 `FilterProvider` avvolge il router: i filtri restano impostati anche passando da una pagina all'altra. `CompareProvider` (la selezione dei fuochi) e la vista di confronto stanno in `App.tsx` sopra le route: la selezione fatta in Consultazione vale anche nel Banco di lavoro.
 
@@ -93,6 +94,7 @@ frontend-catasto/
     │   │       ├── saved-queries.ts    # query salvate in localStorage
     │   │       ├── archivio.ts         # volumi in due parti, ricerca della carta, URL IIIF
     │   │       └── segnatura.ts        # parser della segnatura (da @catasto/shared)
+    │   ├── admin/             # pannello /admin: api.ts, prossima.ts, components/
     │   └── segnalazioni/
     │       ├── components/SegnalazioneModal.tsx
     │       ├── components/SegnalazioneLuogoModal.tsx
@@ -369,6 +371,17 @@ Lo stemma «a scacchi d'argento e rossi» è quello dello [Statuto del Comune](h
 
 **Fuochi di un luogo** (`MenuMappa`, `ElencoFuochi`, `hooks/useFuochiSoggetto.ts`). Il clic destro, o la pressione lunga, su un cerchio, un gonfalone, un quartiere di Pisa o di Pistoia, una contrada di Volterra, un terziere di San Miniato o una porta di Prato apre un menu con due voci: **Mostra i fuochi qui** e **Apri nella Consultazione**. La prima elenca le famiglie nel pannello senza lasciare la mappa, 20 alla volta (`fetchFuochi`), con ricerca per nome, ordine per nome o imponibile e la stessa scheda della tabella (`SchedaFuoco`). La seconda apre la Consultazione con i filtri del luogo già impostati; «indietro» riporta alla scheda. Da tastiera si parte dal pulsante **Mostra i fuochi** della scheda. I filtri attivi della mappa restano validi (`ricercaDelSoggetto`). Se il luogo non ha `filtro`, il menu offre solo la scheda.
 
+### 6.12 Pannello della redazione (`pages/AdminPage.tsx`, `features/admin`)
+
+Si entra con il token personale ([Backend e API](backend.md), § 6.4). Se l'accesso scade o è revocato mentre si lavora, la prima richiesta rifiutata riporta alla pagina di accesso.
+
+- **Elenco** a sinistra: schede per stato con i conteggi, tipo, ricerca nel testo o per numero. Le segnalazioni identiche ancora aperte sono segnate («3 uguali»). Filtri e segnalazione aperta stanno nell'URL.
+- **Dettaglio** a destra: valore sul sito adesso, proposta, note, decisioni precedenti e nota interna. Accanto è già aperta la carta della segnatura proposta, o quella del campione per gli altri tipi, con `ArchivioViewerModal` in modalità `inline`.
+- **Dopo una decisione** si passa alla segnalazione seguente, saltando le copie chiuse insieme (`prossima.ts`).
+- Accettare una segnatura la pubblica; per gli altri tipi registra la decisione e il dato va ancora corretto a mano.
+
+Le richieste usano percorsi relativi, mai `VITE_API_URL`, perché il cookie parte solo verso la stessa origine. In sviluppo `vite.config.js` inoltra `/api/admin` alla porta 3005.
+
 ---
 
 ## 7. Lingua dell'interfaccia
@@ -419,7 +432,7 @@ Immagine unica (`Dockerfile` nella radice): il backend serve anche la build del 
 
 `vercel.json`: stesse intestazioni con `connect-src 'self' https:`. Il backend gira nello stesso progetto come Vercel Function (`api/index.js`, che esporta l'app Express di `backend-catasto/src/app.ts`, compilata in `server/app.mjs` da `npm run build:api`): i rewrite mandano `/api/*` e `/health` alla funzione, tutto il resto a `index.html`. Frontend e API stanno sullo stesso dominio, quindi `VITE_API_URL` va lasciata vuota (o rimossa) e `CORS_ORIGIN` non serve.
 
-Impostazioni del progetto Vercel: Root Directory `frontend-catasto`, framework Vite, opzione "Include files outside the Root Directory" attiva (è il default). Variabili d'ambiente (Production): `DB_HOST`, `DB_PORT` (4000 per TiDB Cloud), `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_SSL=true`, `TRUST_PROXY=1`, `SHARED_STATE=mysql`, `SEGNALAZIONI_SALT`, `ADMIN_TOKEN` e, se usate, `FORMSUBMIT_EMAIL`, `FORMSUBMIT_ORIGIN`, `MODERAZIONE_SECRET`, `PUBLIC_API_URL` (l'URL del sito). Ogni istanza della funzione apre al massimo 5 connessioni al DB (`DB_CONNECTION_LIMIT` per cambiarlo). Senza `SHARED_STATE=mysql` il rate limit è in memoria e vale per singola istanza.
+Impostazioni del progetto Vercel: Root Directory `frontend-catasto`, framework Vite, opzione "Include files outside the Root Directory" attiva (è il default). Variabili d'ambiente (Production): `DB_HOST`, `DB_PORT` (4000 per TiDB Cloud), `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_SSL=true`, `TRUST_PROXY=1`, `SHARED_STATE=mysql`, `SEGNALAZIONI_SALT` e, se usate, `FORMSUBMIT_EMAIL`, `FORMSUBMIT_ORIGIN`, `MODERAZIONE_SECRET`, `PUBLIC_API_URL` (l'URL del sito). Ogni istanza della funzione apre al massimo 5 connessioni al DB (`DB_CONNECTION_LIMIT` per cambiarlo). Senza `SHARED_STATE=mysql` il rate limit è in memoria e vale per singola istanza.
 
 ---
 
@@ -498,3 +511,4 @@ I problemi emersi dalla revisione di settembre 2026 sono stati corretti (storico
 | 2.14 | 2026-12-26 | Antonio Orfitelli | Mappa: switch fra fuochi e bocche (§ 6.11) |
 | 2.15 | 2026-12-26 | Antonio Orfitelli | Mappa: switch fra fuochi e bocche su una riga sola (§ 6.11) |
 | 2.16 | 2026-12-26 | Antonio Orfitelli | Mappa: zoom più vicino e nome scritto sul luogo aperto dalla scheda del fuoco (§ 6.11) |
+| 2.17 | 2026-12-27 | Pasquale Ruotolo | Pannello della redazione `/admin` (§ 3, § 6.12) |

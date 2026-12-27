@@ -10,6 +10,7 @@ import filterRoutes from "./routes/filter.routes.js";
 import parentiRoutes from "./routes/parenti.routes.js";
 import mestieriRoutes from "./routes/mestieri.routes.js";
 import segnalazioneRoutes from "./routes/segnalazione.routes.js";
+import adminRoutes from "./routes/admin.routes.js";
 import mappaRoutes from "./routes/mappa.routes.js";
 import { parseTrustProxy } from "./utils/trust-proxy.js";
 import { serveFrontend } from "./static.js";
@@ -104,6 +105,7 @@ app.use("/api/mappa", mappaRoutes);
 app.use("/api/parenti", parentiRoutes);
 app.use("/api/mestieri", mestieriRoutes);
 app.use("/api/segnalazioni", segnalazioneRoutes);
+app.use("/api/admin", adminRoutes);
 
 if (staticDir) serveFrontend(app, staticDir);
 

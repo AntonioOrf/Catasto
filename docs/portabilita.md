@@ -6,7 +6,7 @@
 |---|---|
 | Identificativo | `CAT-DOC-07` |
 | Titolo | Portabilità del portale Catasto fiorentino del 1427/30 e trasferimento sui server di un ateneo |
-| Versione | 1.2 |
+| Versione | 1.3 |
 | Data | 2026-12-27 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -35,7 +35,7 @@ Il portale è **un solo processo Node.js** che serve sia il sito sia l'API, più
 | Filesystem | Sola lettura: nessuna scrittura durante il funzionamento |
 | Rete in uscita | `public-api.prod.os01.ocp.cineca.it` (manifest IIIF del Portale Archivi Nazionali, interrogato dal backend); `formsubmit.co` (email delle segnalazioni, facoltativo). Le immagini delle carte le scarica direttamente il browser dell'utente |
 | Risorse indicative | 0,1–0,5 CPU, 256 MB di RAM a riposo, fino a 1 GB durante gli export Excel più grandi |
-| Segreti | Credenziali del database, `SEGNALAZIONI_SALT`, `ADMIN_TOKEN`, `MODERAZIONE_SECRET` |
+| Segreti | Credenziali del database, `SEGNALAZIONI_SALT`, `MODERAZIONE_SECRET` |
 | Controlli di salute | `/health/live` (il processo risponde) e `/health/ready` (il database risponde): [Backend e API](backend.md), §4.17 |
 
 ---
@@ -109,7 +109,7 @@ Con una sola istanza e un database proprio non serve nulla. Quando il portale gi
 | Aspetto | Vuota | `cache` | `mysql` |
 |---|---|---|---|
 | Rate limit | Contatori per istanza: con N istanze il limite reale è N volte quello dichiarato | Come vuota | Contatori nella tabella `rate_limit_hits`, comuni a tutte le istanze |
-| `POST /api/filters/cache/invalidate` | Svuota la cache della sola istanza che riceve la richiesta | Le altre istanze si allineano entro 30 secondi | Come `cache` |
+| `POST /api/admin/cache` | Svuota la cache della sola istanza che riceve la richiesta | Le altre istanze si allineano entro 30 secondi | Come `cache` |
 | Migrazioni all'avvio | Lock MySQL in ogni caso: le istanze avviate insieme non si ostacolano | Uguale | Uguale |
 
 Non servono servizi aggiuntivi (Redis o simili): lo stato condiviso usa il database del portale, con qualche scrittura in più per ogni richiesta `/api` se vale `mysql`. Il funzionamento è descritto in [Backend e API](backend.md), §4.3, §4.15 e §8.
@@ -151,3 +151,4 @@ Il dump contiene dati personali (hash degli IP, email facoltative dei segnalator
 | 1.0 | 2026-11-01 | Pasquale Ruotolo | Prima emissione |
 | 1.1 | 2026-12-27 | Pasquale Ruotolo | TiDB come database di produzione unico (§2, §4, §6) |
 | 1.2 | 2026-12-27 | Pasquale Ruotolo | Riferimenti alla guida di installazione aggiornati (§6) |
+| 1.3 | 2026-12-27 | Pasquale Ruotolo | Rimosso `ADMIN_TOKEN` (§2); svuotamento della cache da `/api/admin/cache` |

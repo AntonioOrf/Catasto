@@ -3,7 +3,7 @@
 | Campo | Valore |
 |---|---|
 | Titolo | Backoffice `/admin` e database unico: decisioni e piano di lavoro |
-| Versione | 0.6 |
+| Versione | 0.8 |
 | Data | 2026-12-27 |
 | Stato | Bozza |
 | Classificazione | Interno |
@@ -154,10 +154,9 @@ Le quattro correzioni delle migrazioni 025 e 026 vengono registrate in `modifich
 
 Due utenti TiDB: quello completo solo nei segreti della CI, per le migrazioni; uno limitato per i siti, con `SELECT` su tutto e scrittura sulle sole tabelle applicative. Su `modifiche` ha solo `INSERT`: il registro resta così in sola aggiunta anche in caso di errore del codice.
 
-L'utente si crea come nella guida, §3.7. Con le PR 3, 4 e 5 gli servono anche:
+L'utente si crea come nella guida, §3.7. `INSERT` su `modifiche` serve dalla PR 2, che registra le decisioni. Con le PR 3, 4 e 5 gli servono anche:
 
 ```sql
-GRANT INSERT ON <database>.modifiche                 TO '<prefisso>.catasto_app'@'%';
 GRANT UPDATE ON <database>.fuochi                    TO '<prefisso>.catasto_app'@'%';
 GRANT UPDATE ON <database>.luoghi_geo                TO '<prefisso>.catasto_app'@'%';
 GRANT INSERT, UPDATE ON <database>.traduzioni_lookup TO '<prefisso>.catasto_app'@'%';
@@ -222,7 +221,7 @@ Tutto sotto `/api/admin`, con limitatore, autenticazione e `Cache-Control: no-st
 | `POST` · `GET` · `DELETE /sessione` | accesso, redattore corrente, uscita | 2 |
 | `GET /segnalazioni?stato&tipo&q&page` | elenco, totale e conteggi per stato | 2 |
 | `GET /segnalazioni/:id` | dettaglio con valore attuale letto dal database | 2 |
-| `PATCH /segnalazioni/:id` | `{ stato, stato_atteso, nota_interna?, correzione? }` | 2, `correzione` in 3 |
+| `PATCH /segnalazioni/:id` | `{ stato, stato_atteso, nota_interna?, chiudi_copie?, correzione? }` | 2, `correzione` in 3 |
 | `POST /cache` | svuota le cache di tutte le istanze | 2 |
 | `GET /modifiche` · `POST /modifiche/:id/annulla` | registro e annullamento | 3 |
 | `GET /luoghi` · `PATCH /luoghi/:id` | luoghi da rivedere e correzione | 4 |
@@ -257,7 +256,7 @@ Ogni PR si può pubblicare da sola.
 
 ### PR 1. Database unico
 - [x] Confronto fra il MySQL del server e TiDB: nulla da trasferire
-- [ ] Sul server Docker: backup, poi passaggio (guida, §3.9)
+- [x] Sul server Docker: backup, poi passaggio (guida, §3.9)
 - [x] Rate limit in memoria sul container, parenti nell'ordine della fonte, codici originali corretti nell'export dei luoghi
 - [x] Compose come al §4.1; `.env.prod.example` e guide aggiornati
 - [x] Test di integrazione anche su TiDB nella CI
@@ -274,12 +273,14 @@ Ogni PR si può pubblicare da sola.
 - [ ] **Verifica:** con l'utente limitato il sito funziona e un `DROP` viene rifiutato
 
 ### PR 2. Accesso e segnalazioni
-- [ ] Migrazioni 027–030 (§4.4), con le quattro correzioni già fatte registrate in `modifiche`
-- [ ] Script `db:redattore`, middleware, sessione, rotte `/api/admin`
-- [ ] Pagina di accesso, elenco e dettaglio
-- [ ] Cancellazione di email e hash IP dopo 6 mesi, eseguita a ogni nuova segnalazione e all'apertura dell'elenco. I 6 mesi si contano da `decisa_at`
-- [ ] Rimozione di `ADMIN_TOKEN` da codice, compose, manifest e guide
-- [ ] **Verifica:** le segnature in attesa si moderano dal pannello, le copie identiche in un solo passaggio; un token revocato riceve 401
+- [x] Migrazioni 027–030 (§4.4), con le quattro correzioni già fatte registrate in `modifiche`
+- [x] Script `db:redattore`, middleware, sessione, rotte `/api/admin`
+- [x] Pagina di accesso, elenco e dettaglio
+- [x] Cancellazione di email e hash IP dopo 6 mesi, eseguita a ogni nuova segnalazione e all'apertura dell'elenco. I 6 mesi si contano da `decisa_at`
+- [x] Rimozione di `ADMIN_TOKEN` da codice, compose, manifest e guide
+- [ ] **Verifica:** le segnature in attesa si moderano dal pannello, le copie identiche in un solo passaggio; un token revocato riceve 401. Provato in locale; le 11 segnature del fuoco 22739 si chiudono dopo la pubblicazione
+- [x] README aggiornato, con una nuova schermata nel repository (`docs/immagini/`)
+- [ ] Dopo la pubblicazione: un accesso per ogni redattore (guida, §3.7), poi `ADMIN_TOKEN` tolto da Vercel e dal `.env` del server
 
 ### PR 2b. Correzioni dei dati (§4.6)
 
@@ -300,7 +301,7 @@ Dopo la PR 2, così ogni correzione entra in `modifiche` con origine `migrazione
 - [ ] **Ritorno indietro:** si ripristinano i valori da `modifiche`; il dump serve solo se il registro non basta, perché cancellerebbe le segnalazioni arrivate dopo
 
 ### PR 3. Accetta e applica
-- [ ] Dump periodico di TiDB attivo **prima** di poter scrivere su `fuochi`, che diventa l'originale corretto
+- [x] Dump periodico di TiDB attivo **prima** di poter scrivere su `fuochi`, che diventa l'originale corretto
 - [ ] `colonnaCorreggibile`, `CorrezioneService`, scheda Registro
 - [ ] Link dell'email verso il pannello per i dati errati
 - [ ] **Verifica:** test su MySQL e TiDB per applicazione, conflitto 409, annullamento, doppio annullamento
@@ -337,3 +338,5 @@ I CSV di luoghi e traduzioni restano per le importazioni massive.
 | 0.4 | 2026-12-27 | Pasquale Ruotolo | Confronto con il file pubblicato: gli errori dei dati sono all'origine (§4.6, PR 2b) |
 | 0.5 | 2026-12-27 | Pasquale Ruotolo | Decimi membri: campione da verificare sul manoscritto e percorso di recupero delle età (§4.6, PR 2b) |
 | 0.6 | 2026-12-27 | Pasquale Ruotolo | PR 1 unita; PR 1b: `MIGRATE_ON_START`, elenco più veloce, regione di Vercel (§4.5) |
+| 0.7 | 2026-12-27 | Pasquale Ruotolo | Server passato a TiDB; dump notturno di TiDB attivo |
+| 0.8 | 2026-12-27 | Pasquale Ruotolo | PR 2: accesso personale e moderazione; `INSERT` su `modifiche` anticipato (§4.5), `chiudi_copie` (§5.1) |

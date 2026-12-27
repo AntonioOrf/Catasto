@@ -25,6 +25,8 @@ interface ArchivioViewerModalProps {
   nome: string;
   /** Volume aperto: campione del fuoco o portata. Cambia solo l'intestazione. */
   riferimento?: RiferimentoArchivio;
+  /** Dentro la pagina, a riempire il contenitore, invece che in una finestra sopra. */
+  inline?: boolean;
   /** Apre la segnalazione della segnatura con volume/foglio correnti già noti. */
   onSegnalaSegnatura?: () => void;
 }
@@ -40,7 +42,7 @@ const SWIPE_MAX_Y = 50;
 const clampScale = (value: number) => Math.min(Math.max(value, MIN_SCALE), MAX_SCALE);
 const touchDistance = (a: Touch, b: Touch) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
 
-const ArchivioViewerModal: React.FC<ArchivioViewerModalProps> = ({ isOpen, onClose, codiceArchivio, foglio, volume, nome, riferimento = 'campione', onSegnalaSegnatura }) => {
+const ArchivioViewerModal: React.FC<ArchivioViewerModalProps> = ({ isOpen, onClose, codiceArchivio, foglio, volume, nome, riferimento = 'campione', inline = false, onSegnalaSegnatura }) => {
   const t = useT(archivioViewerMessages);
   const { lang } = useLanguage();
   const archiveId = resolveArchiveId(codiceArchivio, volume, foglio);
@@ -177,7 +179,7 @@ const ArchivioViewerModal: React.FC<ArchivioViewerModalProps> = ({ isOpen, onClo
   }, [container]);
 
   const dialogRef = useRef<HTMLDivElement>(null);
-  useModal(isOpen, onClose, dialogRef);
+  useModal(isOpen && !inline, onClose, dialogRef);
 
   if (!isOpen) return null;
 
@@ -214,15 +216,23 @@ const ArchivioViewerModal: React.FC<ArchivioViewerModalProps> = ({ isOpen, onClo
     'absolute top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white p-2 sm:p-3 rounded-ui shadow-lg backdrop-blur-sm transition-colors z-20';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-bg-main/95 backdrop-blur-sm p-0 sm:p-4 touch-none">
+    <div
+      className={
+        inline
+          ? "h-full"
+          : "fixed inset-0 z-50 flex items-center justify-center bg-bg-main/95 backdrop-blur-sm p-0 sm:p-4 touch-none"
+      }
+    >
       <div
         ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
+        role={inline ? "region" : "dialog"}
+        aria-modal={inline ? undefined : true}
         aria-labelledby="viewer-title"
         tabIndex={-1}
         onKeyDown={handleKeyDown}
-        className="bg-bg-table border-0 sm:border border-border-base shadow-2xl sm:rounded-ui w-full max-w-6xl h-full sm:h-[90vh] flex flex-col overflow-hidden focus:outline-none"
+        className={`bg-bg-table w-full h-full flex flex-col overflow-hidden border-border-base ${
+          inline ? "border rounded-ui" : "border-0 sm:border shadow-2xl sm:rounded-ui max-w-6xl sm:h-[90vh] focus:outline-none"
+        }`}
       >
         <div className="flex items-center justify-between gap-2 p-3 sm:p-4 border-b border-border-base bg-bg-sidebar">
           <div className="flex flex-col min-w-0">
@@ -241,15 +251,17 @@ const ArchivioViewerModal: React.FC<ArchivioViewerModalProps> = ({ isOpen, onClo
               {t('archiveId', { id: archiveId })}
             </p>
           </div>
-          <button
-            type="button"
-            title={t('close')}
-            aria-label={t('close')}
-            onClick={onClose}
-            className="text-text-main hover:text-red-500 hover:bg-border-base/50 p-2.5 rounded-ui transition-colors flex-shrink-0"
-          >
-            <X className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
-          </button>
+          {!inline && (
+            <button
+              type="button"
+              title={t('close')}
+              aria-label={t('close')}
+              onClick={onClose}
+              className="text-text-main hover:text-red-500 hover:bg-border-base/50 p-2.5 rounded-ui transition-colors flex-shrink-0"
+            >
+              <X className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
+            </button>
+          )}
         </div>
 
         {/* Il fondo scuro fa risaltare la carta in entrambi i temi. */}

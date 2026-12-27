@@ -6,7 +6,7 @@
 |---|---|
 | Identifier | `CAT-DOC-07` |
 | Title | Portability of the Florentine Catasto of 1427/30 portal and transfer to a university's servers |
-| Version | 1.2 |
+| Version | 1.3 |
 | Date | 2026-12-27 |
 | Status | Approved |
 | Classification | Public |
@@ -35,7 +35,7 @@ The portal is **a single Node.js process** serving both the site and the API, pl
 | Filesystem | Read-only: nothing is written while running |
 | Outbound network | `public-api.prod.os01.ocp.cineca.it` (IIIF manifests of the Portale Archivi Nazionali, queried by the backend); `formsubmit.co` (user report emails, optional). Folio images are downloaded directly by the user's browser |
 | Indicative resources | 0.1–0.5 CPU, 256 MB of RAM at rest, up to 1 GB during the largest Excel exports |
-| Secrets | Database credentials, `SEGNALAZIONI_SALT`, `ADMIN_TOKEN`, `MODERAZIONE_SECRET` |
+| Secrets | Database credentials, `SEGNALAZIONI_SALT`, `MODERAZIONE_SECRET` |
 | Health checks | `/health/live` (the process responds) and `/health/ready` (the database responds): [Backend and API](backend.md), §4.17 |
 
 ---
@@ -109,7 +109,7 @@ With a single instance and its own database nothing is needed. When the portal r
 | Aspect | Empty | `cache` | `mysql` |
 |---|---|---|---|
 | Rate limiting | Per-instance counters: with N instances the real limit is N times the declared one | As empty | Counters in the `rate_limit_hits` table, shared by all instances |
-| `POST /api/filters/cache/invalidate` | Clears the cache of the receiving instance only | The other instances catch up within 30 seconds | As `cache` |
+| `POST /api/admin/cache` | Clears the cache of the receiving instance only | The other instances catch up within 30 seconds | As `cache` |
 | Migrations at startup | MySQL lock in any case: instances started together do not get in each other's way | Same | Same |
 
 No additional services are needed (Redis or similar): shared state uses the portal's database, with a few extra writes for each `/api` request when set to `mysql`. How it works is described in [Backend and API](backend.md), §4.3, §4.15 and §8.
@@ -151,3 +151,4 @@ The dump contains personal data (IP hashes, reporters' optional emails): transfe
 | 1.0 | 2026-11-01 | Pasquale Ruotolo | First issue |
 | 1.1 | 2026-12-27 | Pasquale Ruotolo | TiDB as the single production database (§2, §4, §6) |
 | 1.2 | 2026-12-27 | Pasquale Ruotolo | References to the installation guide updated (§6) |
+| 1.3 | 2026-12-27 | Pasquale Ruotolo | `ADMIN_TOKEN` removed (§2); cache cleared through `/api/admin/cache` |

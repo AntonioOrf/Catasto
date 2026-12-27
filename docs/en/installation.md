@@ -6,7 +6,7 @@
 |---|---|
 | Identifier | `CAT-DOC-01` |
 | Title | Installation and deployment of the Florentine Catasto of 1427/30 portal |
-| Version | 2.8 |
+| Version | 2.10 |
 | Date | 2026-12-27 |
 | Status | Approved |
 | Classification | Public |
@@ -77,7 +77,6 @@ DB_NAME=catasto
 PORT=3005
 
 # Optional in development: see docs/backend.md
-# ADMIN_TOKEN=test_token
 # MODERAZIONE_SECRET=test_secret
 ```
 
@@ -145,7 +144,6 @@ Variables to set in `.env` (the example file comments all of them):
 | `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | yes | TiDB credentials, the same as on Vercel |
 | `DB_PORT`, `DB_SSL` | no | default `4000` and `true`, the TiDB Cloud values |
 | `SEGNALAZIONI_SALT` | yes | long random string, the same as on Vercel; without it, user reports fail |
-| `ADMIN_TOKEN` | recommended | enables the moderation API |
 | `MODERAZIONE_SECRET` | recommended | enables the Accept/Reject links in the emails; the same as on Vercel |
 | `FORMSUBMIT_EMAIL`, `FORMSUBMIT_ORIGIN` | recommended | email forwarding of user reports |
 | `TRUST_PROXY` | depends | empty if port 1427 is exposed directly; `1` if a reverse proxy sits in front and the port cannot be reached without going through it. Use a number (`true` would make the IP spoofable) |
@@ -207,19 +205,30 @@ GRANT INSERT, UPDATE, DELETE ON <database>.segnalazioni    TO '<prefix>.catasto_
 GRANT INSERT, UPDATE, DELETE ON <database>.fuoco_segnature TO '<prefix>.catasto_app'@'%';
 GRANT INSERT, UPDATE, DELETE ON <database>.rate_limit_hits TO '<prefix>.catasto_app'@'%';
 GRANT INSERT, UPDATE ON <database>.cache_generazioni       TO '<prefix>.catasto_app'@'%';
+GRANT INSERT ON <database>.modifiche                       TO '<prefix>.catasto_app'@'%';
 ```
 
-Then change `DB_USER` and `DB_PASSWORD` on Vercel and in the server's `.env`, which also needs `MIGRATE_ON_START=false`: with this user the runner cannot create `schema_migrations` and the container would not start. Scripts that write (`db:import-*`) need the full user.
+Then change `DB_USER` and `DB_PASSWORD` on Vercel and in the server's `.env`, which also needs `MIGRATE_ON_START=false`: with this user the runner cannot create `schema_migrations` and the container would not start. Scripts that write (`db:import-*`, `db:redattore`) need the full user.
+
+`modifiche` exists from migration 027 onwards: without its permission, accepting or rejecting a report fails.
+
+**Access to the `/admin` panel.** From your own computer, with `backend-catasto/.env` pointing at the sites' database and the full user:
+
+```bash
+npm run db:redattore -w catasto-backend -- aggiungi "Name Surname"
+```
+
+The token is shown only at that moment; deliver it confidentially. `elenco` lists the editors, `revoca <id>` closes one access. It applies to both sites, because the database is the same; HTTPS is required ([Backend and API](backend.md), §6.4).
 
 ### 3.8 Backing up the database
 
 The contributed data (user reports and shelfmarks) exist only in TiDB: take a copy regularly. From the folder that contains `.env`, with the `mysql:8.0` client, over TLS with certificate verification:
 
 ```bash
-docker run --rm --env-file .env mysql:8.0 sh -c 'mysqldump -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" -p"$DB_PASSWORD" --ssl-mode=VERIFY_IDENTITY --ssl-ca=/etc/pki/tls/certs/ca-bundle.crt --single-transaction --skip-lock-tables --skip-add-locks --no-tablespaces --set-gtid-purged=OFF --column-statistics=0 --skip-routines --skip-triggers --default-character-set=utf8mb4 "$DB_NAME"' > dump-tidb-$(date +%F).sql
+docker run --rm --env-file .env mysql:8.0 sh -c 'mysqldump -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" -p"$DB_PASSWORD" --ssl-mode=VERIFY_IDENTITY --ssl-ca=/etc/pki/tls/certs/ca-bundle.crt --skip-lock-tables --skip-add-locks --no-tablespaces --set-gtid-purged=OFF --column-statistics=0 --skip-routines --skip-triggers --default-character-set=utf8mb4 "$DB_NAME"' > dump-tidb-$(date +%F).sql
 ```
 
-The file must end with `-- Dump completed`. TiDB-specific comments (`/*T![...] */`) are ignored by MySQL, so the dump can also be imported into a MySQL 8, to start again if TiDB is unavailable or for development. It contains personal data: in development, remove them after the import with
+The file must end with `-- Dump completed`. Do not add `--single-transaction`: TiDB Cloud rejects it (`SAVEPOINT sp does not exist`). Each table is still consistent in itself. TiDB-specific comments (`/*T![...] */`) are ignored by MySQL, so the dump can also be imported into a MySQL 8, to start again if TiDB is unavailable or for development. It contains personal data: in development, remove them after the import with
 
 ```sql
 UPDATE segnalazioni SET email = NULL, ip_hash = NULL, updated_at = updated_at;
@@ -276,7 +285,7 @@ The function does not import the backend sources: the frontend's `npm run build`
 | `DB_SSL` | `true` |
 | `TRUST_PROXY` | `1` |
 | `SHARED_STATE` | `mysql`: rate limiting and cache invalidation shared by all function instances (needs migration 005) |
-| `SEGNALAZIONI_SALT`, `ADMIN_TOKEN` | as in Docker: `SEGNALAZIONI_SALT` must be the same, because the database is shared |
+| `SEGNALAZIONI_SALT` | the same as on the Docker server, because the database is shared |
 | `FORMSUBMIT_EMAIL`, `FORMSUBMIT_ORIGIN`, `MODERAZIONE_SECRET`, `PUBLIC_API_URL` | optional; `PUBLIC_API_URL` is the site URL |
 | `DB_CONNECTION_LIMIT` | optional; default 5 connections per function instance |
 
@@ -341,7 +350,7 @@ The workflow can also be started manually from Actions → Docker images → Run
 | User reports respond 500 | `SEGNALAZIONI_SALT` is missing | set it in `.env` and restart the backend |
 | The backend does not start: "valore di esempio pubblicato nel repository" (example value published in the repository) | a secret still has the value from `.env.prod.example` | set a random value (`openssl rand -hex 32`) in the variable named and restart |
 | Emails do not arrive | see the backend logs | FormSubmit diagnosis in [Backend and API](backend.md), section "Email flow (FormSubmit)" |
-| Filters show old values after a reimport | options cached in the backend (derived data, up to `FILTERS_CACHE_TTL`, one hour by default) | `POST /api/filters/cache/invalidate` with `ADMIN_TOKEN` (see `docs/backend.md`), or `docker compose restart app` |
+| Filters show old values after a reimport | options cached in the backend (derived data, up to `FILTERS_CACHE_TTL`, one hour by default) | `POST /api/admin/cache` with an editor's token (see `docs/backend.md`), or `docker compose restart app` |
 | The folio viewer does not load the folios (error) | the Portale Archivi Nazionali does not respond (502 in the backend logs) | try again later; the link to the original site remains available |
 | Too many requests (`429`) | per-IP rate limit | with a proxy in front, check `TRUST_PROXY` |
 | Type errors during build | `@catasto/shared` not rebuilt | `npm run build -w @catasto/shared` |
@@ -378,3 +387,5 @@ npm run db:migrate -w catasto-backend
 | 2.6 | 2026-11-02 | Pasquale Ruotolo | Vercel: migrations applied by hand (§4.3, verification moves to §4.4); map without coordinates and `schema_migrations` without tables in §6.1 |
 | 2.7 | 2026-12-27 | Pasquale Ruotolo | Single TiDB database for Docker and Vercel: compose without MySQL (§3), backup and move from the server's MySQL (§3.7, §3.8), migrations from the CI (§4.3, §5.2), development MySQL with `docker-compose.dev.yml` (§2.3) |
 | 2.8 | 2026-12-27 | Pasquale Ruotolo | Limited user for the sites and `MIGRATE_ON_START` (§3.7; backup and move become §3.8 and §3.9); Vercel functions in Frankfurt (§4) |
+| 2.9 | 2026-12-27 | Pasquale Ruotolo | TiDB backup without `--single-transaction`, which TiDB Cloud rejects (§3.8) |
+| 2.10 | 2026-12-27 | Pasquale Ruotolo | Access to the `/admin` panel and permission on `modifiche` (§3.7); `ADMIN_TOKEN` removed (§2.3, §3, §4, §6.1) |

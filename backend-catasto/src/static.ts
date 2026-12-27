@@ -56,6 +56,7 @@ export function serveFrontend(app: Express, dir: string): void {
   app.get("*", (req, res, next) => {
     if (isBackendPath(req.path)) return next();
     noCache(res);
+    if (req.path === "/admin") res.setHeader("X-Robots-Tag", "noindex");
     res.sendFile("index.html", { root }, (err) => err && next(err));
   });
 }

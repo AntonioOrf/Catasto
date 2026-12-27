@@ -1,7 +1,7 @@
 import express, { Router } from "express";
 import { createLimiter } from "../utils/rate-limit.js";
 import { SegnalazioneController } from "../controllers/segnalazione.controller.js";
-import { adminLimiter, requireAdmin } from "../middlewares/admin.middleware.js";
+import { adminLimiter } from "../middlewares/redattore.middleware.js";
 import { asyncHandler } from "../middlewares/async-handler.js";
 
 const router = Router();
@@ -17,7 +17,7 @@ const segnalazioneLimiter = createLimiter("segnalazioni", {
 router.post("/", segnalazioneLimiter, asyncHandler(SegnalazioneController.create));
 
 // Link "Accetta" / "Respingi" dell'email: il token firmato sostituisce
-// l'header di autenticazione. Stesso limitatore delle rotte admin, così i
+// l'header di autenticazione. Stesso limitatore di /api/admin, così i
 // tentativi con token falsi consumano la stessa quota.
 router.get("/moderazione", adminLimiter, asyncHandler(SegnalazioneController.linkConferma));
 router.post(
@@ -26,8 +26,5 @@ router.post(
   express.urlencoded({ extended: false, limit: "2kb" }),
   asyncHandler(SegnalazioneController.linkApplica),
 );
-
-router.get("/", adminLimiter, requireAdmin, asyncHandler(SegnalazioneController.list));
-router.patch("/:id", adminLimiter, requireAdmin, asyncHandler(SegnalazioneController.updateStato));
 
 export default router;

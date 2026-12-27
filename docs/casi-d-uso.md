@@ -5,7 +5,7 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-05` |
-| Versione | 2.2 |
+| Versione | 2.3 |
 | Data | 2026-12-27 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -297,7 +297,7 @@ sequenceDiagram
 
 **Varianti**
 
-- *2a. Link scaduto* (oltre 14 giorni): `410`; si decide via API admin.
+- *2a. Link scaduto* (oltre 14 giorni): `410`; si decide dal pannello `/admin`.
 - *2b. Segnalazione già decisa* (ad esempio da un'altra redattrice): la pagina lo dice e non mostra il pulsante; un POST risponde `409`.
 - *3a. Respingi*: stato `respinta`, nessuna pubblicazione.
 - *4a. Tipo `dato_errato` o `altro`*: cambia solo lo stato; la correzione va fatta sul dato ([UC-6](#8-uc-6--segnalare-e-correggere-un-dato-errato)).
@@ -344,16 +344,13 @@ sequenceDiagram
 1. Confrontando la carta ([UC-1](#3-uc-1--trovare-un-capofamiglia-e-verificarlo-sulla-carta)), l'utente nota che l'imponibile trascritto è 120 ma sulla carta si legge 210.
 2. Clicca **Segnala un errore**, sceglie **Campo errato = Imponibile**; il modulo mostra il valore pubblicato (120) e l'utente scrive **Valore corretto = 210**, con una nota che cita la carta.
 3. `POST /api/segnalazioni` con `{"tipo":"dato_errato","campo":"imponibile","valore_attuale":"120","valore_proposto":"210",…}` → `201`.
-4. La redazione riceve l'email e usa l'API admin per metterla in esame:
-   ```bash
-   curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
-     -d '{"stato":"in_esame"}' https://catasto.example.org/api/segnalazioni/58
-   ```
+4. La redazione riceve l'email, apre la segnalazione nel pannello `/admin` e la mette in esame. Il pannello mostra il valore pubblicato adesso, quello proposto e la carta del campione.
 5. Verificata la carta, corregge il dato nel database (operazione manuale) e porta la segnalazione ad `accettata`.
 
 **Varianti**
 
-- *4a. Elenco delle segnalazioni da lavorare*: `GET /api/segnalazioni?stato=nuova` con lo stesso header.
+- *4a. Più segnalazioni uguali*: l'elenco le conta e una sola decisione le chiude tutte.
+- *4b. Un'altra persona ha già deciso*: il pannello lo dice e non sovrascrive.
 - *5a. La proposta è sbagliata*: stato `respinta`; se l'utente ha lasciato l'email, la redazione può rispondergli direttamente (reply-to).
 
 ```mermaid
@@ -431,7 +428,7 @@ done
 
 ### 10.1 Prima installazione
 
-1. Copia `docker-compose.yml` sul server e crea `.env` a partire da `.env.prod.example` (password MySQL, `SEGNALAZIONI_SALT`, `ADMIN_TOKEN`, `MODERAZIONE_SECRET`, `FORMSUBMIT_*`, `CORS_ORIGIN`).
+1. Copia `docker-compose.yml` sul server e crea `.env` a partire da `.env.prod.example` (password MySQL, `SEGNALAZIONI_SALT`, `MODERAZIONE_SECRET`, `FORMSUBMIT_*`, `CORS_ORIGIN`).
 2. Mette il dump in `init/Catasto.sql`.
 3. `docker compose up -d`: MySQL importa il dump al primo avvio (può richiedere diversi minuti); il backend parte quando il DB è sano.
 4. Il backend applica da solo le migrazioni all'avvio: in `docker compose logs app` compaiono le righe `✅ 001_segnalazioni.sql`.
@@ -479,3 +476,4 @@ flowchart LR
 | 2.0 | 2026-10-29 | Pasquale Ruotolo | Riscrittura secondo CAT-DOC-00 e traduzione inglese |
 | 2.1 | 2026-11-01 | Pasquale Ruotolo | UC-8 aggiornato all'immagine Docker unica (servizio `app`) |
 | 2.2 | 2026-12-27 | Pasquale Ruotolo | UC-8: il reimport del dump riguarda solo lo sviluppo |
+| 2.3 | 2026-12-27 | Pasquale Ruotolo | UC-5 e UC-6: moderazione dal pannello `/admin`; UC-8: senza `ADMIN_TOKEN` |

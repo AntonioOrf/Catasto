@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-02` |
-| Version | 2.3 |
+| Version | 2.4 |
 | Date | 2026-12-27 |
 | Status | Approved |
 | Classification | Public |
@@ -160,6 +160,26 @@ erDiagram
         varchar email
         enum stato "nuova | in_esame | accettata | respinta"
         char ip_hash "salted SHA-256"
+        text nota_interna
+        timestamp decisa_at
+        timestamp created_at
+    }
+    redattori {
+        int id PK
+        varchar nome
+        char token_hash "SHA-256"
+        tinyint attivo
+    }
+    modifiche {
+        int id PK
+        enum entita
+        varchar chiave
+        varchar campo
+        text valore_prima
+        text valore_dopo
+        enum origine "pannello | email | migrazione"
+        int id_segnalazione
+        int id_redattore
         timestamp created_at
     }
     fuoco_segnature {
@@ -216,7 +236,7 @@ flowchart LR
 - **SQL**: all values are parameterised; columns, joins and orderings come from whitelists.
 - **Input**: zod validation, JSON body max 64 kB, limits on search values (length, number of ids, AST depth).
 - **Abuse**: per-IP rate limits on the whole API, on the manifest and on user reports; honeypot in the form; IPs stored only as salted hashes.
-- **Moderation**: admin token compared in constant time; email links signed with HMAC, expiring, bound to id and action; `GET` changes nothing.
+- **Moderation**: one personal token per editor, revocable, stored only as a hash; `HttpOnly; Secure; SameSite=Strict` cookie; each decision stays in the `modifiche` log with its author; email links signed with HMAC, expiring, bound to id and action; `GET` changes nothing.
 - **Headers**: helmet on the backend, restrictive CSP and `frame-ancestors 'none'` on the frontend; containers run as an unprivileged user.
 
 ---
@@ -238,3 +258,4 @@ flowchart LR
 | 2.1 | 2026-11-01 | Pasquale Ruotolo | Single Docker image (`catasto-app`) replacing backend and nginx; backend also as a Vercel Function |
 | 2.2 | 2026-12-23 | Antonio Orfitelli | "Age" entry in the glossary |
 | 2.3 | 2026-12-27 | Pasquale Ruotolo | Single TiDB database, shared by Docker and Vercel (§2.1, §4.2) |
+| 2.4 | 2026-12-27 | Pasquale Ruotolo | Personal access for the editors and change log (tables `redattori` and `modifiche`) |

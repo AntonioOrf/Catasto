@@ -1,0 +1,13 @@
+import type { Segnalazione } from "@catasto/shared";
+
+/** A cosa si riferisce: il nome del fuoco o del luogo, altrimenti il numero. */
+export const oggetto = (s: Segnalazione): string => {
+  if (s.id_registrazione !== null) return s.nome_luogo || `Luogo ${s.id_registrazione}`;
+  if (s.id_fuoco !== null) return s.nome_fuoco || `Fuoco ${s.id_fuoco}`;
+  return "Segnalazione generale";
+};
+
+export const giorno = (iso: string) =>
+  new Date(iso).toLocaleDateString("it-IT", { day: "numeric", month: "short", year: "numeric" });
+
+export const giornoEOra = (iso: string) => new Date(iso).toLocaleString("it-IT", { dateStyle: "long", timeStyle: "short" });
