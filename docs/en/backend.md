@@ -5,8 +5,8 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-03` |
-| Version | 2.23 |
-| Date | 2026-12-26 |
+| Version | 2.24 |
+| Date | 2026-12-27 |
 | Status | Approved |
 | Classification | Public |
 | Owners | Antonio Orfitelli, Pasquale Ruotolo |
@@ -235,7 +235,7 @@ Every read endpoint accepts `?lang=en` (including `POST /api/catasto/query`, in 
 | `segnalazioneLimiter` | `POST /api/segnalazioni` | 5 / hour / IP, plus 10 / hour per IP hash stored in the DB |
 | `adminLimiter` | admin and moderation routes | 100 **failed** requests / 15 min / IP |
 
-All limiters are created by `createLimiter` (`src/utils/rate-limit.ts`). With `SHARED_STATE` empty, counters are kept in memory: they apply per process and reset on restart. With `SHARED_STATE=mysql` they live in the `rate_limit_hits` table (migration 005) and apply across all backend instances, with time computed by the database; if the database does not respond, the request goes through uncounted. Behind a proxy, set `TRUST_PROXY` (see [variables](#9-environment-variables)), otherwise all requests appear to come from the same IP.
+All limiters are created by `createLimiter` (`src/utils/rate-limit.ts`). With `SHARED_STATE` empty or `cache`, counters are kept in memory: they apply per process and reset on restart. With `SHARED_STATE=mysql` they live in the `rate_limit_hits` table (migration 005) and apply across all backend instances, with time computed by the database; if the database does not respond, the request goes through uncounted. Behind a proxy, set `TRUST_PROXY` (see [variables](#9-environment-variables)), otherwise all requests appear to come from the same IP.
 
 ### 4.4 Pagination and sorting
 
@@ -447,7 +447,7 @@ A non-existent household returns `[]`.
 
 Admin route (header `Authorization: Bearer <ADMIN_TOKEN>`, same `adminLimiter` as the others). Clears the filter options, translations, IIIF manifest, statistics and map caches: the next request reloads them from the DB. Use it after re-importing the dump or importing translations, so as not to wait for expiry (`FILTERS_CACHE_TTL`, one hour by default) or restart the backend.
 
-With `SHARED_STATE=mysql` the request reaches a single instance, which increments the generation in `cache_generazioni`; the others re-read it at most every 30 seconds, on the first `/api` request, and clear their own caches if it has changed (`src/services/cache-sync.service.ts`). The check is driven by requests rather than a timer, so it also works on Vercel.
+With `SHARED_STATE=cache` or `mysql` the request reaches a single instance, which increments the generation in `cache_generazioni`; the others re-read it at most every 30 seconds, on the first `/api` request, and clear their own caches if it has changed (`src/services/cache-sync.service.ts`). The check is driven by requests rather than a timer, so it also works on Vercel.
 
 ```bash
 curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" https://catasto.example.org/api/filters/cache/invalidate
@@ -861,7 +861,7 @@ Migration `026` corrects household 55915 (Montagna di Pistoia, Com. Piteglio, vo
 | `PUBLIC_API_URL` | site origin | Base of `/api` in links, if different from the site |
 | `EXPORT_MAX_ROWS` | `100000` | Maximum number of households in an export; above it, `400` with a message |
 | `FILTERS_CACHE_TTL` | `3600` | Lifetime in seconds of the filter options cache; `0` = no expiry. To clear it at once: `POST /api/filters/cache/invalidate` |
-| `SHARED_STATE` | empty = `memory` | `mysql` when several instances serve the portal: rate limiting and cache invalidation go through the database (§4.3, §4.15). Any value other than `memory`/`mysql` stops the startup |
+| `SHARED_STATE` | empty = `memory` | What goes through the database: `cache` cache invalidation (a single instance, but a database shared with another site), `mysql` rate limiting as well (several instances) (§4.3, §4.15). Any value other than `memory`/`cache`/`mysql` stops the startup |
 | `MIGRATION_LOCK_TIMEOUT` | `300` | Seconds to wait for the migration lock (§8) |
 
 Full production example, with fictitious values: [`.env.prod.example`](../../.env.prod.example).
@@ -881,7 +881,7 @@ Full production example, with fictitious values: [`.env.prod.example`](../../.en
 | `npm run db:migrate:prod` | migrations from the build |
 | `npm run db:export-traduzioni [-- file.csv]` | CSV of lookup values without an English translation |
 | `npm run db:import-traduzioni -- file.csv` | imports the filled-in CSV into `traduzioni_lookup` |
-| `npm run db:export-luoghi [-- file.csv]` | CSV of places (`id_registrazione`) with unmerged names, original codes from `t_mappa_conversione` number of households and anomaly warnings (§ 11.1), for locating them on the map |
+| `npm run db:export-luoghi [-- file.csv]` | CSV of places (`id_registrazione`) with unmerged names, original source codes, number of households and anomaly warnings (§ 11.1), for locating them on the map |
 | `npm run db:import-luoghi -- file.csv [--automatico] [--sql]` | Imports place coordinates into `luoghi_geo` (§ 11.4) |
 | `npm run repetti:luoghi -- <repetti_data folder> [file.csv]` | CSV of places from Repetti's Dictionary with attributes and coordinates, known or computed from the distance (§ 11.2); does not use the database |
 | `npm run toponimi:punti -- RETORE.dbf punti.csv [wikidata.csv]` | CSV of georeferenced place names from RETORE and of Wikidata churches (§ 11.3); does not use the database |
@@ -889,7 +889,7 @@ Full production example, with fictitious values: [`.env.prod.example`](../../.en
 | `npm run repetti:differenze -- before.csv after.csv [file.csv]` | Places that change between two matchings, most displaced first (§ 11.3); does not use the database |
 | `npm run lint` | ESLint, with the shared `eslint.config.base.mjs` configuration at the root |
 | `npm test` | unit tests (`vitest run`, mocked database) |
-| `npm run test:integration` | integration tests on a real MySQL (see below) |
+| `npm run test:integration` | integration tests on a real MySQL or TiDB (see below) |
 
 ### 10.2 Unit tests
 
@@ -897,7 +897,7 @@ The **unit tests** (vitest, database always mocked) cover the simple and AST que
 
 ### 10.3 Integration tests
 
-The **integration tests** (`test/integration/`) run the compiled queries on MySQL 8: the setup drops all the tables of the given database, loads the test dump `test/fixtures/catasto-fixture.sql` (a few households chosen for edge cases) and applies the migrations with the same runner as production. The database is given **only** through `TEST_DB_*` variables, never the backend's `DB_*` ones, and its name must contain `test`:
+The **integration tests** (`test/integration/`) run the compiled queries on a real database, MySQL 8 or TiDB: the setup drops all the tables of the given database, loads the test dump `test/fixtures/catasto-fixture.sql` (a few households chosen for edge cases) and applies the migrations with the same runner as production. The database is given **only** through `TEST_DB_*` variables, never the backend's `DB_*` ones, and its name must contain `test`:
 
 ```bash
 # backend-catasto/.env.test (ignored by git)
@@ -917,7 +917,7 @@ The tests in `segnalazioni.test.ts` create a location report on a place of the t
 
 `posizione-porte-prato.test.ts` runs `021` in the same way and checks that only the eight gates of Prato move, each to a point of its own. `posizione-contado-prato.test.ts` does the same with `022` and its 22 places, and checks that none is left on the point of the city. `posizione-tutto-il-contado.test.ts` runs `023` after all the previous ones and checks the 238 places, their certainties, those read on CASTORE and the few shared points. `posizione-firenze-san-miniato.test.ts` runs `024` and checks its 27 places: the eight parishes outside the walls leave the point of the city, each for its own gate.
 
-In CI they run in a dedicated job with the GitHub Actions `mysql:8.0` service.
+In CI they run in two jobs, one with the `mysql:8.0` service and one with `pingcap/tidb`, the production database. A test that needs a temporary table uses `nascondiConTemporanea` (`tabelle-temporanee.ts`): TiDB does not accept `ALTER TABLE` on temporary ones.
 
 ---
 
@@ -936,10 +936,10 @@ The map uses `id_registrazione` (the full series/quarter/piviere/parish combinat
 | Warning | Places | Households | Description and handling |
 |---|---|---|---|
 | `quartiere_mancante` | 0 | 0 | Series 1: before `012` the Santo Spirito gonfaloni (Nicchio, Ferza, Drago verde) had a NULL `id_quartiere`. |
-| `codici_originali_incoerenti` | 15 | 1,651 | In `t_mappa_conversione` the original series is not the place's own: rows shifted at series boundaries. These places' original codes must not be used to link external sources; locating them relies on names. |
-| `codici_originali_assenti` | 8 | 1,881 | Places added after the conversion (ids 1749–1756, including the City of Arezzo and the 1427 Scala gonfalone). No effect on the map. |
 | `luogo_aggregato` | 15 | 3,125 | Neither piviere nor parish (Cortona, Arezzo, Montepulciano, part of San Gimignano and Colle): all households fall on a single point, to be stated in the place card. |
-| `senza_fuochi` | 16 | 0 | Places with no recorded households: not shown on the map. |
+| `senza_fuochi` | 16 | 0 | Places with no recorded households: not shown on the map, and their original codes are empty. |
+
+The original codes (`old_*`) come from the households, which all carry the same ones for a given place. `t_mappa_conversione` is not used: it is shifted and gives different codes for 514 places out of 1,740.
 
 Another known anomaly, without a per-row warning: `t_quartieri` contains duplicates (4 and 5 Santo Spirito, 2 and 6 Santa Maria Novella), irrelevant to the map since the unit is `id_registrazione`.
 
@@ -1099,3 +1099,4 @@ The import is transactional and rejects the whole file if a row is inconsistent 
 | 2.21 | 2026-12-26 | Antonio Orfitelli | Map: `bocche` next to `fuochi` in every total (§ 4.18) |
 | 2.22 | 2026-12-26 | Antonio Orfitelli | Brunellesco, name cut to 10 letters in three households: migration `025` (§ 8.2), test (§ 10.3) |
 | 2.23 | 2026-12-26 | Antonio Orfitelli | Giovanni Antellini, transcribed as Rutellini in household 55915: migration `026` (§ 8.3), test (§ 10.3) |
+| 2.24 | 2026-12-27 | Pasquale Ruotolo | Integration tests also on TiDB (§ 10.3); `SHARED_STATE=cache` (§ 4.3, § 4.15); relatives in source order, `N_Parenti`, in the household card and exports; original place codes taken from the households (§ 11.1) |

@@ -1,5 +1,5 @@
 import { rateLimit, type Options } from "express-rate-limit";
-import { isSharedStateMysql } from "../config/shared-state.js";
+import { isRateLimitShared } from "../config/shared-state.js";
 import { MysqlRateLimitStore } from "./mysql-rate-limit-store.js";
 
 /**
@@ -11,7 +11,7 @@ import { MysqlRateLimitStore } from "./mysql-rate-limit-store.js";
  * stesso nome sommerebbero i conteggi.
  */
 export function createLimiter(name: string, options: Partial<Options>) {
-  const shared = isSharedStateMysql();
+  const shared = isRateLimitShared();
   return rateLimit({
     windowMs: 15 * 60 * 1000,
     standardHeaders: true,

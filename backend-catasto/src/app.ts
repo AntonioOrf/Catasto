@@ -15,7 +15,7 @@ import { parseTrustProxy } from "./utils/trust-proxy.js";
 import { serveFrontend } from "./static.js";
 import { createLimiter } from "./utils/rate-limit.js";
 import { cacheSyncMiddleware } from "./services/cache-sync.service.js";
-import { isSharedStateMysql } from "./config/shared-state.js";
+import { isCacheShared } from "./config/shared-state.js";
 import { verificaSegreti } from "./config/segreti.js";
 
 dotenv.config({ quiet: true });
@@ -61,9 +61,9 @@ app.use(express.json({ limit: "64kb" }));
 const apiLimiter = createLimiter("api", { limit: 300 });
 app.use("/api", apiLimiter);
 
-// Con più istanze (SHARED_STATE=mysql) le cache in memoria si allineano
+// Con più istanze (SHARED_STATE=cache o mysql) le cache in memoria si allineano
 // all'invalidazione fatta su un'altra istanza: vedi cache-sync.service.ts.
-if (isSharedStateMysql()) app.use("/api", cacheSyncMiddleware);
+if (isCacheShared()) app.use("/api", cacheSyncMiddleware);
 
 // STATIC_DIR = cartella della build del frontend. Impostata nell'immagine
 // Docker unica, dove lo stesso processo serve sito e API; vuota in sviluppo

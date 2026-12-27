@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import type { PoolConnection } from "mysql2/promise";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pool from "../../src/config/db.js";
+import { nascondiConTemporanea } from "./tabelle-temporanee.js";
 
 const MIGRAZIONE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -30,8 +31,7 @@ describe("migrazione 026: Giovanni Antellini, trascritto Rutellini", () => {
       .map((s) => s.replace(/^\s*--.*$/gm, "").trim())
       .filter(Boolean);
     db = await pool.getConnection();
-    await db.query("CREATE TEMPORARY TABLE fuochi_prova LIKE fuochi");
-    await db.query("ALTER TABLE fuochi_prova RENAME TO fuochi");
+    await nascondiConTemporanea(db, "fuochi");
     // Il secondo fuoco è inventato: stesso nome, altro id, non va toccato.
     await db.query(`INSERT INTO fuochi (ID_Fuochi, Nome_Fuoco) VALUES
       (55915, 'GIOVANNI RUTELLINI'), (55916, 'GIOVANNI RUTELLINI')`);

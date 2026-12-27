@@ -15,22 +15,11 @@ console.log = console.error;
 const { default: pool } = await import("../config/db.js");
 const { buildLuoghiCsv, buildLuoghiQuery } = await import("../utils/luoghi-csv.js");
 
-/** `t_mappa_conversione` (codici originali) non c'e' in tutte le copie del dump. */
-async function haConversione(): Promise<boolean> {
-  const [rows]: any = await pool.query(
-    "SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 't_mappa_conversione'",
-  );
-  return Number(rows[0]?.n) > 0;
-}
-
 async function main(): Promise<void> {
   const file = process.argv.slice(2).find((a) => !a.startsWith("--"));
 
-  const conversione = await haConversione();
-  if (!conversione) console.error("⚠️  t_mappa_conversione assente: colonne old_* vuote");
-
-  const [rows]: any = await pool.query(buildLuoghiQuery(conversione));
-  const csv = buildLuoghiCsv(rows, conversione);
+  const [rows]: any = await pool.query(buildLuoghiQuery());
+  const csv = buildLuoghiCsv(rows);
   const fuochi = (rows as { fuochi: unknown }[]).reduce((tot, r) => tot + Number(r.fuochi), 0);
   const messaggio = `${rows.length} luoghi, ${fuochi} fuochi`;
 

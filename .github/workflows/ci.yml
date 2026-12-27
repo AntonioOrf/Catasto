@@ -69,3 +69,39 @@ jobs:
       - run: npm ci
 
       - run: npm run test:integration -w catasto-backend
+
+  # Gli stessi test su TiDB, il database di produzione: si comporta in modo
+  # diverso da MySQL su DDL, collation predefinita e ottimizzazione.
+  integration-tidb:
+    runs-on: ubuntu-latest
+    services:
+      tidb:
+        image: pingcap/tidb:v8.5.3
+        ports:
+          - 4000:4000
+    env:
+      TEST_DB_HOST: 127.0.0.1
+      TEST_DB_PORT: 4000
+      TEST_DB_USER: root
+      TEST_DB_PASSWORD: ""
+      TEST_DB_NAME: catasto_test
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      # L'immagine non ha un client con cui fare l'healthcheck del servizio.
+      - name: Attesa di TiDB e creazione del database
+        run: |
+          for _ in $(seq 1 30); do
+            mysql -h 127.0.0.1 -P 4000 -u root -e "CREATE DATABASE IF NOT EXISTS catasto_test" && exit 0
+            sleep 2
+          done
+          echo "::error::TiDB non risponde"; exit 1
+
+      - run: npm run test:integration -w catasto-backend

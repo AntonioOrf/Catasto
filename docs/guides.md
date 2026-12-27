@@ -6,8 +6,8 @@
 |---|---|
 | Identificativo | `CAT-DOC-01` |
 | Titolo | Installazione e deployment del portale Catasto fiorentino del 1427/30 |
-| Versione | 2.5 |
-| Data | 2026-11-02 |
+| Versione | 2.7 |
+| Data | 2026-12-27 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
 | Responsabili | Antonio Orfitelli, Pasquale Ruotolo |
@@ -36,7 +36,7 @@ Configurazione consigliata per modificare il codice con ricaricamento immediato.
 ### 2.1 Prerequisiti
 
 - **Node.js 20** o superiore (React Router 7 e Vite richiedono Node ≥ 20; la CI usa Node 20)
-- **MySQL 8** in esecuzione
+- **MySQL 8** in esecuzione, oppure Docker (§2.3)
 - **Git**
 - Il dump **`Catasto.sql`** (dati della fonte): non è nel repository per scelta (i dati non sono pubblici), va richiesto a chi gestisce il progetto
 
@@ -55,6 +55,14 @@ mkdir -p init && cp /percorso/del/Catasto.sql init/Catasto.sql
 mysql -u root -p -e "CREATE DATABASE catasto CHARACTER SET utf8mb4"
 mysql -u root -p catasto < init/Catasto.sql
 ```
+
+Senza un MySQL installato, lo stesso database si avvia con Docker. Al primo avvio importa `init/Catasto.sql`; utente, password e nome sono `catasto`:
+
+```bash
+docker compose -f docker-compose.dev.yml up -d
+```
+
+> **Attenzione** — In sviluppo il `.env` non deve puntare al TiDB di produzione: una segnalazione di prova o una migrazione non ancora approvata finirebbe sul sito pubblico.
 
 ### 2.4 Configurazione
 
@@ -116,38 +124,37 @@ npm test
 
 | Container | Immagine | Porta host | Ruolo |
 |---|---|---|---|
-| `catasto-db` | `mysql:8.0` | `127.0.0.1:3306` | database; dati in `./mysql_data` |
 | `catasto-app` | `ipavon/catasto1427:latest` | **`1427`** | sito statico e API Node.js nello stesso processo |
 
-Il `docker-compose.yml` **scarica le immagini da Docker Hub**: non compila il codice locale. Il database è raggiungibile solo dal server stesso (loopback); dall'esterno si espone solo la porta 1427, da mettere dietro un terminatore TLS (reverse proxy o CDN).
+Il `docker-compose.yml` **scarica le immagini da Docker Hub**: non compila il codice locale. Il database è esterno: **TiDB Cloud, lo stesso di Vercel** (§4), così ciò che si scrive da un sito compare anche sull'altro. Dall'esterno si espone solo la porta 1427, da mettere dietro un terminatore TLS (reverse proxy o CDN).
 
 ### 3.2 Prima installazione
 
 ```bash
 # nella cartella che contiene docker-compose.yml
 cp .env.prod.example .env      # poi modificare tutti i valori segreti
-mkdir -p init && cp /percorso/del/Catasto.sql init/Catasto.sql
-
 docker compose up -d
 ```
 
-Al primo avvio MySQL importa `init/Catasto.sql` (può richiedere diversi minuti); il container `app` parte quando il database risulta sano.
+Se manca una credenziale del database il compose si ferma e indica quale.
 
 Variabili da impostare in `.env` (il file di esempio le commenta tutte):
 
 | Variabile | Obbligatoria | Note |
 |---|---|---|
-| `MYSQL_ROOT_PASSWORD`, `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD` | sì | credenziali del database |
-| `SEGNALAZIONI_SALT` | sì | stringa casuale lunga; senza, le segnalazioni falliscono |
+| `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | sì | credenziali di TiDB, le stesse di Vercel |
+| `DB_PORT`, `DB_SSL` | no | default `4000` e `true`, i valori di TiDB Cloud |
+| `SEGNALAZIONI_SALT` | sì | stringa casuale lunga, uguale su Vercel; senza, le segnalazioni falliscono |
 | `ADMIN_TOKEN` | consigliata | abilita l'API di moderazione |
-| `MODERAZIONE_SECRET` | consigliata | abilita i link Accetta/Respingi nelle email |
+| `MODERAZIONE_SECRET` | consigliata | abilita i link Accetta/Respingi nelle email; uguale su Vercel |
 | `FORMSUBMIT_EMAIL`, `FORMSUBMIT_ORIGIN` | consigliate | inoltro email delle segnalazioni |
 | `TRUST_PROXY` | secondo il caso | vuota se la porta 1427 è esposta direttamente; `1` se davanti c'è un reverse proxy e la porta non è raggiungibile senza passare da lì. Usare un numero (`true` renderebbe falsificabile l'IP) |
+| `SHARED_STATE` | no | default `cache`: l'invalidazione delle cache raggiunge anche Vercel; `mysql` solo con più repliche |
 | `CORS_ORIGIN`, `PUBLIC_API_URL` | no | solo se frontend o API stanno su un altro dominio |
 
 ### 3.3 Migrazioni
 
-Il container `app` applica le migrazioni **da solo a ogni avvio**, prima di far partire il server: il runner esegue solo i file di `backend-catasto/migrations/` non ancora registrati. Nei log (`docker compose logs app`) compaiono le righe `✅ …` o `↩️ … (già applicata)`.
+Dopo un merge le migrazioni le applica la CI (§4.3). Come ulteriore garanzia, il container `app` applica le migrazioni **da solo a ogni avvio**, prima di far partire il server: il runner esegue solo i file di `backend-catasto/migrations/` non ancora registrati. Nei log (`docker compose logs app`) compaiono le righe `✅ …` o `↩️ … (già applicata)`.
 
 Se una migrazione fallisce, il server non parte e il compose lo riavvia. Per rilanciare le migrazioni a mano:
 
@@ -158,7 +165,7 @@ docker compose exec app node backend-catasto/dist/scripts/migrate.js
 ### 3.4 Verifica
 
 ```bash
-docker compose ps                        # catasto-db e catasto-app "healthy"
+docker compose ps                        # catasto-app "healthy"
 curl http://127.0.0.1:1427/health        # {"status":"ok","db":"up"}
 curl -I http://127.0.0.1:1427/           # 200 text/html (il sito)
 ```
@@ -187,36 +194,48 @@ docker build -t ipavon/catasto1427:latest .
 docker compose up -d
 ```
 
-### 3.7 Allineare il database da TiDB
+### 3.7 Copia del database
 
-Se la produzione su Vercel (§4) usa TiDB Cloud, il MySQL del server Docker è una copia separata: le scritture di un sito non arrivano all'altro. Per riallinearlo a TiDB, che fa da fonte autorevole:
+I dati contribuiti (segnalazioni e segnature) esistono solo in TiDB: conviene farne una copia periodica. Dalla cartella del `.env`, con il client di `mysql:8.0`, in TLS con verifica del certificato:
 
-1. Salvare le credenziali di TiDB (le stesse di Vercel) in un file `.tidb.env` con permessi 600: `TIDB_HOST`, `TIDB_PORT` (4000), `TIDB_USER`, `TIDB_PASSWORD`, `TIDB_DB`.
-2. Fare un backup del MySQL locale:
-   ```bash
-   docker compose exec -T db sh -c 'mysqldump -u root -p"$MYSQL_ROOT_PASSWORD" --single-transaction --routines --triggers "$MYSQL_DATABASE"' > backup-mysql-$(date +%F).sql
-   ```
-3. Confrontare le due basi dati (tabelle, numero di righe, `schema_migrations`, `segnalazioni`): le righe presenti solo nel MySQL locale, per esempio segnalazioni arrivate dal sito Docker, vanno esportate a parte e reinserite dopo l'import.
-4. Fare il dump da TiDB con il client di `mysql:8.0`, in TLS con verifica del certificato:
-   ```bash
-   docker run --rm --env-file .tidb.env mysql:8.0 sh -c 'mysqldump -h "$TIDB_HOST" -P "$TIDB_PORT" -u "$TIDB_USER" -p"$TIDB_PASSWORD" --ssl-mode=VERIFY_IDENTITY --ssl-ca=/etc/pki/tls/certs/ca-bundle.crt --single-transaction --skip-lock-tables --skip-add-locks --no-tablespaces --set-gtid-purged=OFF --column-statistics=0 --skip-routines --skip-triggers --default-character-set=utf8mb4 "$TIDB_DB"' > dump-tidb-$(date +%F).sql
-   ```
-   Il file deve terminare con `-- Dump completed`. I commenti specifici di TiDB (`/*T![...] */`) sono ignorati da MySQL.
-5. Fermare l'applicazione e importare:
+```bash
+docker run --rm --env-file .env mysql:8.0 sh -c 'mysqldump -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" -p"$DB_PASSWORD" --ssl-mode=VERIFY_IDENTITY --ssl-ca=/etc/pki/tls/certs/ca-bundle.crt --single-transaction --skip-lock-tables --skip-add-locks --no-tablespaces --set-gtid-purged=OFF --column-statistics=0 --skip-routines --skip-triggers --default-character-set=utf8mb4 "$DB_NAME"' > dump-tidb-$(date +%F).sql
+```
+
+Il file deve terminare con `-- Dump completed`. I commenti specifici di TiDB (`/*T![...] */`) sono ignorati da MySQL, quindi il dump si importa anche in un MySQL 8, per ripartire se TiDB non è disponibile o per lo sviluppo. Contiene dati personali: in sviluppo, dopo l'import, vanno tolti con
+
+```sql
+UPDATE segnalazioni SET email = NULL, ip_hash = NULL, updated_at = updated_at;
+```
+
+### 3.8 Passare dal MySQL del server a TiDB
+
+Fino alla versione 2.6 di questo documento il compose avviava un MySQL proprio (`catasto-db`), separato da TiDB. Per passare al database unico, **prima** di aggiornare `docker-compose.yml`:
+
+1. Fermare il sito, così non arrivano altre segnalazioni, e fare una copia del MySQL:
    ```bash
    docker compose stop app
-   docker compose exec -T db sh -c 'mysql -u root -p"$MYSQL_ROOT_PASSWORD" --default-character-set=utf8mb4 "$MYSQL_DATABASE"' < dump-tidb-$(date +%F).sql
-   docker compose start app
+   docker compose exec -T db sh -c 'mysqldump -u root -p"$MYSQL_ROOT_PASSWORD" --single-transaction --routines --triggers "$MYSQL_DATABASE"' > backup-mysql-$(date +%F).sql
    ```
-6. Ripetere il conteggio delle righe e la verifica del §3.4, poi cancellare `.tidb.env`.
+2. Elencare segnalazioni e segnature e confrontarle con quelle di TiDB:
+   ```bash
+   docker compose exec db sh -c 'mysql -u root -p"$MYSQL_ROOT_PASSWORD" --default-character-set=utf8mb4 "$MYSQL_DATABASE" -e "SELECT id, id_fuoco, tipo, valore_proposto, stato, created_at FROM segnalazioni ORDER BY created_at; SELECT * FROM fuoco_segnature"'
+   ```
+   Le righe presenti solo qui vanno inserite in TiDB **senza** il loro `id`, che là può appartenere a un'altra segnalazione; in `fuoco_segnature` si aggiorna `id_segnalazione` con quello nuovo.
+3. Aggiornare `docker-compose.yml` e, in `.env`, aggiungere le variabili `DB_*` e usare gli stessi `SEGNALAZIONI_SALT` e `MODERAZIONE_SECRET` di Vercel.
+4. Avviare il sito e togliere il vecchio container del database:
+   ```bash
+   docker compose pull app && docker compose up -d --remove-orphans
+   ```
+5. Eseguire le verifiche del §3.4, poi inviare una segnalazione di prova da un sito e controllare che sia visibile dall'altro.
 
-In alternativa il container può usare direttamente TiDB (in `.env`: `DB_HOST` e credenziali di TiDB, `DB_PORT=4000`, `DB_SSL=true` nel servizio `app`): un solo database per i due siti, senza sincronizzazioni.
+La cartella `./mysql_data` resta sul server: si cancella solo quando il confronto è concluso e la copia è al sicuro.
 
 ---
 
 ## 4. Produzione su Vercel
 
-Su Vercel un solo progetto serve sito e API: il frontend come sito statico, il backend come Vercel Function (`frontend-catasto/api/index.js`, che esporta l'app Express). Il database è esterno, per esempio TiDB Cloud.
+Su Vercel un solo progetto serve sito e API: il frontend come sito statico, il backend come Vercel Function (`frontend-catasto/api/index.js`, che esporta l'app Express). Il database è TiDB Cloud, lo stesso del server Docker (§3).
 
 La funzione non importa i sorgenti del backend: `npm run build` del frontend, dopo `vite build`, compila `backend-catasto/src/app.ts` in un solo file, `frontend-catasto/server/app.mjs` (`scripts/build-api.mjs`, esbuild), con dentro il pacchetto condiviso `@catasto/shared` e tutte le dipendenze npm del backend (express, mysql2, exceljs...): il file usa solo i moduli di Node. Su Vercel la radice del progetto è `frontend-catasto`, e la funzione non riceve né il collegamento dei workspace a `@catasto/shared` né le dipendenze del backend: con import esterni ogni rotta falliva con `ERR_MODULE_NOT_FOUND`.
 
@@ -240,7 +259,7 @@ La funzione non importa i sorgenti del backend: `npm run build` del frontend, do
 | `DB_SSL` | `true` |
 | `TRUST_PROXY` | `1` |
 | `SHARED_STATE` | `mysql`: rate limit e invalidazione delle cache condivisi fra le istanze della funzione (serve la migrazione 005) |
-| `SEGNALAZIONI_SALT`, `ADMIN_TOKEN` | come in Docker (stesso `SEGNALAZIONI_SALT` se il database è condiviso) |
+| `SEGNALAZIONI_SALT`, `ADMIN_TOKEN` | come in Docker: `SEGNALAZIONI_SALT` deve essere lo stesso, perché il database è condiviso |
 | `FORMSUBMIT_EMAIL`, `FORMSUBMIT_ORIGIN`, `MODERAZIONE_SECRET`, `PUBLIC_API_URL` | facoltative; `PUBLIC_API_URL` è l'URL del sito |
 | `DB_CONNECTION_LIMIT` | facoltativa; default 5 connessioni per istanza della funzione |
 
@@ -248,13 +267,17 @@ Le variabili vanno impostate per l'ambiente Production e, se si vogliono antepri
 
 ### 4.3 Migrazioni
 
-Su Vercel **le migrazioni non partono da sole**: una Vercel Function non ha un avvio in cui eseguire il runner, come invece fanno il container Docker (§3.3) e il servizio systemd. Dopo ogni rilascio che aggiunge un file in `backend-catasto/migrations/` vanno applicate a mano, da una macchina con il repository, puntando al database di produzione (le stesse credenziali di §4.2):
+Le applica il workflow `.github/workflows/migrazioni.yml` a ogni merge su `main`, dopo che la CI è passata, con i segreti del §5.2. Si può rilanciare a mano da Actions → Migrazioni → Run workflow, solo dal `main`.
+
+Vercel pubblica il nuovo codice in parallelo, senza aspettare: per qualche minuto codice e schema possono essere di versioni diverse. Perciò ogni migrazione deve funzionare anche con il codice precedente: si aggiungono tabelle e colonne, mentre le rimozioni vanno in un rilascio successivo.
+
+In caso di necessità si applicano da una macchina con il repository, puntando al database di produzione:
 
 ```bash
 DB_HOST=<host> DB_PORT=4000 DB_USER=<utente> DB_PASSWORD=<password> DB_NAME=<database> DB_SSL=true npm run db:migrate -w catasto-backend
 ```
 
-Il runner applica solo i file non ancora registrati in `schema_migrations` e prende un lock MySQL, quindi rilanciarlo non fa danni. Finché non si applicano, le funzioni che usano le tabelle nuove restano vuote: per esempio senza `luoghi_geo` (migrazioni 006–007) la mappa mostra «Le coordinate dei luoghi non sono ancora caricate nel database».
+Il runner applica solo i file non ancora registrati in `schema_migrations` e prende un lock, quindi rilanciarlo non fa danni.
 
 ### 4.4 Verifica e limiti
 
@@ -276,6 +299,7 @@ Configurazione una tantum, in GitHub → Settings → Secrets and variables → 
 
 - `DOCKERHUB_USERNAME`: utente Docker Hub (`ipavon`)
 - `DOCKERHUB_TOKEN`: access token creato su Docker Hub → Account settings → Personal access tokens, con permesso *Read & Write*
+- `TIDB_HOST`, `TIDB_USER`, `TIDB_PASSWORD`, `TIDB_DB`: per le migrazioni (§4.3), le stesse credenziali di Vercel. Se in TiDB Cloud l'accesso è limitato per IP, va aperto anche ai runner di GitHub Actions, che non hanno indirizzi fissi.
 
 ### 5.3 Avvio manuale
 
@@ -293,8 +317,8 @@ Il workflow si può lanciare anche a mano da Actions → Docker images → Run w
 | La mappa dice «Le coordinate dei luoghi non sono ancora caricate nel database (migrazioni 006 e 007)» | la tabella `luoghi_geo` non esiste nel database a cui si collega il backend: migrazioni non applicate (sviluppo, Vercel) o tabella persa in un trasferimento del database | sviluppo: `npm run db:migrate -w catasto-backend`; Docker: `docker compose exec app node backend-catasto/dist/scripts/migrate.js`; Vercel: §4.3. Se il runner risponde `↩️ 006_luoghi_geo.sql (già applicata)` ma la tabella manca, vedi sotto |
 | Il runner dice «già applicata» ma la tabella della migrazione non esiste | `schema_migrations` è stata copiata senza la tabella (dump parziale) | cancellare le righe delle migrazioni interessate, per esempio `DELETE FROM schema_migrations WHERE name IN ('006_luoghi_geo.sql','007_luoghi_geo_automatici.sql');`, e rilanciare le migrazioni |
 | Il container del backend si riavvia di continuo | una migrazione fallisce all'avvio | `docker compose logs app`, riga `❌ … fallita` |
-| `/health` risponde `503` | il backend non raggiunge MySQL | controllare le variabili `DB_*` / `MYSQL_*` e `docker compose logs db` |
-| Porta già occupata | un altro servizio usa 1427, 3005 o 3306 | liberare la porta o cambiarla in `docker-compose.yml` |
+| `/health` risponde `503` | il backend non raggiunge il database | controllare le variabili `DB_*`, lo stato del cluster in TiDB Cloud e `docker compose logs app` |
+| Porta già occupata | un altro servizio usa 1427, 3005 o 3306 | liberare la porta o cambiarla in `docker-compose.yml` (1427) o `docker-compose.dev.yml` (3306) |
 | Le segnalazioni rispondono 500 | manca `SEGNALAZIONI_SALT` | impostarla in `.env` e riavviare il backend |
 | Il backend non parte: "valore di esempio pubblicato nel repository" | un segreto ha ancora il valore di `.env.prod.example` | impostare un valore casuale (`openssl rand -hex 32`) nella variabile indicata e riavviare |
 | Le email non arrivano | vedi i log del backend | diagnosi FormSubmit in [Backend e API](backend.md), sezione «Flusso email (FormSubmit)» |
@@ -303,16 +327,12 @@ Il workflow si può lanciare anche a mano da Actions → Docker images → Run w
 | Troppe richieste (`429`) | rate limit per IP | con un proxy davanti, verificare `TRUST_PROXY` |
 | Errori di tipo in build | `@catasto/shared` non ricompilato | `npm run build -w @catasto/shared` |
 
-### 6.2 Ripartire da un database pulito
-
-I dati di MySQL sono in `./mysql_data` (bind mount): `docker compose down -v` **non** li cancella.
-
-> **Attenzione** — Cancellare `./mysql_data` elimina anche i dati contribuiti (segnalazioni e segnature della portata verificate), che non sono contenuti nel dump `Catasto.sql` e non si possono reimportare.
+### 6.2 Ripartire da un database di sviluppo pulito
 
 ```bash
-docker compose down
-rm -rf ./mysql_data          # ATTENZIONE: cancella anche le segnalazioni
-docker compose up -d         # reimporta init/Catasto.sql, poi il backend riapplica le migrazioni
+docker compose -f docker-compose.dev.yml down -v   # cancella il solo database di sviluppo
+docker compose -f docker-compose.dev.yml up -d     # reimporta init/Catasto.sql
+npm run db:migrate -w catasto-backend
 ```
 
 ---
@@ -337,3 +357,4 @@ docker compose up -d         # reimporta init/Catasto.sql, poi il backend riappl
 | 2.4 | 2026-11-01 | Pasquale Ruotolo | Vercel: comando di build in `vercel.json`, errore di avvio del backend in risposta (503) e nei log (§4.3) |
 | 2.5 | 2026-11-02 | Pasquale Ruotolo | Vercel: dipendenze npm del backend nel bundle della funzione, installazione dalla radice del monorepo (§4) |
 | 2.6 | 2026-11-02 | Pasquale Ruotolo | Vercel: migrazioni da applicare a mano (§4.3, la verifica passa a §4.4); mappa senza coordinate e `schema_migrations` senza tabelle in §6.1 |
+| 2.7 | 2026-12-27 | Pasquale Ruotolo | Database unico su TiDB per Docker e Vercel: compose senza MySQL (§3), copia e passaggio dal MySQL del server (§3.7, §3.8), migrazioni dalla CI (§4.3, §5.2), MySQL di sviluppo con `docker-compose.dev.yml` (§2.3) |

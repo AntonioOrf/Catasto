@@ -47,14 +47,8 @@ describe("buildLuoghiCsv", () => {
 });
 
 describe("buildLuoghiQuery", () => {
-  it("usa t_mappa_conversione solo se richiesto", () => {
-    expect(buildLuoghiQuery(true)).toContain("t_mappa_conversione");
-    expect(buildLuoghiQuery(false)).not.toContain("t_mappa_conversione");
-    expect(buildLuoghiQuery(false)).toContain("NULL AS old_serie");
-  });
-
   it("ordina per fuochi decrescenti", () => {
-    expect(buildLuoghiQuery(true)).toMatch(/ORDER BY fuochi DESC, ts\.id_registrazione\s*$/);
+    expect(buildLuoghiQuery()).toMatch(/ORDER BY fuochi DESC, ts\.id_registrazione\s*$/);
   });
 });
 
@@ -72,17 +66,8 @@ describe("avvisiLuogo", () => {
     expect(avvisiLuogo({ id_serie: 21, id_quartiere: null, id_popolo: 1, old_serie: 21, fuochi: 3 })).toEqual([]);
   });
 
-  it("segnala i codici originali incoerenti o assenti, solo se la conversione c'e'", () => {
-    expect(avvisiLuogo({ ...gonfalone, old_serie: 16 })).toEqual(["codici_originali_incoerenti"]);
-    expect(avvisiLuogo({ ...gonfalone, old_serie: null })).toEqual(["codici_originali_assenti"]);
-    expect(avvisiLuogo({ ...gonfalone, old_serie: null }, false)).toEqual([]);
-  });
-
   it("segnala i luoghi aggregati e quelli senza fuochi", () => {
-    expect(avvisiLuogo({ id_serie: 16, old_serie: null, fuochi: 1206 })).toEqual([
-      "codici_originali_assenti",
-      "luogo_aggregato",
-    ]);
+    expect(avvisiLuogo({ id_serie: 16, fuochi: 1206 })).toEqual(["luogo_aggregato"]);
     expect(avvisiLuogo({ ...gonfalone, fuochi: 0 })).toEqual(["senza_fuochi"]);
   });
 

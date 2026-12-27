@@ -89,7 +89,7 @@ describe("migrazioni concorrenti", () => {
     // l'INSERT in schema_migrations fallirebbe per chiave duplicata.
     await pool.query("DELETE FROM schema_migrations WHERE name = '005_stato_condiviso.sql'");
     const run = () =>
-      promisify(execFile)("npx", ["tsx", "src/scripts/migrate.ts"], { cwd: root, env: process.env });
+      promisify(execFile)(process.execPath, ["--import", "tsx", "src/scripts/migrate.ts"], { cwd: root, env: process.env });
     const results = await Promise.allSettled([run(), run(), run()]);
     expect(results.map((r) => r.status)).toEqual(["fulfilled", "fulfilled", "fulfilled"]);
     const [rows]: any = await pool.query("SELECT COUNT(*) AS n FROM schema_migrations WHERE name = '005_stato_condiviso.sql'");

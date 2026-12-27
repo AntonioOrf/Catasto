@@ -38,5 +38,6 @@ export default async function setup() {
     await connection.end();
   }
 
-  execFileSync("npx", ["tsx", "src/scripts/migrate.ts"], { cwd: root, stdio: "inherit", env: process.env });
+  // `node --import tsx` e non `npx tsx`: su Windows npx è un .cmd, che execFile non avvia.
+  execFileSync(process.execPath, ["--import", "tsx", "src/scripts/migrate.ts"], { cwd: root, stdio: "inherit", env: process.env });
 }

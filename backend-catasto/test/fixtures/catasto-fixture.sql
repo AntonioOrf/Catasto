@@ -3,27 +3,29 @@
 -- casi limite (valori assenti, zeri, partizioni omonime, parenti senza età).
 -- I tipi sono quelli dedotti dalle query (docs/architettura.md): fanno fede
 -- quelli del dump reale. Le migrazioni si applicano dopo, come in produzione.
+-- La collation e' quella del dump reale, scritta per esteso: senza, TiDB userebbe
+-- utf8mb4_bin e la ricerca distinguerebbe le maiuscole.
 
-CREATE TABLE mestieri (id INT PRIMARY KEY, Mestiere VARCHAR(255)) DEFAULT CHARSET=utf8mb4;
-CREATE TABLE casa (Id_casa INT PRIMARY KEY, Casa VARCHAR(255)) DEFAULT CHARSET=utf8mb4;
-CREATE TABLE bestiame (ID_Bestiame INT PRIMARY KEY, Bestiame VARCHAR(255)) DEFAULT CHARSET=utf8mb4;
-CREATE TABLE immigrazione (Id INT PRIMARY KEY, Immigrazione VARCHAR(255)) DEFAULT CHARSET=utf8mb4;
-CREATE TABLE rapporto_mestiere (ID_Rapporto INT PRIMARY KEY, RapportoLavoro VARCHAR(255)) DEFAULT CHARSET=utf8mb4;
-CREATE TABLE particolarita_fuoco (Id INT PRIMARY KEY, Particolarita VARCHAR(255)) DEFAULT CHARSET=utf8mb4;
-CREATE TABLE particolarita_parenti (ID_ParticolaritaParenti INT PRIMARY KEY, ParticolaritaParenti VARCHAR(255)) DEFAULT CHARSET=utf8mb4;
-CREATE TABLE rapporti_parentela (ID_Parentela INT PRIMARY KEY, Parentela VARCHAR(255)) DEFAULT CHARSET=utf8mb4;
-CREATE TABLE sesso_parenti (ID_Sesso_Parenti INT PRIMARY KEY, Sesso_Parenti VARCHAR(255)) DEFAULT CHARSET=utf8mb4;
-CREATE TABLE statocivile_parenti (ID_StatoCivile INT PRIMARY KEY, StatoCivle VARCHAR(255)) DEFAULT CHARSET=utf8mb4;
+CREATE TABLE mestieri (id INT PRIMARY KEY, Mestiere VARCHAR(255)) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE casa (Id_casa INT PRIMARY KEY, Casa VARCHAR(255)) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE bestiame (ID_Bestiame INT PRIMARY KEY, Bestiame VARCHAR(255)) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE immigrazione (Id INT PRIMARY KEY, Immigrazione VARCHAR(255)) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE rapporto_mestiere (ID_Rapporto INT PRIMARY KEY, RapportoLavoro VARCHAR(255)) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE particolarita_fuoco (Id INT PRIMARY KEY, Particolarita VARCHAR(255)) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE particolarita_parenti (ID_ParticolaritaParenti INT PRIMARY KEY, ParticolaritaParenti VARCHAR(255)) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE rapporti_parentela (ID_Parentela INT PRIMARY KEY, Parentela VARCHAR(255)) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE sesso_parenti (ID_Sesso_Parenti INT PRIMARY KEY, Sesso_Parenti VARCHAR(255)) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE statocivile_parenti (ID_StatoCivile INT PRIMARY KEY, StatoCivle VARCHAR(255)) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
-CREATE TABLE t_serie (id_serie INT PRIMARY KEY, nome_serie VARCHAR(255)) DEFAULT CHARSET=utf8mb4;
-CREATE TABLE t_quartieri (id_quartiere INT PRIMARY KEY, nome_quartiere VARCHAR(255)) DEFAULT CHARSET=utf8mb4;
-CREATE TABLE t_pivieri (id_piviere INT PRIMARY KEY, nome_piviere VARCHAR(255)) DEFAULT CHARSET=utf8mb4;
-CREATE TABLE t_popoli (id_popolo INT PRIMARY KEY, nome_popolo VARCHAR(255)) DEFAULT CHARSET=utf8mb4;
+CREATE TABLE t_serie (id_serie INT PRIMARY KEY, nome_serie VARCHAR(255)) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE t_quartieri (id_quartiere INT PRIMARY KEY, nome_quartiere VARCHAR(255)) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE t_pivieri (id_piviere INT PRIMARY KEY, nome_piviere VARCHAR(255)) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE t_popoli (id_popolo INT PRIMARY KEY, nome_popolo VARCHAR(255)) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 CREATE TABLE t_struttura_catastale (
   id_registrazione INT PRIMARY KEY,
   id_serie INT NULL, id_quartiere INT NULL, id_piviere INT NULL, id_popolo INT NULL
-) DEFAULT CHARSET=utf8mb4;
-CREATE TABLE t_archivio_volumi (volume VARCHAR(16), codice_archivio VARCHAR(32)) DEFAULT CHARSET=utf8mb4;
+) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE t_archivio_volumi (volume VARCHAR(16), codice_archivio VARCHAR(32)) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE fuochi (
   ID_Fuochi INT PRIMARY KEY,
@@ -46,18 +48,19 @@ CREATE TABLE fuochi (
   Quartiere_Fuoco INT NULL,
   Gonfalone_Fuoco INT NULL,
   Popolo_Fuoco INT NULL
-) DEFAULT CHARSET=utf8mb4;
+) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE parenti (
   ID_Parente INT PRIMARY KEY AUTO_INCREMENT,
   ID_FUOCO INT NOT NULL,
+  N_Parenti INT NULL,
   Eta INT NULL,
   Parentela INT NULL,
   Sesso INT NULL,
   StatoCivile INT NULL,
   Particolarita INT NULL,
   KEY idx_parenti_fuoco (ID_FUOCO)
-) DEFAULT CHARSET=utf8mb4;
+) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 INSERT INTO mestieri VALUES (1, 'Lanaiolo'), (2, 'Speziale'), (3, 'Notaio');
 INSERT INTO casa VALUES (1, 'Casa propria'), (2, 'Casa in affitto');
@@ -96,13 +99,17 @@ INSERT INTO fuochi (ID_Fuochi, Nome_Fuoco, Volume_Fuoco, Foglio_Fuoco, Fortune_F
   (9,  'ANTONIO MARCO',      '99', '2r',  120, 0,   0,   80,   40,  1, NULL, 1, NULL, 2, NULL, 4),
   (10, 'ZATI FRANCESCO',     '99', '3v',  760, 40,  10,  700,  60,  NULL, NULL, NULL, NULL, NULL, NULL, NULL);
 
-INSERT INTO parenti (ID_FUOCO, Eta, Parentela, Sesso, StatoCivile, Particolarita) VALUES
-  (1, 45, 1, 1, 1, NULL), (1, 38, 2, 2, 1, NULL), (1, 12, 3, 1, 2, NULL), (1, 0, 4, 2, NULL, NULL),
-  (2, 60, 1, 1, 1, NULL), (2, 52, 2, 2, 1, NULL),
-  (3, 30, 1, 1, 2, 1),
-  (4, 70, 1, 1, 3, NULL), (4, 8, 3, 1, 2, NULL), (4, NULL, 4, 2, NULL, NULL),
-  (5, 38, 1, 1, 1, NULL), (5, 35, 2, 2, 1, NULL), (5, 14, 3, 1, 2, NULL), (5, 10, 3, 1, 2, NULL), (5, 3, 4, 2, NULL, NULL),
-  (6, 82, 1, 1, 3, 1),
-  (8, 25, 1, 1, 2, NULL), (8, 22, 2, 2, 1, NULL),
-  (9, 40, 1, 1, 1, NULL),
-  (10, 33, 1, 1, 1, NULL);
+-- N_Parenti è l'ordine della fonte: nel fuoco 1 non segue quello d'inserimento.
+INSERT INTO parenti (ID_FUOCO, N_Parenti, Eta, Parentela, Sesso, StatoCivile, Particolarita) VALUES
+  (1, 1, 45, 1, 1, 1, NULL), (1, 4, 0, 4, 2, NULL, NULL), (1, 2, 38, 2, 2, 1, NULL), (1, 3, 12, 3, 1, 2, NULL),
+  (2, 1, 60, 1, 1, 1, NULL), (2, 2, 52, 2, 2, 1, NULL),
+  (3, 1, 30, 1, 1, 2, 1),
+  (4, 1, 70, 1, 1, 3, NULL), (4, 2, 8, 3, 1, 2, NULL), (4, 3, NULL, 4, 2, NULL, NULL),
+  (5, 1, 38, 1, 1, 1, NULL), (5, 2, 35, 2, 2, 1, NULL), (5, 3, 14, 3, 1, 2, NULL), (5, 4, 10, 3, 1, 2, NULL), (5, 5, 3, 4, 2, NULL, NULL),
+  (6, 1, 82, 1, 1, 3, 1),
+  (8, 1, 25, 1, 1, 2, NULL), (8, 2, 22, 2, 2, 1, NULL),
+  (9, 1, 40, 1, 1, 1, NULL),
+  (10, 1, 33, 1, 1, 1, NULL);
+
+-- Codici della fonte: uguali per tutti i fuochi dello stesso luogo.
+UPDATE fuochi SET Serie_Fuoco = 1, Quartiere_Fuoco = 1, Gonfalone_Fuoco = 2, Popolo_Fuoco = 0 WHERE id_registrazione = 1;

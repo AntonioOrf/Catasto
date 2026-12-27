@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import type { PoolConnection } from "mysql2/promise";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pool from "../../src/config/db.js";
+import { nascondiConTemporanea } from "./tabelle-temporanee.js";
 
 const MIGRAZIONI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../migrations");
 
@@ -35,8 +36,7 @@ describe("migrazioni 012 e 013: luoghi dei fuochi", () => {
     statements = [...(await leggi("012_correzione_luoghi.sql")), ...(await leggi("013_chiavi_santo_spirito.sql"))];
     db = await pool.getConnection();
     for (const t of ["t_serie", "t_quartieri", "t_pivieri", "t_struttura_catastale", "fuochi", "luoghi_geo"]) {
-      await db.query(`CREATE TEMPORARY TABLE ${t}_prova LIKE ${t}`);
-      await db.query(`ALTER TABLE ${t}_prova RENAME TO ${t}`);
+      await nascondiConTemporanea(db, t);
     }
     await db.query(`INSERT INTO t_serie (id_serie, nome_serie) VALUES
       (1, 'Firenze 1427 (primi ufficiali)'), (2, 'Firenze 1428-1429 (Secondi Ufficiali)'),

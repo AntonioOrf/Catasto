@@ -134,6 +134,7 @@ export class CommonModel {
       LEFT JOIN statocivile_parenti scp ON p.StatoCivile = scp.ID_StatoCivile
       LEFT JOIN particolarita_parenti pp ON p.Particolarita = pp.ID_ParticolaritaParenti
       WHERE p.ID_FUOCO = ?
+      ORDER BY p.N_Parenti
     `;
     const [rows]: any = await pool.query(sql, [fuocoId]);
     return rows as Parenti[];

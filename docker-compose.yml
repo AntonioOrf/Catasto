@@ -1,25 +1,6 @@
 services:
-  db:
-    image: mysql:8.0
-    container_name: catasto-db
-    restart: always
-    environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-      MYSQL_DATABASE: ${MYSQL_DATABASE}
-      MYSQL_USER: ${MYSQL_USER}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
-    # Solo loopback: Docker scavalca il firewall dell'host (ufw/iptables), quindi
-    # "3306:3306" esporrebbe MySQL su internet.
-    ports:
-      - "127.0.0.1:3306:3306"
-    volumes:
-      - ./mysql_data:/var/lib/mysql
-      - ./init/Catasto.sql:/docker-entrypoint-initdb.d/Catasto.sql
-    healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
-      timeout: 10s
-      retries: 20
-      interval: 10s
+  # Il database non e' qui: e' uno solo, TiDB, comune al sito su Vercel.
+  # Per un MySQL di sviluppo: docker-compose.dev.yml.
 
   # Immagine unica: sito e API dallo stesso processo Node (niente nginx).
   app:
@@ -29,12 +10,14 @@ services:
     ports:
       - "1427:3005"
     environment:
-      - DB_HOST=db
-      - DB_USER=${MYSQL_USER}
-      - DB_PASSWORD=${MYSQL_PASSWORD}
-      - DB_NAME=${MYSQL_DATABASE}
-      - DB_PORT=3306
-      - DB_SSL=false
+      # Le stesse credenziali di Vercel. Senza, il compose si ferma con un
+      # messaggio invece di avviare un sito senza database.
+      - DB_HOST=${DB_HOST:?impostare DB_HOST in .env}
+      - DB_USER=${DB_USER:?impostare DB_USER in .env}
+      - DB_PASSWORD=${DB_PASSWORD:?impostare DB_PASSWORD in .env}
+      - DB_NAME=${DB_NAME:?impostare DB_NAME in .env}
+      - DB_PORT=${DB_PORT:-4000}
+      - DB_SSL=${DB_SSL:-true}
       - PORT=3005
       # Segnalazioni utenti: vedi .env.prod.example
       - SEGNALAZIONI_SALT=${SEGNALAZIONI_SALT}
@@ -53,9 +36,7 @@ services:
       - FILTERS_CACHE_TTL=${FILTERS_CACHE_TTL:-}
       - EXPORT_MAX_ROWS=${EXPORT_MAX_ROWS:-}
       - DB_QUERY_TIMEOUT=${DB_QUERY_TIMEOUT:-}
-      # Vuota con un solo container. "mysql" se piu' istanze servono il
-      # portale dietro un bilanciatore: vedi docs/portabilita.md.
-      - SHARED_STATE=${SHARED_STATE:-}
-    depends_on:
-      db:
-        condition: service_healthy
+      # Il database e' comune a Vercel: l'invalidazione delle cache passa da
+      # li'. I rate limit restano in memoria perche' il container e' uno solo;
+      # con piu' repliche serve "mysql". Vedi docs/portabilita.md, §4.
+      - SHARED_STATE=${SHARED_STATE:-cache}

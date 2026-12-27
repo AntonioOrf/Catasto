@@ -89,7 +89,8 @@ export class FuocoModel {
 
   /**
    * Parenti dei fuochi della ricerca, una riga per parente (formato lungo),
-   * nello stesso ordine dei fuochi. Le etichette arrivano in italiano.
+   * nello stesso ordine dei fuochi e, dentro il fuoco, in quello della fonte
+   * (`N_Parenti`). Le etichette arrivano in italiano.
    */
   static streamParenti(q: Pick<FuocoQuery, "conditions" | "params" | "orderByClause" | "usedTables">): Readable {
     const sql = `
@@ -102,7 +103,7 @@ export class FuocoModel {
       LEFT JOIN sesso_parenti sp ON p.Sesso = sp.ID_Sesso_Parenti
       LEFT JOIN statocivile_parenti scp ON p.StatoCivile = scp.ID_StatoCivile
       LEFT JOIN particolarita_parenti pp ON p.Particolarita = pp.ID_ParticolaritaParenti
-      ${q.conditions} ${q.orderByClause}`;
+      ${q.conditions} ${q.orderByClause}, p.N_Parenti`;
     return pool.pool.query(sql, q.params).stream();
   }
 

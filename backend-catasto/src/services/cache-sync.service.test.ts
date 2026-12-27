@@ -41,8 +41,8 @@ describe("cache-sync", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
-  it("con SHARED_STATE=mysql l'invalidazione incrementa la generazione", async () => {
-    process.env.SHARED_STATE = "mysql";
+  it.each(["cache", "mysql"])("con SHARED_STATE=%s l'invalidazione incrementa la generazione", async (valore) => {
+    process.env.SHARED_STATE = valore;
     query.mockResolvedValueOnce([{}]).mockResolvedValueOnce(generation(4));
     await invalidateCaches();
     expect(query.mock.calls[0][0]).toMatch(/generazione = generazione \+ 1/);

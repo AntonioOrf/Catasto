@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import type { PoolConnection } from "mysql2/promise";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pool from "../../src/config/db.js";
+import { nascondiConTemporanea } from "./tabelle-temporanee.js";
 
 const MIGRAZIONI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../migrations");
 
@@ -37,8 +38,7 @@ describe("migrazioni dalla 016 alla 020: luoghi nel punto sbagliato o senza punt
 
   beforeAll(async () => {
     db = await pool.getConnection();
-    await db.query("CREATE TEMPORARY TABLE luoghi_geo_prova LIKE luoghi_geo");
-    await db.query("ALTER TABLE luoghi_geo_prova RENAME TO luoghi_geo");
+    await nascondiConTemporanea(db, "luoghi_geo");
     for (const f of ["007_luoghi_geo_automatici.sql", "011_luoghi_geo_popoli.sql", "015_posizione_san_miniato.sql"]) await applica(f);
     // Una riga già rivista a mano resta com'è, anche se è sul punto sbagliato.
     await db.query("UPDATE luoghi_geo SET revisionato = 1 WHERE id_registrazione = 1639");

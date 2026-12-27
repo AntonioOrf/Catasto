@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import type { PoolConnection } from "mysql2/promise";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pool from "../../src/config/db.js";
+import { nascondiConTemporanea } from "./tabelle-temporanee.js";
 
 const MIGRAZIONI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../migrations");
 
@@ -59,8 +60,7 @@ describe("migrazione 024: porte di Firenze e San Miniato", () => {
 
   beforeAll(async () => {
     db = await pool.getConnection();
-    await db.query("CREATE TEMPORARY TABLE luoghi_geo_prova LIKE luoghi_geo");
-    await db.query("ALTER TABLE luoghi_geo_prova RENAME TO luoghi_geo");
+    await nascondiConTemporanea(db, "luoghi_geo");
     for (const f of PRIMA) await applica(f);
     prima = await righe();
     await applica("024_posizione_firenze_san_miniato.sql");

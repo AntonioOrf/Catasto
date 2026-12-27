@@ -5,8 +5,8 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-05` |
-| Versione | 2.1 |
-| Data | 2026-11-01 |
+| Versione | 2.2 |
+| Data | 2026-12-27 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
 | Responsabili | Antonio Orfitelli, Pasquale Ruotolo |
@@ -458,7 +458,7 @@ flowchart LR
 ### 10.3 Varianti
 
 - *Ritorno a una versione precedente*: nel compose sostituire `:latest` con il tag SHA corto e rifare `up -d`.
-- *Reimport completo del dump*: fermare i container, cancellare `./mysql_data`, riavviare; il backend riapplica le migrazioni e ricarica le opzioni dei filtri.
+- *Reimport completo del dump*: solo sul database di sviluppo ([Installazione e deployment](guides.md), §6.2). In produzione il database è comune ai due siti e contiene le segnalazioni: non si ricrea dal dump.
 
 ---
 
@@ -478,3 +478,4 @@ flowchart LR
 | 1.x | — | — | Versioni precedenti, senza registro |
 | 2.0 | 2026-10-29 | Pasquale Ruotolo | Riscrittura secondo CAT-DOC-00 e traduzione inglese |
 | 2.1 | 2026-11-01 | Pasquale Ruotolo | UC-8 aggiornato all'immagine Docker unica (servizio `app`) |
+| 2.2 | 2026-12-27 | Pasquale Ruotolo | UC-8: il reimport del dump riguarda solo lo sviluppo |

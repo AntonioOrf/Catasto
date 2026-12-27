@@ -1,0 +1,55 @@
+name: Migrazioni
+
+# Applica le migrazioni mancanti al database di produzione (TiDB, comune a
+# Vercel e al server Docker) a ogni merge su main, solo se la CI e' passata.
+# Vercel pubblica in parallelo: una migrazione deve funzionare anche con il
+# codice precedente (solo aggiunte; le rimozioni in un rilascio successivo).
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Mai interrompere una migrazione a meta'.
+concurrency:
+  group: migrazioni
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    # A mano solo dal main: un altro ramo applicherebbe migrazioni non approvate.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    env:
+      DB_HOST: ${{ secrets.TIDB_HOST }}
+      DB_PORT: 4000
+      DB_USER: ${{ secrets.TIDB_USER }}
+      DB_PASSWORD: ${{ secrets.TIDB_PASSWORD }}
+      DB_NAME: ${{ secrets.TIDB_DB }}
+      DB_SSL: "true"
+    steps:
+      - name: Segreti presenti
+        run: |
+          for v in DB_HOST DB_USER DB_PASSWORD DB_NAME; do
+            [ -n "${!v}" ] || { echo "::error::Segreto mancante per $v (docs/guides.md, §5.2)"; exit 1; }
+          done
+
+      - uses: actions/checkout@v4
+        with:
+          # Il commit che la CI ha validato, non l'ultimo di main.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run db:migrate -w catasto-backend
