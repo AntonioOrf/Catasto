@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { emptyGroup, type Fuoco, type QueryGroup } from "@catasto/shared";
 import { fetchFilterOptions, fetchFuochi } from "../api/catastoService";
+import { useContaRicerca } from "../features/visite/useContaRicerca";
 import { userMessage } from "../api/client";
 import Header from "../components/layout/Header";
 import Footer from "../components/layout/Footer";
@@ -161,6 +162,7 @@ export default function BancoPage() {
     queryFn: ({ signal }) => fetchFuochi(search, "banco", page, pageSize, signal),
     placeholderData: keepPreviousData,
   });
+  useContaRicerca(search, results.isPlaceholderData ? undefined : results.data?.pagination?.total);
   const rows = results.data?.data ?? [];
   const total = results.data?.pagination?.total ?? 0;
   const totalPages = results.data?.pagination?.totalPages || 1;

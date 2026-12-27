@@ -62,6 +62,7 @@ jobs:
           context: .
           file: Dockerfile
           push: true
+          build-args: COMMIT_SHA=${{ steps.sha.outputs.short }}
           tags: ${{ steps.tags.outputs.list }}
           cache-from: type=gha,scope=app
           cache-to: type=gha,mode=max,scope=app

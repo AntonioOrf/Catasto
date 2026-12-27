@@ -6,7 +6,7 @@
 |---|---|
 | Identificativo | `CAT-DOC-01` |
 | Titolo | Installazione e deployment del portale Catasto fiorentino del 1427/30 |
-| Versione | 2.11 |
+| Versione | 2.12 |
 | Data | 2026-12-27 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -144,6 +144,7 @@ Variabili da impostare in `.env` (il file di esempio le commenta tutte):
 | `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | sì | credenziali di TiDB, le stesse di Vercel |
 | `DB_PORT`, `DB_SSL` | no | default `4000` e `true`, i valori di TiDB Cloud |
 | `SEGNALAZIONI_SALT` | sì | stringa casuale lunga, uguale su Vercel; senza, il limite di segnalazioni per IP non funziona e nei log compare un errore |
+| `VISITATORI_STIMATI` | no | `true` accende la stima dei visitatori, solo dopo aver aggiornato l'informativa sulla privacy; default spenta |
 | `TRUST_PROXY` | secondo il caso | vuota se la porta 1427 è esposta direttamente; `1` se davanti c'è un reverse proxy e la porta non è raggiungibile senza passare da lì. Usare un numero (`true` renderebbe falsificabile l'IP) |
 | `MIGRATE_ON_START` | no | default `true`; `false` con l'utente limitato del §3.7 |
 | `SHARED_STATE` | no | default `cache`: l'invalidazione delle cache raggiunge anche Vercel; `mysql` solo con più repliche |
@@ -207,29 +208,34 @@ GRANT INSERT, DELETE ON <database>.segnalazione_immagini   TO '<prefisso>.catast
 GRANT UPDATE ON <database>.fuochi                          TO '<prefisso>.catasto_app'@'%';
 GRANT UPDATE ON <database>.parenti                         TO '<prefisso>.catasto_app'@'%';
 GRANT INSERT ON <database>.modifiche                       TO '<prefisso>.catasto_app'@'%';
+GRANT INSERT, UPDATE ON <database>.redattori               TO '<prefisso>.catasto_app'@'%';
+GRANT INSERT, UPDATE ON <database>.statistiche_giorno      TO '<prefisso>.catasto_app'@'%';
+GRANT INSERT, UPDATE, DELETE ON <database>.visitatori_giorno TO '<prefisso>.catasto_app'@'%';
+GRANT INSERT, UPDATE, DELETE ON <database>.visitatori_sale TO '<prefisso>.catasto_app'@'%';
 ```
 
 Poi si cambiano `DB_USER` e `DB_PASSWORD` su Vercel e nel `.env` del server, dove serve anche `MIGRATE_ON_START=false`: con questo utente il runner non può creare `schema_migrations` e il container non partirebbe. Gli script che scrivono (`db:import-*`, `db:redattore`) richiedono l'utente completo.
 
-`modifiche` esiste dalla migrazione 027: senza il suo permesso accettare o respingere una segnalazione dà errore. `segnalazione_immagini` esiste dalla 031: il suo permesso serve anche per decidere una segnalazione senza immagine. `UPDATE` su `fuochi` e `parenti` serve a **Modifica i dati**.
+`modifiche` esiste dalla migrazione 027: senza il suo permesso accettare o respingere una segnalazione dà errore. `segnalazione_immagini` esiste dalla 031: il suo permesso serve anche per decidere una segnalazione senza immagine. `UPDATE` su `fuochi` e `parenti` serve a **Modifica i dati**; `INSERT` e `UPDATE` su `redattori` alla gestione degli accessi dal pannello. `statistiche_giorno` esiste dalla 035 e le due tabelle dei visitatori dalla 036: senza i loro permessi il sito funziona ma non conta le visite.
 
 **Accessi al pannello `/admin`.** Dal proprio computer, con `backend-catasto/.env` che indica il database dei siti e l'utente completo:
 
 ```bash
 npm run db:redattore -w catasto-backend -- aggiungi "Nome Cognome"
+npm run db:redattore -w catasto-backend -- ruolo 3 admin
 ```
 
-Il token si vede solo in quel momento e va consegnato in modo riservato. `elenco` mostra gli accessi, `revoca <id>` ne chiude uno. Vale per entrambi i siti, perché il database è lo stesso; serve HTTPS ([Backend e API](backend.md), §6.4).
+Il token si vede solo in quel momento e va consegnato in modo riservato. `elenco` mostra gli accessi con id e ruolo, `revoca <id>` ne chiude uno. Il terminale serve per nominare il primo admin: gli altri accessi li gestisce lui dalla sezione **Redattori** del pannello. Vale per entrambi i siti, perché il database è lo stesso; serve HTTPS ([Backend e API](backend.md), §6.4).
 
 ### 3.8 Copia del database
 
 I dati contribuiti (segnalazioni e segnature) esistono solo in TiDB: conviene farne una copia periodica. Dalla cartella del `.env`, con il client di `mysql:8.0`, in TLS con verifica del certificato:
 
 ```bash
-docker run --rm --env-file .env mysql:8.0 sh -c 'mysqldump -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" -p"$DB_PASSWORD" --ssl-mode=VERIFY_IDENTITY --ssl-ca=/etc/pki/tls/certs/ca-bundle.crt --skip-lock-tables --skip-add-locks --no-tablespaces --set-gtid-purged=OFF --column-statistics=0 --skip-routines --skip-triggers --default-character-set=utf8mb4 "$DB_NAME"' > dump-tidb-$(date +%F).sql
+docker run --rm --env-file .env mysql:8.0 sh -c 'mysqldump -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" -p"$DB_PASSWORD" --ssl-mode=VERIFY_IDENTITY --ssl-ca=/etc/pki/tls/certs/ca-bundle.crt --skip-lock-tables --skip-add-locks --no-tablespaces --set-gtid-purged=OFF --column-statistics=0 --skip-routines --skip-triggers --ignore-table="$DB_NAME.visitatori_giorno" --ignore-table="$DB_NAME.visitatori_sale" --default-character-set=utf8mb4 "$DB_NAME"' > dump-tidb-$(date +%F).sql
 ```
 
-Il file deve terminare con `-- Dump completed`. Non aggiungere `--single-transaction`: TiDB Cloud la rifiuta (`SAVEPOINT sp does not exist`). Ogni tabella è comunque coerente al suo interno. I commenti specifici di TiDB (`/*T![...] */`) sono ignorati da MySQL, quindi il dump si importa anche in un MySQL 8, per ripartire se TiDB non è disponibile o per lo sviluppo. Contiene dati personali: in sviluppo, dopo l'import, vanno tolti con
+Il file deve terminare con `-- Dump completed`. Le due tabelle dei visitatori restano fuori: contengono dati che si cancellano ogni giorno, e una copia li conserverebbe. Non aggiungere `--single-transaction`: TiDB Cloud la rifiuta (`SAVEPOINT sp does not exist`). Ogni tabella è comunque coerente al suo interno. I commenti specifici di TiDB (`/*T![...] */`) sono ignorati da MySQL, quindi il dump si importa anche in un MySQL 8, per ripartire se TiDB non è disponibile o per lo sviluppo. Contiene dati personali: in sviluppo, dopo l'import, vanno tolti con
 
 ```sql
 UPDATE segnalazioni SET email = NULL, ip_hash = NULL, updated_at = updated_at;
@@ -287,6 +293,7 @@ La funzione non importa i sorgenti del backend: `npm run build` del frontend, do
 | `TRUST_PROXY` | `1` |
 | `SHARED_STATE` | `mysql`: rate limit e invalidazione delle cache condivisi fra le istanze della funzione (serve la migrazione 005) |
 | `SEGNALAZIONI_SALT` | la stessa del server Docker, perché il database è condiviso |
+| `VISITATORI_STIMATI` | facoltativa, uguale al server Docker |
 | `DB_CONNECTION_LIMIT` | facoltativa; default 5 connessioni per istanza della funzione |
 
 La regione delle funzioni è fissata in `vercel.json`: `fra1` (Francoforte), vicino al cluster TiDB. Se il cluster cambia regione va cambiata anche questa: ogni richiesta fa più query, e ognuna paga la distanza.
@@ -389,3 +396,4 @@ npm run db:migrate -w catasto-backend
 | 2.9 | 2026-12-27 | Pasquale Ruotolo | Copia di TiDB senza `--single-transaction`, che TiDB Cloud rifiuta (§3.8) |
 | 2.10 | 2026-12-27 | Pasquale Ruotolo | Accessi al pannello `/admin` e permesso su `modifiche` (§3.7); rimosso `ADMIN_TOKEN` (§2.3, §3, §4, §6.1) |
 | 2.11 | 2026-12-27 | Pasquale Ruotolo | Tolte le variabili di FormSubmit e dei link di moderazione (§2.3, §3, §4, §6.1); permessi su `segnalazione_immagini`, `fuochi` e `parenti` (§3.7) |
+| 2.12 | 2026-12-27 | Pasquale Ruotolo | Primo admin e permessi per redattori e statistiche (§3.7); copia senza le tabelle dei visitatori (§3.8); `VISITATORI_STIMATI` (§3.2, §4) |

@@ -4,6 +4,7 @@ import HomePage from './pages/HomePage';
 import { FilterProvider } from './context/FilterContext';
 import Spinner from './components/common/Spinner';
 import ErrorBoundary from './components/common/ErrorBoundary';
+import { useContaPagine } from './features/visite/useContaPagine';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
 import { useT } from './i18n';
 import { appMessages } from './App.messages';
@@ -36,10 +37,16 @@ function PageFallback() {
   );
 }
 
+function ContaPagine() {
+  useContaPagine();
+  return null;
+}
+
 export default function App() {
   return (
     <FilterProvider>
       <Router>
+        <ContaPagine />
         <TourProvider>
         {/* La selezione dei fuochi vale in Consultazione e nel Banco: sta sopra le route. */}
         <CompareProvider>

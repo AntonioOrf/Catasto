@@ -13,6 +13,7 @@ import {
   resolveArchiveId,
   type RiferimentoArchivio,
 } from '../lib/archivio';
+import { conta } from '../../visite/conta';
 import { useLanguage, useT } from '../../../i18n';
 import { archivioViewerMessages } from './ArchivioViewerModal.messages';
 
@@ -46,6 +47,9 @@ const ArchivioViewerModal: React.FC<ArchivioViewerModalProps> = ({ isOpen, onClo
   const t = useT(archivioViewerMessages);
   const { lang } = useLanguage();
   const archiveId = resolveArchiveId(codiceArchivio, volume, foglio);
+  useEffect(() => {
+    if (isOpen && archiveId && !inline) conta('carta');
+  }, [isOpen, archiveId, inline]);
 
   // Il manifest di un volume non cambia: in cache per tutta la sessione, così
   // riaprire lo stesso volume è immediato. React Query annulla anche la

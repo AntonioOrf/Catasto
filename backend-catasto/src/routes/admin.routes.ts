@@ -1,11 +1,12 @@
 import { Router } from "express";
 import { AdminController } from "../controllers/admin.controller.js";
-import { adminLimiter, requireRedattore } from "../middlewares/redattore.middleware.js";
+import { adminLimiter, requireAdmin, requireRedattore } from "../middlewares/redattore.middleware.js";
 import { asyncHandler } from "../middlewares/async-handler.js";
 
 /**
  * API del pannello /admin. Limite, divieto di cache e autenticazione sono
- * montati una volta sola: una rotta nuova va aggiunta sotto requireRedattore.
+ * montati una volta sola: una rotta nuova va aggiunta sotto
+ * requireRedattore, o sotto requireAdmin se non è per tutti i redattori.
  */
 const router = Router();
 
@@ -29,6 +30,16 @@ router.patch("/segnalazioni/:id", asyncHandler(AdminController.decidiSegnalazion
 router.get("/fuochi/:id", asyncHandler(AdminController.fuocoCorreggibile));
 router.patch("/fuochi/:id", asyncHandler(AdminController.correggiFuoco));
 router.get("/modifiche", asyncHandler(AdminController.elencoModifiche));
+router.get("/statistiche", asyncHandler(AdminController.statistiche));
+router.get("/qualita", asyncHandler(AdminController.qualitaDati));
+
+router.use(requireAdmin);
+
+router.get("/redattori", asyncHandler(AdminController.elencoRedattori));
+router.post("/redattori", asyncHandler(AdminController.creaRedattore));
+router.patch("/redattori/:id", asyncHandler(AdminController.aggiornaRedattore));
+router.post("/redattori/:id/token", asyncHandler(AdminController.nuovoToken));
+router.get("/sistema", asyncHandler(AdminController.sistema));
 router.post("/cache", asyncHandler(AdminController.svuotaCache));
 
 export default router;

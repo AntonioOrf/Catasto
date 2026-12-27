@@ -11,6 +11,7 @@ import parentiRoutes from "./routes/parenti.routes.js";
 import mestieriRoutes from "./routes/mestieri.routes.js";
 import segnalazioneRoutes, { isInvioSegnalazione } from "./routes/segnalazione.routes.js";
 import adminRoutes from "./routes/admin.routes.js";
+import visiteRoutes from "./routes/visite.routes.js";
 import mappaRoutes from "./routes/mappa.routes.js";
 import { parseTrustProxy } from "./utils/trust-proxy.js";
 import { serveFrontend } from "./static.js";
@@ -64,8 +65,8 @@ app.use((req, res, next) => (isInvioSegnalazione(req) ? next() : jsonPiccolo(req
 
 // Il pannello è fuori da questo limite: si rilegge da solo ogni pochi secondi e
 // due redattori sulla stessa rete lo supererebbero. Ha il suo, sui soli
-// tentativi falliti (adminLimiter).
-const apiLimiter = createLimiter("api", { limit: 300, skip: (req) => /^\/admin(\/|$)/.test(req.path) });
+// tentativi falliti (adminLimiter). Anche i contatori delle visite ne hanno uno loro.
+const apiLimiter = createLimiter("api", { limit: 300, skip: (req) => /^\/(admin|visite)(\/|$)/.test(req.path) });
 app.use("/api", apiLimiter);
 
 // Con più istanze (SHARED_STATE=cache o mysql) le cache in memoria si allineano
@@ -111,6 +112,7 @@ app.use("/api/mappa", mappaRoutes);
 app.use("/api/parenti", parentiRoutes);
 app.use("/api/mestieri", mestieriRoutes);
 app.use("/api/segnalazioni", segnalazioneRoutes);
+app.use("/api/visite", visiteRoutes);
 app.use("/api/admin", adminRoutes);
 
 if (staticDir) serveFrontend(app, staticDir);

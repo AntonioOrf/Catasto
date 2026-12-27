@@ -82,7 +82,7 @@ export default function Segnalazioni() {
   const idPannello = tabIds("segnalazioni", scheda);
 
   return (
-    <main className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-[24rem_1fr]">
+    <main className="flex-1 min-h-0 min-w-0 flex flex-col lg:grid lg:grid-cols-[24rem_minmax(0,1fr)]">
       <section
         aria-label="Elenco"
         className={`lg:flex flex-col min-h-0 border-r border-border-base bg-bg-sidebar ${id ? "hidden" : "flex"}`}
@@ -93,8 +93,7 @@ export default function Segnalazioni() {
             label="Segnalazioni e modifiche"
             tabs={SCHEDE.map((key) => {
               const nome = key === MODIFICATI ? "Dati modificati" : STATO_SEGNALAZIONE_LABELS[key];
-              const quante = key === MODIFICATI ? modifiche.data?.pagination.total : conteggi?.[key];
-              return { key, label: quante === undefined ? nome : `${nome} ${quante}` };
+              return { key, label: nome, conto: (key === MODIFICATI ? modifiche.data?.pagination.total : conteggi?.[key]) ?? 0 };
             })}
             selected={scheda}
             onSelect={(key) => cambia({ stato: key, page: null, id: null })}

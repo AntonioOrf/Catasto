@@ -1,13 +1,21 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type {
   CorrezioneInput,
   FuocoCorreggibile,
   ModificheElenco,
+  IndicatoreDati,
+  Periodo,
   Redattore,
+  RedattoreConToken,
+  RedattorePatch,
+  RedattoriElenco,
+  Ruolo,
   SegnalazioneDecisione,
   SegnalazioneDettaglio,
   SegnalazioniElenco,
+  Statistiche,
   StatoSegnalazione,
+  StatoSistema,
   TipoSegnalazione,
 } from "@catasto/shared";
 import { ApiError, apiRequest } from "../../api/client";
@@ -92,8 +100,8 @@ export function useEsci() {
     onSuccess: () => {
       ricordaCollegato(false);
       client.setQueryData(SESSIONE, null);
-      // Contengono email di chi ha segnalato: non restano in memoria.
-      client.removeQueries({ queryKey: SEGNALAZIONI });
+      // Contengono dati personali di chi segnala e dei redattori: non restano in memoria.
+      client.removeQueries({ predicate: (q) => String(q.queryKey[0]).startsWith("admin-") && q.queryKey[0] !== SESSIONE[0] });
     },
   });
 }
@@ -180,3 +188,56 @@ export function useModifiche({ q, page }: { q: string; page: number }) {
     retry: false,
   });
 }
+
+/** Lettura di una sezione del pannello, senza rilettura automatica. */
+function useSezione<T>(chiave: readonly unknown[], percorso: string, errore: string) {
+  const client = useQueryClient();
+  return useQuery({
+    queryKey: chiave,
+    queryFn: () => conAccesso(client, richiesta<T>(percorso, errore)),
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+}
+
+export const useStatistiche = (giorni: Periodo) =>
+  useSezione<{ data: Statistiche }>(["admin-statistiche", giorni], `/statistiche?giorni=${giorni}`, "Impossibile caricare le statistiche");
+
+export const useQualita = () =>
+  useSezione<{ data: IndicatoreDati[] }>(["admin-qualita"], "/qualita", "Impossibile caricare gli indicatori");
+
+export const useSistema = () =>
+  useSezione<{ data: StatoSistema }>(["admin-sistema"], "/sistema", "Impossibile leggere lo stato del sistema");
+
+export function useSvuotaCache() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => conAccesso(client, richiesta<unknown>("/cache", "Cache non svuotata", "POST")),
+  });
+}
+
+const REDATTORI = ["admin-redattori"] as const;
+export const useRedattori = () => useSezione<RedattoriElenco>(REDATTORI, "/redattori", "Impossibile caricare i redattori");
+
+/** Operazioni sugli accessi: dopo ognuna si rileggono elenco e sessione (il proprio nome può cambiare). */
+function useOperazione<V, T>(lavoro: (v: V) => Promise<T>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (v: V) => conAccesso(client, lavoro(v)),
+    onSettled: () =>
+      Promise.all([client.invalidateQueries({ queryKey: REDATTORI }), client.invalidateQueries({ queryKey: SESSIONE })]),
+  });
+}
+
+export const useCreaRedattore = () =>
+  useOperazione((nuovo: { nome: string; ruolo: Ruolo }) =>
+    richiesta<{ data: RedattoreConToken }>("/redattori", "Redattore non creato", "POST", nuovo),
+  );
+
+export const useAggiornaRedattore = () =>
+  useOperazione(({ id, ...patch }: RedattorePatch & { id: number }) =>
+    richiesta<unknown>(`/redattori/${id}`, "Modifica non salvata", "PATCH", patch),
+  );
+
+export const useNuovoToken = () =>
+  useOperazione((id: number) => richiesta<{ data: RedattoreConToken }>(`/redattori/${id}/token`, "Token non creato", "POST"));

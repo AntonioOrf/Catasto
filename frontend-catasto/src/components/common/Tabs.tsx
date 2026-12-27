@@ -4,6 +4,8 @@ import { tabIds } from "./tab-ids";
 export interface TabDef<K extends string> {
   key: K;
   label: string;
+  /** Numero sopra il nome: con questo le schede si dividono la larghezza in parti uguali. */
+  conto?: number;
 }
 
 interface TabsProps<K extends string> {
@@ -36,9 +38,11 @@ export default function Tabs<K extends string>({ idPrefix, label, tabs, selected
     refs.current[tabs[next].key]?.focus();
   };
 
+  const conConti = tabs.some((t) => t.conto !== undefined);
+
   return (
-    <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className="flex flex-wrap gap-x-1">
-      {tabs.map(({ key, label: tabLabel }) => {
+    <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className={conConti ? "flex" : "flex flex-wrap gap-x-1"}>
+      {tabs.map(({ key, label: tabLabel, conto }) => {
         const active = key === selected;
         const ids = tabIds(idPrefix, key);
         return (
@@ -54,13 +58,16 @@ export default function Tabs<K extends string>({ idPrefix, label, tabs, selected
             aria-controls={ids.panel}
             tabIndex={active ? 0 : -1}
             onClick={() => onSelect(key)}
-            className={`min-h-11 px-4 -mb-px border-b-2 text-sm font-semibold small-caps transition-colors cursor-pointer ${
+            className={`-mb-px border-b-2 font-semibold small-caps ${
+              conConti ? "flex-auto min-h-14 px-1.5 flex flex-col-reverse items-center justify-center text-xs whitespace-nowrap" : "min-h-11 px-4 text-sm"
+            } transition-colors cursor-pointer ${
               active
                 ? "border-primary text-primary"
                 : "border-transparent text-text-accent hover:text-text-main hover:border-border-strong/50"
             }`}
           >
             {tabLabel}
+            {conConti && <span className="text-lg leading-6 tabular-nums"> {conto ?? "–"}</span>}
           </button>
         );
       })}
