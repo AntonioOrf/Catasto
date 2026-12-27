@@ -59,7 +59,11 @@ describe("accesso", () => {
     const uscita = comando("aggiungi", "Niccolò Prova");
     const nuovo = uscita.match(/^[\w-]{43}$/m)![0];
     const id = uscita.match(/\(id (\d+)\)/)![1];
-    expect(await (await chiama("/sessione", {}, nuovo)).json()).toEqual({ data: { id: Number(id), nome: "Niccolò Prova" } });
+    expect(await (await chiama("/sessione", {}, nuovo)).json()).toEqual({ data: { id: Number(id), nome: "Niccolò Prova", ruolo: "base" } });
+
+    comando("ruolo", id, "admin");
+    expect((await chiama("/redattori", {}, nuovo)).status).toBe(200);
+    expect(() => comando("ruolo", id, "capo")).toThrow();
 
     const [[riga]]: any = await pool.query("SELECT token_hash FROM redattori WHERE id = ?", [id]);
     expect(riga.token_hash).not.toContain(nuovo);

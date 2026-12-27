@@ -5,7 +5,7 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-04` |
-| Versione | 2.19 |
+| Versione | 2.20 |
 | Data | 2026-12-27 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -375,6 +375,10 @@ Lo stemma «a scacchi d'argento e rossi» è quello dello [Statuto del Comune](h
 
 Si entra con il token personale ([Backend e API](backend.md), § 6.4). Se l'accesso scade o è revocato mentre si lavora, la prima richiesta rifiutata riporta alla pagina di accesso.
 
+Quattro sezioni in un menu a sinistra (in alto sul telefono), scelte con `?sezione=`: **Segnalazioni**, **Statistiche** e, solo per gli admin, **Redattori** e **Sistema**. Il pannello nasconde le sezioni, ma è il server a proteggerle. `Pagina.tsx` dà alle ultime tre la stessa cornice.
+
+**Segnalazioni**
+
 - **Elenco** a sinistra: schede per stato con i conteggi, tipo, ricerca nel testo o per numero. Le segnalazioni identiche ancora aperte sono una riga sola («3 uguali»). Filtri e segnalazione aperta stanno nell'URL.
 - **Dati modificati** (`Modifiche.tsx`), accanto agli stati: ogni correzione con valore prima e dopo, redattore, data, motivo e provenienza: **Modifica a mano**, il numero della segnalazione o **Correzione del sito**.
 - **Dettaglio** a destra: valore sul sito adesso, proposta, note, email e immagine di chi segnala, copie con il motivo e la data di ciascuna (`Copie.tsx`), decisioni precedenti e nota interna. Accanto è già aperta la carta della segnatura proposta, o quella del campione per gli altri tipi, con `ArchivioViewerModal` in modalità `inline`.
@@ -384,7 +388,13 @@ Si entra con il token personale ([Backend e API](backend.md), § 6.4). Se l'acce
 
 **Correggere dal sito** (`ModificaFuoco`). Chi è collegato vede **Redazione** nel menu e **Modifica i dati** in ogni scheda del fuoco; dal pannello **Vai al sito** e **Apri la scheda sul sito** (`/?fuoco=<id>`, che mostra quel fuoco solo, già aperto) portano nella direzione opposta. Il modulo si carica solo all'apertura, manda i soli dati cambiati con il valore di partenza ([Backend e API](backend.md), § 6.6) e chiede il motivo. Ricalcola l'imponibile quando si cambiano fortune o deduzioni, se per quel fuoco valeva fortune meno deduzioni. Volume e foglio hanno la sigla fissa, «v.» e «c.» (`siglaCampo` in `campi.ts`), e accettano solo cifre, come nel modulo di segnalazione. Il segno `catasto-redazione` in `localStorage` evita che ogni visitatore chieda al server se è un redattore: non dà alcun diritto.
 
-Le richieste usano percorsi relativi, mai `VITE_API_URL`, perché il cookie parte solo verso la stessa origine. In sviluppo `vite.config.js` inoltra `/api/admin` alla porta 3005.
+**Statistiche** (`Statistiche.tsx`, `Grafici.tsx`, `periodi.ts`): periodo di 7, 30, 90 giorni o un anno; visite in colonne per giorno, settimana o mese, leggibili anche da tastiera e in tabella; cifre d'uso con la variazione, solo se la raccolta copre anche il periodo precedente; lavoro della redazione; dati da completare. Grafici in HTML e CSS, senza librerie, con un solo colore (`--chart-1`).
+
+**Redattori** (`Redattori.tsx`): aggiunta, modifica, token nuovo, sospensione e storia. Le conferme si aprono nella riga. Il token si vede una volta sola.
+
+**Contatori del sito** (`features/visite`). `conta()` tiene gli eventi in memoria e li manda quando la pagina passa in secondo piano; solo dal sito pubblicato e mai dal browser di un redattore. Una ricerca conta quando ci si ferma due secondi, con i soli campi usati ([Backend e API](backend.md), § 6.7).
+
+Le richieste del pannello usano percorsi relativi, mai `VITE_API_URL`, perché il cookie parte solo verso la stessa origine. In sviluppo `vite.config.js` inoltra `/api/admin` alla porta 3005.
 
 ---
 
@@ -518,3 +528,4 @@ I problemi emersi dalla revisione di settembre 2026 sono stati corretti (storico
 | 2.17 | 2026-12-27 | Pasquale Ruotolo | Pannello della redazione `/admin` (§ 3, § 6.12) |
 | 2.18 | 2026-12-27 | Pasquale Ruotolo | Segnalazioni: ogni dato della scheda, email obbligatoria, immagine (§ 6.11); pannello: copie raggruppate, aggiornamento automatico, modifica dei dati anche dal sito (§ 6.12); Vercel senza variabili di FormSubmit (§ 8) |
 | 2.19 | 2026-12-27 | Pasquale Ruotolo | Pannello: **Dati modificati** (§ 6.12); sigle fisse «v.» e «c.» per volume e foglio (§ 6.11, § 6.12) |
+| 2.20 | 2026-12-27 | Pasquale Ruotolo | Pannello: menu delle sezioni, **Statistiche**, **Redattori**, **Sistema** (§ 6.12); contatori delle visite |

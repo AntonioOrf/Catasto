@@ -145,7 +145,7 @@ const References = ({ row, onViewArchivio }: Pick<CatastoRowProps, "row" | "onVi
       </div>
       {portata && (
         <div>
-          <span className={`block text-xs mb-0.5 ${smallCapsLabel}`}>{t("portata")}</span>
+          <span className="block text-xs mb-0.5 small-caps text-accent">{t("portata")}</span>
           <CartaLink
             text={portataText}
             ariaLabel={t("portataAria", { volume: portata.volume ?? "", carta: portata.carta ?? "" })}

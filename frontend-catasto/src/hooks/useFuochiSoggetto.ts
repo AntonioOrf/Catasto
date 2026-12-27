@@ -1,7 +1,9 @@
+import { useEffect } from "react";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { fetchFuochi, fetchParentiData } from "../api/catastoService";
 import { userMessage } from "../api/client";
 import type { SearchParams } from "../features/catasto/lib/simple-filters";
+import { conta } from "../features/visite/conta";
 import { useLanguage } from "../i18n";
 
 export const FUOCHI_PER_VOLTA = 20;
@@ -17,6 +19,9 @@ export function useFuochiSoggetto(search: SearchParams, aperto: number | null, f
     placeholderData: keepPreviousData,
     staleTime: 5 * 60 * 1000,
   });
+  useEffect(() => {
+    if (aperto !== null) conta("scheda");
+  }, [aperto]);
   const { data: parenti = [], isLoading: loadingParenti } = useQuery({
     queryKey: ["parenti", lang, aperto],
     queryFn: ({ signal }) => fetchParentiData(aperto as number, signal),

@@ -43,11 +43,17 @@ export const requireRedattore = async (req: Request, res: Response, next: NextFu
     const token = tokenDaHeader(req) || tokenDaCookie(req);
     const redattore = token ? await RedattoreModel.findByToken(token) : null;
     if (!redattore) throw new HttpError(401, "Accesso richiesto");
+    await RedattoreModel.segnaAccesso(redattore.id);
     res.locals.redattore = redattore;
     next();
   } catch (err) {
     next(err);
   }
+};
+
+/** Dopo requireRedattore: le rotte riservate a chi gestisce accessi e sistema. */
+export const requireAdmin = (_req: Request, res: Response, next: NextFunction): void => {
+  next(redattoreCorrente(res).ruolo === "admin" ? undefined : new HttpError(403, "Operazione riservata agli admin"));
 };
 
 export const redattoreCorrente = (res: Response): Redattore => res.locals.redattore;

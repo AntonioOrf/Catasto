@@ -58,10 +58,10 @@ const server = async (input: RequestInfo | URL, init?: RequestInit): Promise<Res
   if (url.pathname.endsWith("/sessione")) {
     if (metodo === "POST") {
       collegato = JSON.parse(String(init?.body)).token === "buono";
-      return collegato ? json({ data: { id: 1, nome: "Ada" } }) : json({ error: "Token non valido o revocato" }, 401);
+      return collegato ? json({ data: { id: 1, nome: "Ada", ruolo: "base" } }) : json({ error: "Token non valido o revocato" }, 401);
     }
     if (metodo === "DELETE") collegato = false;
-    return collegato ? json({ data: { id: 1, nome: "Ada" } }) : json({ error: "Accesso richiesto" }, 401);
+    return collegato ? json({ data: { id: 1, nome: "Ada", ruolo: "base" } }) : json({ error: "Accesso richiesto" }, 401);
   }
   if (!collegato) return json({ error: "Accesso richiesto" }, 401);
   if (url.pathname.endsWith("/modifiche")) {

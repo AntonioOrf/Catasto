@@ -3,7 +3,7 @@
 | Campo | Valore |
 |---|---|
 | Titolo | Backoffice `/admin` e database unico: decisioni e piano di lavoro |
-| Versione | 0.10 |
+| Versione | 0.12 |
 | Data | 2026-12-27 |
 | Stato | Bozza |
 | Classificazione | Interno |
@@ -45,6 +45,12 @@ Letta dal codice (`dec41f2`) e dal database TiDB il 2026-12-27.
 | R8 | Traduzioni | Elenco delle etichette senza inglese, modificabili sul posto |
 | R9 | Stato del sistema | Migrazioni mancanti visibili; pulsante per la cache |
 | R10 | Dati personali | Email e hash dell'IP cancellati 6 mesi dopo la decisione |
+| R11 | Due ruoli | Un redattore base modera e corregge; un admin fa lo stesso e gestisce redattori e sistema. Una richiesta riservata agli admin fatta da un base riceve 403, anche fuori dal pannello |
+| R12 | Gestione dei redattori | Un admin aggiunge, rinomina, cambia ruolo, sospende, riattiva e rigenera il token senza riga di comando. Resta sempre almeno un admin attivo |
+| R13 | Visitatori | Per giorno: visite, visitatori stimati, pagine, lingua, dispositivo, sito di provenienza; valgono insieme per Vercel e server Docker |
+| R14 | Utilizzo | Quante ricerche, filtri usati, ricerche senza risultati, schede aperte, esportazioni, uso di mappa e banco. Mai il testo cercato |
+| R15 | Lavoro della redazione | Segnalazioni in attesa e la più vecchia, tempi di decisione, esiti, correzioni nel tempo |
+| R16 | Qualità dei dati | Quanto manca: fuochi senza segnatura, luoghi non localizzati o non revisionati, età assenti, etichette senza inglese |
 
 Fuori ambito: editor delle pagine, modifica dei fuochi senza motivazione, SQL o migrazioni dal browser, correzione dei parenti (oggi non segnalabili).
 
@@ -210,6 +216,76 @@ Campione per la verifica sul manoscritto: famiglie di Firenze 1427 in cui manca 
 
 **Non sono errori:** 549 fuochi senza membri, da non completare senza la fonte; 1.429 nomi con uno spazio doppio, che la ricerca gestisce già.
 
+### 4.7 Ruoli e gestione dei redattori
+
+| Funzione | Base | Admin |
+|---|---|---|
+| Segnalazioni, Modifica i dati, Dati modificati | sì | sì |
+| Statistiche: visitatori, utilizzo, lavoro della redazione, qualità dei dati | sì, solo totali | sì, anche per redattore |
+| Redattori: elenco, aggiunta, ruolo, sospensione, token | no | sì |
+| Stato del sistema e svuotamento della cache | no | sì |
+
+- **Un campo, non una tabella di permessi.** `redattori.ruolo` vale `base` o `admin`; chi c'è già resta `base`. Con due ruoli fissi i permessi configurabili sarebbero solo complessità.
+- **Il primo admin si nomina da terminale**, una volta sola: `db:redattore -- ruolo <id> admin`. È anche la via d'uscita se tutti gli admin perdono il token. Nessuna migrazione sceglie una persona.
+- **Il controllo sta nel server.** `requireAdmin` segue `requireRedattore` su un solo gruppo di rotte. Il pannello nasconde le schede, ma non è quello a proteggerle.
+- **Token.** Alla creazione e alla rigenerazione si vede una volta, con un pulsante per copiarlo. Rigenerarlo chiude subito gli accessi con quello vecchio. Riattivare un redattore sospeso genera sempre un token nuovo.
+- **Nessuno si chiude fuori.** Un admin non cambia il proprio ruolo e non si sospende. Il controllo sull'ultimo admin blocca le righe degli admin attivi nella transazione: due admin che si declassano a vicenda nello stesso momento non possono riuscirci entrambi.
+- **Niente cancellazione:** il registro cita i redattori. Si sospendono.
+- **Tracce.** Ogni operazione scrive in `modifiche` con `entita = 'redattore'`: chi, su chi, prima e dopo, mai il token. **Dati modificati** non le mostra; le vedono gli admin nella scheda Redattori.
+- **Ultimo accesso.** `redattori.ultimo_accesso` si aggiorna al massimo ogni 5 minuti, perché il pannello aperto interroga il server ogni 10 secondi.
+
+**Conseguenza sulla sicurezza.** Finora il sito non poteva creare accessi, nemmeno se compromesso: `redattori` era in sola lettura per l'utente limitato (§4.5). La gestione dal pannello toglie questa barriera, e il token di un admin vale di più. In cambio non serve più dare l'utente completo del database a chi gestisce la redazione. All'utente limitato servirà:
+
+```sql
+GRANT INSERT, UPDATE ON <database>.redattori         TO '<prefisso>.catasto_app'@'%';
+GRANT INSERT, UPDATE ON <database>.statistiche_giorno TO '<prefisso>.catasto_app'@'%';
+GRANT INSERT, UPDATE, DELETE ON <database>.visitatori_giorno TO '<prefisso>.catasto_app'@'%';
+GRANT INSERT, UPDATE, DELETE ON <database>.visitatori_sale   TO '<prefisso>.catasto_app'@'%';
+```
+
+### 4.8 Statistiche di visita e utilizzo
+
+Oggi non si raccoglie nulla: i numeri partono dal giorno della pubblicazione e il passato non si ricostruisce. Lavoro della redazione e qualità dei dati, invece, si calcolano subito dalle tabelle esistenti.
+
+| Opzione | Pro | Contro |
+|---|---|---|
+| **A. Contatori propri nel database (scelta)** | Valgono per entrambi i siti; nessun cookie e nessun servizio esterno; si leggono nel pannello | Codice da mantenere; niente percorsi di navigazione |
+| B. Vercel Web Analytics | Pronto in pochi minuti | Non vede il server Docker; dati presso terzi; pannello separato |
+| C. Matomo o Umami sul server | Completo e maturo | Un altro servizio e un altro database da aggiornare, contro R1 |
+
+**Raccolta.** Il sito tiene in memoria gli eventi e li manda insieme con `sendBeacon` quando la pagina passa in secondo piano: `POST /api/visite`. Non passano dai contatori:
+
+- il testo cercato e i nomi: di una ricerca si registra solo quali filtri erano attivi;
+- i redattori collegati, il pannello e i robot che si dichiarano;
+- l'indirizzo completo di provenienza: resta solo il dominio.
+
+**Conservazione.** Solo totali per giorno (fuso di Roma), senza righe per singola visita:
+
+```sql
+-- un file per ogni istruzione, come al §4.4
+ALTER TABLE redattori ADD COLUMN ruolo ENUM('base','admin') NOT NULL DEFAULT 'base';
+ALTER TABLE redattori ADD COLUMN ultimo_accesso TIMESTAMP NULL DEFAULT NULL;
+ALTER TABLE modifiche MODIFY COLUMN entita
+  ENUM('fuoco','parente','luogo','traduzione','segnalazione','redattore') NOT NULL;
+
+CREATE TABLE IF NOT EXISTS statistiche_giorno (
+  giorno DATE         NOT NULL,
+  evento VARCHAR(32)  NOT NULL,             -- da un elenco chiuso in packages/shared
+  valore VARCHAR(100) NOT NULL DEFAULT '',  -- pagina, filtro, formato, dominio
+  totale INT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (giorno, evento, valore)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+```
+
+**Visitatori stimati.** Senza cookie, due visite della stessa persona si riconoscono solo da IP e browser. Per il solo giorno in corso si conserva un hash di IP e browser con una chiave casuale, in `visitatori_giorno`; la chiave sta in `visitatori_sale`. Il giorno dopo hash e chiave si cancellano e resta il numero. Limiti da scrivere accanto al dato:
+
+- è una stima: una scuola dietro un solo IP con lo stesso browser conta per uno;
+- i visitatori di un mese non si possono sapere: si mostra la media giornaliera.
+
+L'hash, finché esiste, è un dato personale. Prima di attivare questa parte la redazione aggiorna l'informativa e chiede conferma al responsabile della protezione dei dati. Il dump notturno esclude le due tabelle, altrimenti le copie conserverebbero ciò che il sito cancella. Le sole visite, senza hash, non hanno bisogno di riconoscere nessuno.
+
+**Abusi e costi.** `/api/visite` è pubblica: accetta solo eventi dell'elenco, al massimo 50 per invio, e ha un limite proprio fuori da `apiLimiter`. Oltre 200 domini di provenienza al giorno i successivi finiscono in «altro». Un errore qui non deve mai toccare chi naviga: la risposta è sempre vuota. Con un invio per visita, e non uno per clic, le scritture su TiDB restano poche.
+
 ## 5. Struttura
 
 ### 5.1 API
@@ -227,7 +303,12 @@ Tutto sotto `/api/admin`, con limitatore, autenticazione e `Cache-Control: no-st
 | `GET /modifiche` · `POST /modifiche/:id/annulla` | registro e annullamento | 3 |
 | `GET /luoghi` · `PATCH /luoghi/:id` | luoghi da rivedere e correzione | 4 |
 | `GET /traduzioni` · `PUT /traduzioni` | etichette mancanti e modifica | 5 |
-| `GET /stato` | migrazioni, versione | 5 |
+| `GET /stato` | migrazioni, versione | 8 |
+| `GET` · `POST /redattori` | elenco; creazione, risponde con il token (solo admin) | 6 |
+| `PATCH /redattori/:id` | nome, ruolo, sospensione (solo admin) | 6 |
+| `POST /redattori/:id/token` | token nuovo; riattiva se sospeso (solo admin) | 6 |
+| `POST /api/visite` | contatori, pubblica e fuori da `/api/admin` | 7 |
+| `GET /statistiche?dal&al` | visitatori, utilizzo, redazione, qualità dei dati | 7, 8 |
 
 `GET` e `PATCH /api/segnalazioni` e `POST /api/filters/cache/invalidate` vengono rimossi: li sostituiscono queste rotte. L'invio pubblico non cambia.
 
@@ -245,7 +326,16 @@ scripts/redattore.ts
 
 ### 5.3 Frontend
 
-`/admin` è una rotta caricata a parte, `noindex`, solo in italiano; il collegamento nel menu del sito compare a chi è collegato. Le schede sono Segnalazioni (apertura predefinita), Registro, Luoghi, Traduzioni e Stato.
+`/admin` è una rotta caricata a parte, `noindex`, solo in italiano; il collegamento nel menu del sito compare a chi è collegato. Le sezioni, in un menu del pannello, sono:
+
+| Sezione | Contenuto | Chi |
+|---|---|---|
+| Segnalazioni (apertura predefinita) | stati e **Dati modificati**, come oggi | tutti |
+| Statistiche | periodo a scelta (7, 30, 90 giorni, un anno) con confronto sul periodo precedente; visitatori, utilizzo, redazione, qualità dei dati; esportazione CSV | tutti |
+| Redattori | nome, ruolo, stato, ultimo accesso, decisioni e correzioni fatte; storia delle operazioni | admin |
+| Sistema | versione, migrazioni, database, cache | admin |
+| Luoghi, Traduzioni | PR 4 e 5 | tutti |
+
 
 - **Segnalazioni:** elenco a sinistra, dettaglio a destra; dopo una decisione si passa alla successiva. Per le segnature la carta d'archivio è già aperta accanto alla proposta.
 - Si riusano `ArchivioViewerModal`, `Tabs`, `Pagination` e `MappaLeaflet`.
@@ -317,9 +407,31 @@ Dopo la PR 2, così ogni correzione entra in `modifiche` con origine `migrazione
 - [ ] Accetta e applica per le segnalazioni `localizzazione`
 - [ ] **Verifica:** il punto spostato compare sulla mappa pubblica entro 30 secondi
 
-### PR 5. Traduzioni e stato
+### PR 5. Traduzioni
 - [ ] Etichette mancanti modificabili sul posto
-- [ ] Pagina di stato
+
+### PR 6. Ruoli e redattori
+
+Si può fare subito, prima delle PR 4 e 5.
+
+- [x] Migrazioni: `ruolo`, `ultimo_accesso`, `redattore` fra le entità del registro
+- [x] `requireAdmin`, rotte `/redattori`, comando `ruolo` in `db:redattore`
+- [x] Menu delle sezioni e scheda Redattori
+- [x] Permesso su `redattori` nella guida, §3.7
+- [x] **Verifica:** un base riceve 403 su ogni rotta degli admin; declassamenti incrociati lasciano un admin; il token vecchio riceve 401 dopo la rigenerazione; fra pubblicazione e migrazione il pannello continua a funzionare
+- [ ] Dopo la pubblicazione: `db:redattore -- ruolo <id> admin` per il primo admin
+
+### PR 7. Visite e utilizzo
+- [x] `statistiche_giorno`, `POST /api/visite`, invio dal sito
+- [x] Sezione Statistiche: visite, pagine, provenienze, ricerche e filtri, esportazioni; CSV
+- [ ] Visitatori stimati: codice pronto e spento. Per accenderli: informativa aggiornata e conferma sulla privacy, copia notturna del server senza le due tabelle, poi `VISITATORI_STIMATI=true` sui due siti
+- [x] **Verifica:** le visite ai due siti si sommano; nessun testo cercato nel database; con `/api/visite` guasta il sito funziona; il giorno dopo hash e chiave non ci sono più
+
+### PR 8. Redazione, qualità dei dati, sistema
+- [x] Segnalazioni in attesa, tempi ed esiti, correzioni nel tempo; per redattore solo agli admin
+- [x] Indicatori di qualità dei dati
+- [x] Sezione Sistema, con il pulsante per la cache
+- [x] **Verifica:** ogni numero coincide con una query di controllo su MySQL e TiDB
 
 I CSV di luoghi e traduzioni restano per le importazioni massive.
 
@@ -332,6 +444,9 @@ I CSV di luoghi e traduzioni restano per le importazioni massive.
 | Quote di TiDB Cloud: su Vercel `SHARED_STATE=mysql` scrive a ogni richiesta `/api` | Controllare i consumi prima e una settimana dopo la PR 1 |
 | Correzione di massa sbagliata (circa 2.200 età) | Backup provato prima del merge, valore atteso, registro prima/dopo (PR 2b) |
 | Errore di moderazione su dati pubblici | Valore atteso, registro e annullamento |
+| Token di un admin sottratto: si possono creare accessi | Token nuovo da un altro admin o da terminale; ogni accesso creato resta nel registro |
+| Statistiche gonfiate da invii falsi | Elenco chiuso di eventi, limite proprio; i numeri sono indicativi e il pannello lo dice |
+| Attività per redattore letta come controllo del lavoro | Solo agli admin e in totali; da comunicare ai redattori |
 
 ## 8. Registro delle modifiche
 
@@ -347,3 +462,5 @@ I CSV di luoghi e traduzioni restano per le importazioni massive.
 | 0.8 | 2026-12-27 | Pasquale Ruotolo | PR 2: accesso personale e moderazione; `INSERT` su `modifiche` anticipato (§4.5), `chiudi_copie` (§5.1) |
 | 0.9 | 2026-12-27 | Pasquale Ruotolo | Correzioni dal pannello e dal sito, anche dei membri; ogni dato segnalabile, email obbligatoria e immagine; rimosso l'inoltro email (§4.4, §5, PR 3) |
 | 0.10 | 2026-12-27 | Pasquale Ruotolo | PR 3: elenco **Dati modificati**; resta l'annullamento |
+| 0.11 | 2026-12-27 | Pasquale Ruotolo | Ruoli base e admin, gestione dei redattori (§4.7), statistiche (§4.8), PR 6–8; la pagina di stato passa alla PR 8 |
+| 0.12 | 2026-12-27 | Pasquale Ruotolo | PR 6, 7 e 8 realizzate; visitatori stimati spenti |

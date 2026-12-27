@@ -1,8 +1,10 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { fetchFuochi, fetchParentiData } from "../api/catastoService";
 import { userMessage } from "../api/client";
 import type { SearchParams } from "../features/catasto/lib/simple-filters";
+import { conta } from "../features/visite/conta";
+import { useContaRicerca } from "../features/visite/useContaRicerca";
 import { useLanguage, useT } from "../i18n/useT";
 import { useCatastoDataMessages as messages } from "./useCatastoData.messages";
 
@@ -35,6 +37,11 @@ export function useCatastoData(search: SearchParams) {
     queryFn: ({ signal }) => fetchFuochi(search, "table", page, TABLE_PAGE_SIZE, signal),
     placeholderData: keepPreviousData,
   });
+
+  useContaRicerca(search, stale ? undefined : queryResult?.pagination?.total);
+  useEffect(() => {
+    if (expandedId !== null) conta("scheda");
+  }, [expandedId]);
 
   const { data: parentiData = [], isLoading: loadingParenti } = useQuery({
     queryKey: ["parenti", lang, expandedId],

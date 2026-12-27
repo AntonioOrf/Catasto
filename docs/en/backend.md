@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-03` |
-| Version | 2.28 |
+| Version | 2.29 |
 | Date | 2026-12-27 |
 | Status | Approved |
 | Classification | Public |
@@ -153,6 +153,8 @@ The **`packages/shared`** package holds what frontend and backend must see in th
 | `index.ts` | Response types (`Fuoco`, `FilterOptions`, `CatastoStats`, …) |
 | `labels.ts` | English labels of fields and operators, `describeQuery` (human-readable description of a query, used by the preview and by exports) |
 | `segnalazioni.ts` | User report types and states (`TIPI_SEGNALAZIONE`; `TIPI_SEGNALAZIONE_FUOCO` for those of the household record) |
+| `redattori.ts` | Roles, list of editors and access history |
+| `statistiche.ts` | Closed list of the counted events, with the check on their values; statistics, data quality and system responses |
 | `segnatura.ts` | Parser for the *portata* (declaration) shelfmark (`ASFi, Catasto 81, c. 245r`) |
 
 ---
@@ -218,7 +220,8 @@ Economic values (*fortune* (property), credit, credit in the Monte, taxable asse
 | GET | `/api/mappa/luoghi` | public, 150 req/15 min | Map places with aggregates of the simple search |
 | POST | `/api/mappa/query` | public, 150 req/15 min | Map places for the advanced search |
 | POST | `/api/segnalazioni` | public, 5 req/hour | Submits a user report |
-| — | `/api/admin/*` | editors | Sign-in, moderation and cache (§ 6.4) |
+| — | `/api/admin/*` | editors | Sign-in, moderation, statistics; editors, system and cache for admins only (§ 6.4, § 6.7) |
+| `POST` | `/api/visite` | public | Visit counters, always `204` (§ 6.7) |
 
 Every read endpoint accepts `?lang=en` (including `POST /api/catasto/query`, in the query string): see [Translations](#7-translations-langen).
 
@@ -233,6 +236,7 @@ Every read endpoint accepts `?lang=en` (including `POST /api/catasto/query`, in 
 | `exportLimiter` | `GET /api/catasto/export`, `POST /api/catasto/query/export` | 20 requests / 15 min / IP |
 | `segnalazioneLimiter` | `POST /api/segnalazioni` | 5 / hour / IP, plus 10 / hour per IP hash stored in the DB |
 | `adminLimiter` | `/api/admin` | 100 **failed** requests / 15 min / IP |
+| `visite` | `POST /api/visite` | 200 submissions / 15 min / IP; beyond that it responds `204` and does not count |
 
 All limiters are created by `createLimiter` (`src/utils/rate-limit.ts`). With `SHARED_STATE` empty or `cache`, counters are kept in memory: they apply per process and reset on restart. With `SHARED_STATE=mysql` they live in the `rate_limit_hits` table (migration 005) and apply across all backend instances, with time computed by the database; if the database does not respond, the request goes through uncounted. Behind a proxy, set `TRUST_PROXY` (see [variables](#9-environment-variables)), otherwise all requests appear to come from the same IP.
 
@@ -683,12 +687,13 @@ Nobody is notified of a new report: the FormSubmit notifications and the Accept/
 
 ### 6.4 `/admin` panel and editors' API
 
-Each editor has a personal random token; the database (table `redattori`) stores only its SHA-256. Tokens are managed from the command line, with the full database user:
+Each editor has a personal random token; the database (table `redattori`) stores only its SHA-256. There are two roles: a `base` editor moderates, corrects the data and sees the statistics; an `admin` also manages access, system and cache. The first admin is appointed from the command line, with the full database user:
 
 ```bash
 npm run db:redattore -w catasto-backend -- aggiungi "Name Surname"  # add: shows the token only once
 npm run db:redattore -w catasto-backend -- elenco                   # list
 npm run db:redattore -w catasto-backend -- revoca 3                 # revoke: effective from the next request
+npm run db:redattore -w catasto-backend -- ruolo 3 admin            # role: admin or base
 ```
 
 The `/admin` page exchanges the token for a cookie `HttpOnly; Secure; SameSite=Strict; Path=/api/admin`, valid for 30 days. Because of `Secure`, the panel works only over HTTPS (and on `localhost`). Signing out deletes the cookie but does not invalidate the token: revoke a compromised token. Scripts use `Authorization: Bearer <token>`. Without a valid token the routes respond `401`.
@@ -701,7 +706,12 @@ The `/admin` page exchanges the token for a cookie `HttpOnly; Secure; SameSite=S
 | `GET /segnalazioni/:id/immagine` | attached image (§ 6.3); `404` if there is none |
 | `GET` · `PATCH /fuochi/:id` | raw values, option lists and previous changes of a household; correction (§ 6.6) |
 | `PATCH /segnalazioni/:id` | `{ "stato", "stato_atteso", "nota_interna"?, "chiudi_copie"? }` |
-| `POST /cache` | clears the caches (§ 4.15) |
+| `GET /statistiche?giorni=7\|30\|90\|365` · `GET /qualita` | statistics and completeness of the data (§ 6.7) |
+| `GET` · `POST /redattori` | *admin*: list with activity, last access and history; new editor (`{"nome", "ruolo"}`), with the token in the response |
+| `PATCH /redattori/:id` | *admin*: `nome` (name), `ruolo` (role), `attivo: false` (suspend) |
+| `POST /redattori/:id/token` | *admin*: new token, the previous one stops working; reactivates a suspended editor |
+| `GET /sistema` | *admin*: version, database, migrations, variables set or missing, never their values |
+| `POST /cache` | *admin*: clears the caches (§ 4.15) |
 
 ```bash
 # Accept report 57 and reject the identical copies still open
@@ -713,6 +723,7 @@ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/js
 - **`stato_atteso`** is the state read before deciding. If it has changed in the meantime the response is `409` and nothing is written.
 - **Copies.** Two reports are identical when type, subject, field and proposed value are the same, letter case included. With `chiudi_copie` the copies become `respinta` with the note "Copia della segnalazione #57", even if 57 is accepted: if they stayed accepted, withdrawing it would make a copy visible again.
 - **Log.** Each change of state adds a row to `modifiche` (state before and after, date, editor), in the same transaction. `ModificheModel` is the only code that writes to it, and the sites' limited user can only add rows. The origin `email` appears only in rows written when the links existed.
+- **Roles.** `requireAdmin` protects all admin routes together (`403`). An admin cannot change their own role or suspend themselves: since operations lock the rows of the active admins and check the author again, at least one always remains. Editors are never deleted; every operation on access is in the log with `entita = 'redattore'`, without the token.
 - **Personal data.** Email and IP hash are deleted 6 months after the decision (`decisa_at`). The check runs on every new report and when the list is opened.
 
 ### 6.5 Location reports
@@ -753,6 +764,16 @@ PATCH /api/admin/fuochi/1234
 - `motivo` (reason) is mandatory. After saving, the caches are cleared. Correcting does not change the state of the report: that is decided separately.
 
 `GET /api/admin/modifiche?q=&page=` lists the changes to households and members, 50 per page, most recent first. `q` searches the name, the reason and the editor, or by household number. List entries are returned as labels. `id_segnalazione` is `null` when the editor made the change on their own initiative; `redattore` is `null` for corrections made by a migration.
+
+### 6.7 Visits, statistics and data quality
+
+**Collection.** The site sends events with `sendBeacon` to `POST /api/visite`: a list of `{ "evento", "valore" }` (event, value), at most 50. The allowed events and values are in `packages/shared/src/statistiche.ts`; anything else is discarded. The searched text, names and the referring address are never recorded; only the referring domain is kept. Declared robots and Vercel previews do not count. The response is always `204`: an error in the counters does not affect the site.
+
+**Storage.** `statistiche_giorno` holds only totals per day (Rome time), event and value. Referring domains are at most 200 per day, then `altro` (other).
+
+**Estimated visitors**, off until `VISITATORI_STIMATI` is `true`. A hash of IP and browser with a random key of the day tells whether that visitor has already been seen today. Keys and hashes of past days are deleted at the first visit of the day and when the statistics are opened; the total remains. This is processing of personal data, so the privacy notice must describe it before it is turned on.
+
+**Reading.** `GET /api/admin/statistiche` compares the period with the previous one of equal length; work per editor (`per_redattore`) is there only for admins. `GET /api/admin/qualita` counts what is missing: *portata* shelfmarks, occupations, members, ages, positions, English labels.
 
 ---
 
@@ -869,6 +890,8 @@ Migration `026` corrects household 55915 (Montagna di Pistoia, Com. Piteglio, vo
 | `CORS_ORIGIN` | empty = all origins | Allowed origins, comma-separated |
 | `TRUST_PROXY` | not set | Number of reverse proxies in front of the backend (empty if the port is exposed directly, usually `1` behind a proxy, `1` on Vercel). Also accepts `true`/`false` or names such as `loopback`, but `true` trusts any `X-Forwarded-For`: use a number |
 | `SEGNALAZIONI_SALT` | to be set in production | Salt for the IP hash; without it, the per-IP report limit stored in the database does not work (§ 6.1) |
+| `VISITATORI_STIMATI` | — | `true` turns on the estimate of distinct visitors (§ 6.7) |
+| `COMMIT_SHA` | — | Version shown in the panel, written by the Docker image build. On Vercel `VERCEL_GIT_COMMIT_SHA` applies |
 | `EXPORT_MAX_ROWS` | `100000` | Maximum number of households in an export; above it, `400` with a message |
 | `FILTERS_CACHE_TTL` | `3600` | Lifetime in seconds of the filter options cache; `0` = no expiry. To clear it at once: `POST /api/admin/cache` |
 | `SHARED_STATE` | empty = `memory` | What goes through the database: `cache` cache invalidation (a single instance, but a database shared with another site), `mysql` rate limiting as well (several instances) (§4.3, §4.15). Any value other than `memory`/`cache`/`mysql` stops the startup |
@@ -1115,3 +1138,4 @@ The import is transactional and rejects the whole file if a row is inconsistent 
 | 2.26 | 2026-12-27 | Pasquale Ruotolo | Personal access for the editors, `/admin` panel and `/api/admin` routes, `modifiche` log, migrations `027`–`030` (§ 6.4); removed `ADMIN_TOKEN`, `GET`/`PATCH /api/segnalazioni` and `POST /api/filters/cache/invalidate` |
 | 2.27 | 2026-12-27 | Pasquale Ruotolo | FormSubmit notifications and moderation links removed, with their variables (§ 6.3, § 9); mandatory email, attached image and migration `031` (§ 6.1, § 6.3); every datum on the card can be reported; editors' corrections, `/api/admin/fuochi/:id` (§ 6.6); copies grouped in the list (§ 6.4); `/api/admin` outside `apiLimiter` (§ 4.3) |
 | 2.28 | 2026-12-27 | Pasquale Ruotolo | List of changes, `GET /api/admin/modifiche` (§ 6.6) |
+| 2.29 | 2026-12-27 | Pasquale Ruotolo | `base` and `admin` roles, management of editors (§ 6.4); visits, statistics, data quality and system status (§ 6.7); migrations `032`–`036`; `VISITATORI_STIMATI`, `COMMIT_SHA` (§ 9) |

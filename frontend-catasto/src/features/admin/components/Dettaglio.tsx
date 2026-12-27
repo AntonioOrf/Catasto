@@ -105,7 +105,7 @@ function Scheda({ s, onDecisa }: { s: SegnalazioneDettaglio; onDecisa: Dettaglio
   };
 
   return (
-    <article className={`p-4 sm:p-6 grid gap-6 lg:h-full ${carta ? "xl:grid-cols-[minmax(22rem,2fr)_3fr]" : ""}`}>
+    <article className={`p-4 sm:p-6 grid gap-6 lg:h-full ${carta ? "xl:grid-cols-[minmax(22rem,2fr)_3fr]" : "max-w-4xl"}`}>
       <div className="space-y-6 min-w-0">
         <header>
           <p className="text-sm text-text-accent">

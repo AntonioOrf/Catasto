@@ -96,12 +96,6 @@ export interface Segnalazione {
   created_at: string;
 }
 
-/** Chi modera dal pannello /admin. */
-export interface Redattore {
-  id: number;
-  nome: string;
-}
-
 /**
  * Riga dell'elenco del pannello. Le segnalazioni identiche ancora da decidere
  * stanno in una riga sola, la prima arrivata: `copie` conta le altre.

@@ -13,6 +13,7 @@ import type {
   SidebarItem,
   SuggestResponse,
 } from "@catasto/shared";
+import { conta } from "../features/visite/conta";
 import { buildParams, type SearchParams } from "../features/catasto/lib/simple-filters";
 
 /** "banco": la tabella con bocche ed età media, per il Banco di lavoro. */
@@ -116,7 +117,13 @@ export interface ExportRequest {
  * Export della ricerca corrente, tutte le pagine nello stesso ordine della
  * tabella: GET con i filtri semplici, POST con l'AST della ricerca avanzata.
  */
-export const downloadExport = (search: SearchParams, request: ExportRequest) => {
+export const downloadExport = async (search: SearchParams, request: ExportRequest) => {
+  const file = await scaricaExport(search, request);
+  conta("esportazione", request.format);
+  return file;
+};
+
+const scaricaExport = (search: SearchParams, request: ExportRequest) => {
   const fallback = translate(messages, "exportFailed");
   const fallbackName =
     request.format === "xlsx" ? "catasto1427.xlsx" : `catasto1427-${request.parenti ? "parenti" : "fuochi"}.csv`;

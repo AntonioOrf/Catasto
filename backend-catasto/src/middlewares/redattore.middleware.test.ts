@@ -6,7 +6,7 @@ import type { Server } from "node:http";
 vi.mock("../config/db.js", () => ({ default: {} }));
 
 const findByToken = vi.hoisted(() => vi.fn());
-vi.mock("../models/redattore.model.js", () => ({ RedattoreModel: { findByToken } }));
+vi.mock("../models/redattore.model.js", () => ({ RedattoreModel: { findByToken, segnaAccesso: async () => {} } }));
 
 const { default: adminRoutes } = await import("../routes/admin.routes.js");
 const { errorHandler } = await import("./error.middleware.js");
@@ -27,7 +27,7 @@ describe("accesso al pannello", () => {
   afterAll(() => server.close());
   beforeEach(() => {
     findByToken.mockReset();
-    findByToken.mockImplementation(async (t: string) => (t === "buono" ? { id: 3, nome: "Ada" } : null));
+    findByToken.mockImplementation(async (t: string) => (t === "buono" ? { id: 3, nome: "Ada", ruolo: "base" } : null));
   });
 
   const accedi = (body: unknown) =>
@@ -36,7 +36,7 @@ describe("accesso al pannello", () => {
   it("scambia il token con un cookie che JavaScript non legge e gli altri siti non mandano", async () => {
     const res = await accedi({ token: " buono " });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ data: { id: 3, nome: "Ada" } });
+    expect(await res.json()).toEqual({ data: { id: 3, nome: "Ada", ruolo: "base" } });
     expect(res.headers.get("cache-control")).toBe("no-store");
     const cookie = res.headers.get("set-cookie")!;
     expect(cookie).toMatch(/^catasto_redattore=buono;/);

@@ -32,6 +32,9 @@ FROM node:20-alpine
 # viene reso obbligatorio (entrambi i controlli leggono NODE_ENV).
 ENV NODE_ENV=production
 ENV PORT=3005
+# Commit pubblicato, mostrato nel pannello (docker build --build-arg COMMIT_SHA=...)
+ARG COMMIT_SHA=
+ENV COMMIT_SHA=$COMMIT_SHA
 # Cartella da cui il backend serve il frontend
 ENV STATIC_DIR=/app/frontend-catasto/dist
 

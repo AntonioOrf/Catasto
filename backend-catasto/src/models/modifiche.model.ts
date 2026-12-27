@@ -6,7 +6,7 @@ export interface Autore {
 }
 
 export interface Modifica {
-  entita: "fuoco" | "parente" | "luogo" | "traduzione" | "segnalazione";
+  entita: "fuoco" | "parente" | "luogo" | "traduzione" | "segnalazione" | "redattore";
   chiave: string | number;
   etichetta?: string | null;
   campo: string;

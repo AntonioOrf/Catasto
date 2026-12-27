@@ -6,7 +6,7 @@
 |---|---|
 | Identifier | `CAT-DOC-01` |
 | Title | Installation and deployment of the Florentine Catasto of 1427/30 portal |
-| Version | 2.11 |
+| Version | 2.12 |
 | Date | 2026-12-27 |
 | Status | Approved |
 | Classification | Public |
@@ -144,6 +144,7 @@ Variables to set in `.env` (the example file comments all of them):
 | `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | yes | TiDB credentials, the same as on Vercel |
 | `DB_PORT`, `DB_SSL` | no | default `4000` and `true`, the TiDB Cloud values |
 | `SEGNALAZIONI_SALT` | yes | long random string, the same as on Vercel; without it, the per-IP limit on user reports does not work and an error appears in the logs |
+| `VISITATORI_STIMATI` | no | `true` turns on the visitor estimate, only after updating the privacy notice; off by default |
 | `TRUST_PROXY` | depends | empty if port 1427 is exposed directly; `1` if a reverse proxy sits in front and the port cannot be reached without going through it. Use a number (`true` would make the IP spoofable) |
 | `MIGRATE_ON_START` | no | default `true`; `false` with the limited user of §3.7 |
 | `SHARED_STATE` | no | default `cache`: cache invalidation also reaches Vercel; `mysql` only with several replicas |
@@ -207,26 +208,31 @@ GRANT INSERT, DELETE ON <database>.segnalazione_immagini   TO '<prefisso>.catast
 GRANT UPDATE ON <database>.fuochi                          TO '<prefisso>.catasto_app'@'%';
 GRANT UPDATE ON <database>.parenti                         TO '<prefisso>.catasto_app'@'%';
 GRANT INSERT ON <database>.modifiche                       TO '<prefix>.catasto_app'@'%';
+GRANT INSERT, UPDATE ON <database>.redattori               TO '<prefix>.catasto_app'@'%';
+GRANT INSERT, UPDATE ON <database>.statistiche_giorno      TO '<prefix>.catasto_app'@'%';
+GRANT INSERT, UPDATE, DELETE ON <database>.visitatori_giorno TO '<prefix>.catasto_app'@'%';
+GRANT INSERT, UPDATE, DELETE ON <database>.visitatori_sale TO '<prefix>.catasto_app'@'%';
 ```
 
 Then change `DB_USER` and `DB_PASSWORD` on Vercel and in the server's `.env`, which also needs `MIGRATE_ON_START=false`: with this user the runner cannot create `schema_migrations` and the container would not start. Scripts that write (`db:import-*`, `db:redattore`) need the full user.
 
-`modifiche` exists from migration 027 onwards: without its permission, accepting or rejecting a report fails. `segnalazione_immagini` exists since 031: its privilege is also needed to decide a report without an image. `UPDATE` on `fuochi` and `parenti` is needed by **Modifica i dati** (edit the data).
+`modifiche` exists from migration 027 onwards: without its permission, accepting or rejecting a report fails. `segnalazione_immagini` exists since 031: its privilege is also needed to decide a report without an image. `UPDATE` on `fuochi` and `parenti` is needed by **Modifica i dati** (edit the data); `INSERT` and `UPDATE` on `redattori` by the management of access from the panel. `statistiche_giorno` exists since 035 and the two visitor tables since 036: without their privileges the site works but does not count visits.
 
 **Access to the `/admin` panel.** From your own computer, with `backend-catasto/.env` pointing at the sites' database and the full user:
 
 ```bash
 npm run db:redattore -w catasto-backend -- aggiungi "Name Surname"
+npm run db:redattore -w catasto-backend -- ruolo 3 admin
 ```
 
-The token is shown only at that moment; deliver it confidentially. `elenco` lists the editors, `revoca <id>` closes one access. It applies to both sites, because the database is the same; HTTPS is required ([Backend and API](backend.md), §6.4).
+The token is shown only at that moment; deliver it confidentially. `elenco` lists the editors with id and role, `revoca <id>` closes one access. The terminal is needed to appoint the first admin, who then manages the others from the **Redattori** (editors) section of the panel. It applies to both sites, because the database is the same; HTTPS is required ([Backend and API](backend.md), §6.4).
 
 ### 3.8 Backing up the database
 
 The contributed data (user reports and shelfmarks) exist only in TiDB: take a copy regularly. From the folder that contains `.env`, with the `mysql:8.0` client, over TLS with certificate verification:
 
 ```bash
-docker run --rm --env-file .env mysql:8.0 sh -c 'mysqldump -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" -p"$DB_PASSWORD" --ssl-mode=VERIFY_IDENTITY --ssl-ca=/etc/pki/tls/certs/ca-bundle.crt --skip-lock-tables --skip-add-locks --no-tablespaces --set-gtid-purged=OFF --column-statistics=0 --skip-routines --skip-triggers --default-character-set=utf8mb4 "$DB_NAME"' > dump-tidb-$(date +%F).sql
+docker run --rm --env-file .env mysql:8.0 sh -c 'mysqldump -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" -p"$DB_PASSWORD" --ssl-mode=VERIFY_IDENTITY --ssl-ca=/etc/pki/tls/certs/ca-bundle.crt --skip-lock-tables --skip-add-locks --no-tablespaces --set-gtid-purged=OFF --column-statistics=0 --skip-routines --skip-triggers --ignore-table="$DB_NAME.visitatori_giorno" --ignore-table="$DB_NAME.visitatori_sale" --default-character-set=utf8mb4 "$DB_NAME"' > dump-tidb-$(date +%F).sql
 ```
 
 The file must end with `-- Dump completed`. Do not add `--single-transaction`: TiDB Cloud rejects it (`SAVEPOINT sp does not exist`). Each table is still consistent in itself. TiDB-specific comments (`/*T![...] */`) are ignored by MySQL, so the dump can also be imported into a MySQL 8, to start again if TiDB is unavailable or for development. It contains personal data: in development, remove them after the import with
@@ -287,6 +293,7 @@ The function does not import the backend sources: the frontend's `npm run build`
 | `TRUST_PROXY` | `1` |
 | `SHARED_STATE` | `mysql`: rate limiting and cache invalidation shared by all function instances (needs migration 005) |
 | `SEGNALAZIONI_SALT` | the same as on the Docker server, because the database is shared |
+| `VISITATORI_STIMATI` | optional, the same as on the Docker server |
 | `DB_CONNECTION_LIMIT` | optional; default 5 connections per function instance |
 
 The function region is set in `vercel.json`: `fra1` (Frankfurt), close to the TiDB cluster. If the cluster moves to another region, change this too: each request runs several queries, and each one pays for the distance.
@@ -389,3 +396,4 @@ npm run db:migrate -w catasto-backend
 | 2.9 | 2026-12-27 | Pasquale Ruotolo | TiDB backup without `--single-transaction`, which TiDB Cloud rejects (§3.8) |
 | 2.10 | 2026-12-27 | Pasquale Ruotolo | Access to the `/admin` panel and permission on `modifiche` (§3.7); `ADMIN_TOKEN` removed (§2.3, §3, §4, §6.1) |
 | 2.11 | 2026-12-27 | Pasquale Ruotolo | FormSubmit and moderation link variables removed (§2.3, §3, §4, §6.1); privileges on `segnalazione_immagini`, `fuochi` and `parenti` (§3.7) |
+| 2.12 | 2026-12-27 | Pasquale Ruotolo | First admin and privileges for editors and statistics (§3.7); copy without the visitor tables (§3.8); `VISITATORI_STIMATI` (§3.2, §4) |

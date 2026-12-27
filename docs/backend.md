@@ -5,7 +5,7 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-03` |
-| Versione | 2.28 |
+| Versione | 2.29 |
 | Data | 2026-12-27 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -71,6 +71,8 @@ backend-catasto/
 │   ├── 025_nomi_tagliati_brunellesco.sql # Brunellesco, tagliato a 10 lettere in tre fuochi (§ 8.2)
 │   ├── 026_nome_giovanni_antellini.sql # Giovanni Antellini, trascritto Rutellini (§ 8.3)
 │   ├── 027_redattori_modifiche.sql # accessi della redazione e registro delle modifiche (§ 6.4)
+│   ├── 032–034                # ruolo e ultimo accesso dei redattori, operazioni sugli accessi nel registro (§ 6.4)
+│   ├── 035–036                # contatori delle visite e visitatori stimati (§ 6.7)
 │   ├── 028_segnalazioni_nota_interna.sql # nota della redazione
 │   ├── 029_segnalazioni_decisa_at.sql # data della decisione
 │   └── 030_segnalazioni_decisa_at_storico.sql # data delle decisioni già prese
@@ -137,7 +139,7 @@ backend-catasto/
     ├── views/moderazione.page.ts  # pagine HTML di conferma/esito della moderazione
     └── scripts/
         ├── migrate.ts             # runner delle migrazioni (con lock MySQL fra istanze)
-        ├── redattore.ts           # accessi al pannello: aggiungi, elenco, revoca
+        ├── redattore.ts           # accessi al pannello: aggiungi, elenco, revoca, ruolo
         ├── export-traduzioni.ts   # CSV dei valori di lookup senza traduzione
         ├── import-traduzioni.ts   # import del CSV compilato dalla redazione
         ├── export-luoghi.ts       # CSV dei luoghi (id_registrazione) con il numero di fuochi
@@ -158,6 +160,8 @@ Il pacchetto **`packages/shared`** contiene ciò che frontend e backend devono v
 | `index.ts` | Tipi delle risposte (`Fuoco`, `FilterOptions`, `CatastoStats`, …) |
 | `labels.ts` | Etichette inglesi di campi e operatori, `describeQuery` (descrizione leggibile di una query, usata dall'anteprima e dagli export) |
 | `segnalazioni.ts` | Tipi e stati delle segnalazioni, risposte di `/api/admin` (`TIPI_SEGNALAZIONE`; `TIPI_SEGNALAZIONE_FUOCO` per quelli della scheda del fuoco) |
+| `redattori.ts` | Ruoli, elenco dei redattori e storia degli accessi |
+| `statistiche.ts` | Elenco chiuso degli eventi contati, con il controllo sui valori; risposte di statistiche, qualità dei dati e sistema |
 | `segnatura.ts` | Parser della segnatura della portata (`ASFi, Catasto 81, c. 245r`) |
 
 ---
@@ -223,7 +227,8 @@ I valori economici (fortune, credito, credito ai Monti, imponibile, deduzioni) s
 | GET | `/api/mappa/luoghi` | pubblico, 150 req/15 min | Luoghi della mappa con gli aggregati della ricerca semplice |
 | POST | `/api/mappa/query` | pubblico, 150 req/15 min | Luoghi della mappa sulla ricerca avanzata |
 | POST | `/api/segnalazioni` | pubblico, 5 req/ora | Invia una segnalazione |
-| — | `/api/admin/*` | redazione | Accesso, moderazione e cache (§ 6.4) |
+| — | `/api/admin/*` | redazione | Accesso, moderazione, statistiche; redattori, sistema e cache solo per gli admin (§ 6.4, § 6.7) |
+| `POST` | `/api/visite` | pubblica | Contatori delle visite, sempre `204` (§ 6.7) |
 
 Tutti gli endpoint di lettura accettano `?lang=en` (anche `POST /api/catasto/query`, nella query string): vedi [Traduzioni](#7-traduzioni-langen).
 
@@ -231,13 +236,14 @@ Tutti gli endpoint di lettura accettano `?lang=en` (anche `POST /api/catasto/que
 
 | Limiter | Ambito | Soglia |
 |---|---|---|
-| `apiLimiter` | tutto `/api` tranne `/api/admin`, che il pannello aperto rilegge ogni 10 secondi | 300 richieste / 15 min / IP |
+| `apiLimiter` | tutto `/api` tranne `/api/admin`, che il pannello aperto rilegge ogni 10 secondi, e `/api/visite` | 300 richieste / 15 min / IP |
 | manifest | `/api/catasto/manifest/:id` | 30 richieste / 15 min / IP |
 | `statsLimiter` | `GET /api/catasto/stats`, `POST /api/catasto/query/stats` | 150 richieste / 15 min / IP |
 | `mappaLimiter` | `GET /api/mappa/luoghi`, `POST /api/mappa/query` | 150 richieste / 15 min / IP |
 | `exportLimiter` | `GET /api/catasto/export`, `POST /api/catasto/query/export` | 20 richieste / 15 min / IP |
 | `segnalazioneLimiter` | `POST /api/segnalazioni` | 5 / ora / IP, più 10 / ora per hash IP salvato nel DB |
 | `adminLimiter` | `/api/admin` | 100 richieste **fallite** / 15 min / IP |
+| `visite` | `POST /api/visite` | 200 invii / 15 min / IP; oltre, risponde `204` e non conta |
 
 Tutti i limiter sono creati da `createLimiter` (`src/utils/rate-limit.ts`). Con `SHARED_STATE` vuota o `cache` i contatori sono in memoria: valgono per processo e si azzerano al riavvio. Con `SHARED_STATE=mysql` stanno nella tabella `rate_limit_hits` (migrazione 005) e valgono per tutte le istanze del backend, con l'orario calcolato dal database; se il database non risponde la richiesta passa senza conteggio. Dietro un proxy impostare `TRUST_PROXY` (vedi [variabili](#9-variabili-dambiente)), altrimenti tutte le richieste risultano dallo stesso IP.
 
@@ -685,12 +691,13 @@ Nessuno viene avvisato di una segnalazione nuova: le notifiche via FormSubmit e 
 
 ### 6.4 Pannello `/admin` e API della redazione
 
-Ogni persona della redazione ha un proprio token casuale; nel database (tabella `redattori`) c'è solo lo SHA-256. Si gestisce da riga di comando, con l'utente completo del database:
+Ogni persona della redazione ha un proprio token casuale; nel database (tabella `redattori`) c'è solo lo SHA-256. Ci sono due ruoli: un redattore `base` modera, corregge i dati e vede le statistiche; un `admin` gestisce anche accessi, sistema e cache. Il primo admin si nomina da riga di comando, con l'utente completo del database:
 
 ```bash
 npm run db:redattore -w catasto-backend -- aggiungi "Nome Cognome"  # mostra il token una volta sola
 npm run db:redattore -w catasto-backend -- elenco
 npm run db:redattore -w catasto-backend -- revoca 3                 # vale dalla richiesta successiva
+npm run db:redattore -w catasto-backend -- ruolo 3 admin            # o base
 ```
 
 La pagina `/admin` scambia il token con un cookie `HttpOnly; Secure; SameSite=Strict; Path=/api/admin`, valido 30 giorni. Con `Secure` il pannello funziona solo in HTTPS (e su `localhost`). Uscire cancella il cookie ma non invalida il token: se è compromesso va revocato. Dagli script si usa `Authorization: Bearer <token>`. Senza un token valido le rotte rispondono `401`.
@@ -703,7 +710,12 @@ La pagina `/admin` scambia il token con un cookie `HttpOnly; Secure; SameSite=St
 | `GET /segnalazioni/:id/immagine` | immagine allegata (§ 6.3); `404` se non c'è |
 | `GET` · `PATCH /fuochi/:id` | valori grezzi, liste di voci e modifiche precedenti di un fuoco; correzione (§ 6.6) |
 | `PATCH /segnalazioni/:id` | `{ "stato", "stato_atteso", "nota_interna"?, "chiudi_copie"? }` |
-| `POST /cache` | svuota le cache (§ 4.15) |
+| `GET /statistiche?giorni=7\|30\|90\|365` · `GET /qualita` | statistiche e completezza dei dati (§ 6.7) |
+| `GET` · `POST /redattori` | *admin*: elenco con attività, ultimo accesso e storia; nuovo redattore (`{"nome", "ruolo"}`), con il token nella risposta |
+| `PATCH /redattori/:id` | *admin*: `nome`, `ruolo`, `attivo: false` |
+| `POST /redattori/:id/token` | *admin*: token nuovo, il precedente smette di valere; riattiva un sospeso |
+| `GET /sistema` | *admin*: versione, database, migrazioni, variabili impostate o mancanti, mai i valori |
+| `POST /cache` | *admin*: svuota le cache (§ 4.15) |
 
 ```bash
 # Accetta la segnalazione 57 e respinge le copie identiche ancora aperte
@@ -715,6 +727,7 @@ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/js
 - **`stato_atteso`** è lo stato letto prima di decidere. Se nel frattempo è cambiato la risposta è `409` e non si scrive nulla.
 - **Copie.** Sono identiche due segnalazioni con lo stesso tipo, oggetto, campo e valore proposto, maiuscole comprese. Con `chiudi_copie` diventano `respinta` con la nota «Copia della segnalazione #57», anche se la 57 è accettata: se restassero accettate, ritirarla farebbe tornare visibile una copia.
 - **Registro.** Ogni cambio di stato aggiunge una riga a `modifiche` (stato prima e dopo, data, redattore), nella stessa transazione. `ModificheModel` è l'unico punto che ci scrive, e l'utente limitato dei siti può solo aggiungere righe. L'origine `email` compare solo nelle righe scritte quando esistevano i link.
+- **Ruoli.** `requireAdmin` protegge in blocco le rotte degli admin (`403`). Un admin non cambia il proprio ruolo e non si sospende: siccome le operazioni bloccano le righe degli admin attivi e ricontrollano l'autore, ne resta sempre almeno uno. I redattori non si cancellano; ogni operazione sugli accessi è nel registro con `entita = 'redattore'`, senza token.
 - **Dati personali.** Email e hash dell'IP si cancellano 6 mesi dopo la decisione (`decisa_at`). Il controllo gira a ogni nuova segnalazione e all'apertura dell'elenco.
 
 ### 6.5 Segnalazioni di localizzazione
@@ -755,6 +768,16 @@ PATCH /api/admin/fuochi/1234
 - `motivo` è obbligatorio. Dopo il salvataggio si svuotano le cache. Correggere non cambia lo stato della segnalazione: si decide a parte.
 
 `GET /api/admin/modifiche?q=&page=` elenca le modifiche di fuochi e membri, 50 per pagina, le più recenti prima. `q` cerca nel nome, nel motivo e nel redattore, o per numero del fuoco. Le voci a elenco arrivano come etichette. `id_segnalazione` è `null` se il redattore ha modificato di sua iniziativa; `redattore` è `null` per le correzioni fatte con una migrazione.
+
+### 6.7 Visite, statistiche e qualità dei dati
+
+**Raccolta.** Il sito manda gli eventi con `sendBeacon` a `POST /api/visite`: un elenco di `{ "evento", "valore" }`, al massimo 50. Eventi e valori ammessi stanno in `packages/shared/src/statistiche.ts`; il resto si scarta. Non si registrano mai il testo cercato, i nomi o l'indirizzo di provenienza, di cui resta il dominio. Robot dichiarati e anteprime di Vercel non contano. La risposta è sempre `204`: un errore dei contatori non tocca il sito.
+
+**Conservazione.** `statistiche_giorno` tiene solo i totali per giorno (fuso di Roma), evento e valore. I domini di provenienza sono al massimo 200 al giorno, poi `altro`.
+
+**Visitatori stimati**, spenti finché `VISITATORI_STIMATI` non vale `true`. Un hash di IP e browser con una chiave casuale del giorno dice se quel visitatore si è già visto oggi. Chiave e hash dei giorni passati si cancellano alla prima visita del giorno e all'apertura delle statistiche; resta il totale. È un trattamento di dati personali, quindi va descritto nell'informativa prima di accenderlo.
+
+**Lettura.** `GET /api/admin/statistiche` confronta il periodo con quello precedente, lungo uguale; il lavoro diviso per redattore (`per_redattore`) c'è solo per gli admin. `GET /api/admin/qualita` conta che cosa manca: portate, mestieri, membri, età, posizioni, etichette inglesi.
 
 ---
 
@@ -871,6 +894,8 @@ La migrazione `026` corregge il fuoco 55915 (Montagna di Pistoia, Com. Piteglio,
 | `CORS_ORIGIN` | vuota = tutte le origini | Origini ammesse, separate da virgola |
 | `TRUST_PROXY` | non impostata | Numero di reverse proxy davanti al backend (vuota se la porta è esposta direttamente, di solito `1` dietro un proxy, `1` su Vercel). Accetta anche `true`/`false` o nomi come `loopback`, ma `true` fa fidare di qualunque `X-Forwarded-For`: usare un numero |
 | `SEGNALAZIONI_SALT` | da impostare in produzione | Salt dell'hash degli IP; senza, il limite di segnalazioni per IP salvato nel database non funziona (§ 6.1) |
+| `VISITATORI_STIMATI` | — | `true` accende la stima dei visitatori diversi (§ 6.7) |
+| `COMMIT_SHA` | — | Versione mostrata nel pannello; la scrive la build dell'immagine Docker. Su Vercel vale `VERCEL_GIT_COMMIT_SHA` |
 | `EXPORT_MAX_ROWS` | `100000` | Numero massimo di fuochi di un export; oltre, `400` con un messaggio |
 | `FILTERS_CACHE_TTL` | `3600` | Durata in secondi della cache delle opzioni dei filtri; `0` = senza scadenza. Per svuotarla subito: `POST /api/admin/cache` |
 | `SHARED_STATE` | vuota = `memory` | Che cosa passa dal database: `cache` l'invalidazione delle cache (una sola istanza, ma database comune a un altro sito), `mysql` anche i rate limit (più istanze) (§4.3, §4.15). Un valore diverso da `memory`/`cache`/`mysql` blocca l'avvio |
@@ -892,7 +917,7 @@ Esempio completo per la produzione, con valori fittizi: [`.env.prod.example`](..
 | `npm start` | avvia `dist/server.js` |
 | `npm run db:migrate` | migrazioni da sorgente (`tsx`) |
 | `npm run db:migrate:prod` | migrazioni dalla build |
-| `npm run db:redattore -- aggiungi "Nome" \| elenco \| revoca <id>` | accessi al pannello `/admin` (§ 6.4) |
+| `npm run db:redattore -- aggiungi "Nome" \| elenco \| revoca <id> \| ruolo <id> admin\|base` | accessi al pannello `/admin` (§ 6.4) |
 | `npm run db:export-traduzioni [-- file.csv]` | CSV dei valori di lookup senza traduzione inglese |
 | `npm run db:import-traduzioni -- file.csv` | importa il CSV compilato in `traduzioni_lookup` |
 | `npm run db:export-luoghi [-- file.csv]` | CSV dei luoghi (`id_registrazione`) con nomi non uniti, codici originali della fonte, numero di fuochi e avvisi sulle anomalie (§ 11.1), per la localizzazione sulla mappa |
@@ -1118,3 +1143,4 @@ L'import è transazionale e rifiuta il file intero se una riga è incoerente (ce
 | 2.26 | 2026-12-27 | Pasquale Ruotolo | Accesso personale della redazione, pannello `/admin` e rotte `/api/admin`, registro `modifiche`, migrazioni `027`–`030` (§ 6.4); rimossi `ADMIN_TOKEN`, `GET`/`PATCH /api/segnalazioni` e `POST /api/filters/cache/invalidate` |
 | 2.27 | 2026-12-27 | Pasquale Ruotolo | Rimossi notifiche FormSubmit e link di moderazione, con le loro variabili (§ 6.3, § 9); email obbligatoria, immagine allegata e migrazione `031` (§ 6.1, § 6.3); ogni dato della scheda è segnalabile; correzioni della redazione, `/api/admin/fuochi/:id` (§ 6.6); copie raggruppate nell'elenco (§ 6.4); `/api/admin` fuori da `apiLimiter` (§ 4.3) |
 | 2.28 | 2026-12-27 | Pasquale Ruotolo | Elenco delle modifiche, `GET /api/admin/modifiche` (§ 6.6) |
+| 2.29 | 2026-12-27 | Pasquale Ruotolo | Ruoli `base` e `admin`, gestione dei redattori (§ 6.4); visite, statistiche, qualità dei dati e stato del sistema (§ 6.7); migrazioni `032`–`036`; `VISITATORI_STIMATI`, `COMMIT_SHA` (§ 9) |

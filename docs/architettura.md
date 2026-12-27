@@ -5,7 +5,7 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-02` |
-| Versione | 2.5 |
+| Versione | 2.6 |
 | Data | 2026-12-27 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -171,10 +171,18 @@ erDiagram
         varchar nome
         char token_hash "SHA-256"
         tinyint attivo
+        enum ruolo "base | admin"
+        timestamp ultimo_accesso
+    }
+    statistiche_giorno {
+        date giorno PK
+        varchar evento PK
+        varchar valore PK
+        int totale
     }
     modifiche {
         int id PK
-        enum entita "segnalazione | fuoco | parente | luogo"
+        enum entita "segnalazione | fuoco | parente | luogo | redattore"
         varchar chiave
         varchar campo
         text valore_prima
@@ -238,7 +246,7 @@ flowchart LR
 - **SQL**: tutti i valori sono parametrizzati; colonne, join e ordinamenti provengono da whitelist.
 - **Input**: validazione zod, body JSON max 64 kB (600 kB solo per l'invio di una segnalazione, che può portare un'immagine: deve essere un JPEG), limiti sui valori della ricerca (lunghezza, numero di id, profondità dell'AST).
 - **Abuso**: rate limit per IP su tutta l'API, sul manifest e sulle segnalazioni; honeypot nel modulo; IP salvati solo come hash con salt.
-- **Moderazione**: un token personale per redattore, revocabile, salvato solo come hash; cookie `HttpOnly; Secure; SameSite=Strict`; ogni decisione resta nel registro `modifiche` con il suo autore.
+- **Moderazione**: due ruoli, `base` e `admin`; un token personale per redattore, revocabile, salvato solo come hash; cookie `HttpOnly; Secure; SameSite=Strict`; ogni decisione resta nel registro `modifiche` con il suo autore.
 - **Header**: helmet sul backend, CSP restrittiva e `frame-ancestors 'none'` sul frontend; container con utente non privilegiato.
 
 ---
@@ -262,3 +270,4 @@ flowchart LR
 | 2.3 | 2026-12-27 | Pasquale Ruotolo | Database unico su TiDB, comune a Docker e Vercel (§2.1, §4.2) |
 | 2.4 | 2026-12-27 | Pasquale Ruotolo | Accesso personale della redazione e registro delle modifiche (tabelle `redattori` e `modifiche`) |
 | 2.5 | 2026-12-27 | Pasquale Ruotolo | Tolto l'inoltro email delle segnalazioni (§2.1, §4.3); tabella `segnalazione_immagini` |
+| 2.6 | 2026-12-27 | Pasquale Ruotolo | Ruoli dei redattori; tabelle delle statistiche |
