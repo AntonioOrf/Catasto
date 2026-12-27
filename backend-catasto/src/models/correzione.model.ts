@@ -71,6 +71,28 @@ const comeGrezzo = (campo: string, valore: unknown): Grezzo => {
   return Number.isNaN(n) ? String(valore) : n;
 };
 
+/** `chiave` è un testo: il fuoco è la parte prima della barra. */
+const DA_MODIFICHE = `FROM modifiche m
+       LEFT JOIN redattori r ON r.id = m.id_redattore
+       LEFT JOIN fuochi f ON f.ID_Fuochi = CAST(SUBSTRING_INDEX(m.chiave, '/', 1) AS UNSIGNED)`;
+const SELECT_MODIFICHE = `SELECT m.id, m.entita, m.chiave, m.etichetta, m.campo, m.valore_prima, m.valore_dopo, m.motivo,
+              m.id_segnalazione, m.created_at, r.nome AS redattore, f.Nome_Fuoco AS nome_fuoco
+       ${DA_MODIFICHE}`;
+
+const modificaDaRiga = (r: any): ModificaDato => {
+  const campo = r.entita === "parente" ? campoParente(Number(r.chiave.split("/")[1]), r.campo) : r.campo;
+  return {
+    id: r.id,
+    campo,
+    prima: comeGrezzo(campo, r.valore_prima),
+    dopo: comeGrezzo(campo, r.valore_dopo),
+    motivo: r.motivo,
+    redattore: r.redattore,
+    id_segnalazione: r.id_segnalazione,
+    created_at: r.created_at,
+  };
+};
+
 export class CorrezioneModel {
   /** Con `blocca` le righe restano ferme fino alla fine della transazione. */
   static async leggi(
@@ -138,24 +160,41 @@ export class CorrezioneModel {
   /** Le modifiche del fuoco e della sua famiglia, le più recenti prima. */
   static async storico(db: Db, idFuoco: number): Promise<ModificaDato[]> {
     const [righe]: any = await db.query(
-      `SELECT m.id, m.entita, m.chiave, m.campo, m.valore_prima, m.valore_dopo, m.motivo, r.nome AS redattore, m.created_at
-       FROM modifiche m LEFT JOIN redattori r ON r.id = m.id_redattore
+      `${SELECT_MODIFICHE}
        WHERE (m.entita = 'fuoco' AND m.chiave = ?) OR (m.entita = 'parente' AND m.chiave LIKE ?)
        ORDER BY m.created_at DESC, m.id DESC`,
       [String(idFuoco), `${idFuoco}/%`],
     );
-    return righe.map((r: any) => {
-      const campo = r.entita === "parente" ? campoParente(Number(r.chiave.split("/")[1]), r.campo) : r.campo;
-      return {
-        id: r.id,
-        campo,
-        prima: comeGrezzo(campo, r.valore_prima),
-        dopo: comeGrezzo(campo, r.valore_dopo),
-        motivo: r.motivo,
-        redattore: r.redattore,
-        created_at: r.created_at,
-      };
-    });
+    return righe.map(modificaDaRiga);
+  }
+
+  /** Le modifiche di tutti i fuochi, le più recenti prima; `q` cerca per nome, motivo, redattore o numero del fuoco. */
+  static async modifiche(
+    db: Db,
+    q: string | undefined,
+    limit: number,
+    offset: number,
+  ): Promise<{ righe: (ModificaDato & { id_fuoco: number; nome_fuoco: string | null })[]; total: number }> {
+    let where = "WHERE m.entita IN ('fuoco', 'parente')";
+    const params: string[] = [];
+    if (q) {
+      const like = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
+      where += " AND (f.Nome_Fuoco LIKE ? OR m.etichetta LIKE ? OR m.motivo LIKE ? OR r.nome LIKE ?";
+      params.push(like, like, like, like);
+      if (/^\d{1,10}$/.test(q)) {
+        where += " OR m.chiave = ? OR m.chiave LIKE ?";
+        params.push(q, `${q}/%`);
+      }
+      where += ")";
+    }
+    const [[righe], [[{ total }]]]: any = await Promise.all([
+      db.query(`${SELECT_MODIFICHE} ${where} ORDER BY m.created_at DESC, m.id DESC LIMIT ? OFFSET ?`, [...params, limit, offset]),
+      db.query(`SELECT COUNT(*) AS total ${DA_MODIFICHE} ${where}`, params),
+    ]);
+    return {
+      righe: righe.map((r: any) => ({ ...modificaDaRiga(r), id_fuoco: Number(r.chiave.split("/")[0]), nome_fuoco: r.nome_fuoco ?? r.etichetta })),
+      total: Number(total),
+    };
   }
 
   static registro = chiaveRegistro;

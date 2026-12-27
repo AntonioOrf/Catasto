@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tansta
 import type {
   CorrezioneInput,
   FuocoCorreggibile,
+  ModificheElenco,
   Redattore,
   SegnalazioneDecisione,
   SegnalazioneDettaglio,
@@ -164,5 +165,18 @@ export function useCorreggiFuoco(id: number) {
     // Il dato compare in tabella, mappa, statistiche e pannello: si rilegge tutto ciò che è a schermo,
     // tranne il modulo, che dopo un conflitto deve tenere il valore letto all'apertura.
     onSuccess: () => client.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "admin-fuoco" }),
+  });
+}
+
+/** Le modifiche ai dati, le più recenti prima; anche queste si aggiornano da sole. */
+export function useModifiche({ q, page }: { q: string; page: number }) {
+  const client = useQueryClient();
+  const query = new URLSearchParams({ q, page: String(page) });
+  return useQuery({
+    queryKey: ["admin-modifiche", q, page],
+    queryFn: () => conAccesso(client, richiesta<ModificheElenco>(`/modifiche?${query}`, "Impossibile caricare le modifiche")),
+    placeholderData: (precedente) => precedente,
+    refetchInterval: AGGIORNAMENTO_MS,
+    retry: false,
   });
 }

@@ -10,7 +10,10 @@ import {
   campoParente,
   etichettaCampo,
   etichettaDato,
+  conSigla,
   leggiCampoParente,
+  siglaCampo,
+  soloCifre,
   valoreCampo,
   type Fuoco,
   type TipoSegnalazione,
@@ -101,6 +104,14 @@ export default function SegnalazioneModal({
   const dialogRef = useRef<HTMLDivElement>(null);
   useModal(isOpen, onClose, dialogRef);
 
+  // Volume e foglio: sigla fissa e solo cifre, così la proposta non si presta a equivoci.
+  const sigla = tipo === "dato_errato" ? siglaCampo(campo) : null;
+  const prefisso = tipo === "segnatura" && !altroFondo ? SEGNATURA_PREFISSO : sigla;
+  const scegliCampo = (nuovo: string) => {
+    setCampo(nuovo);
+    if (siglaCampo(nuovo)) setValoreProposto(soloCifre);
+  };
+
   const valoreAttuale = tipo === "dato_errato" ? valoreCampo(row, campo, parenti) : "";
 
   if (!isOpen) return null;
@@ -190,7 +201,10 @@ export default function SegnalazioneModal({
                       name="segn-tipo"
                       value={tipoOption}
                       checked={tipo === tipoOption}
-                      onChange={() => setTipo(tipoOption)}
+                      onChange={() => {
+                        setTipo(tipoOption);
+                        if (tipoOption === "dato_errato") scegliCampo(campo);
+                      }}
                       className="sr-only peer"
                     />
                     <span className="flex h-full items-center justify-center text-center rounded-ui border border-border-base bg-bg-main px-2 py-2 text-xs font-semibold text-text-main transition-colors hover:bg-item-hover peer-checked:bg-primary peer-checked:border-primary peer-checked:text-on-primary peer-focus-visible:ring-2 peer-focus-visible:ring-primary/60">
@@ -229,7 +243,7 @@ export default function SegnalazioneModal({
                   <select
                     id="segn-campo"
                     value={campo}
-                    onChange={(e) => setCampo(e.target.value)}
+                    onChange={(e) => scegliCampo(e.target.value)}
                     className={inputClasses}
                   >
                     {membro
@@ -248,7 +262,7 @@ export default function SegnalazioneModal({
                 <div>
                   <span className={labelClasses}>{t("currentValue")}</span>
                   <p className="text-sm text-text-main bg-bg-main border border-dashed border-border-base rounded-ui px-3 py-2">
-                    {valoreAttuale || <span className="italic text-text-accent">{t("empty")}</span>}
+                    {conSigla(campo, valoreAttuale) || <span className="italic text-text-accent">{t("empty")}</span>}
                   </p>
                 </div>
               </>
@@ -259,16 +273,17 @@ export default function SegnalazioneModal({
                 {tipo === "segnatura" ? t("correctSegnatura") : t("correctValueOptional")}
               </label>
               <div className="flex items-stretch">
-                {tipo === "segnatura" && !altroFondo && (
+                {prefisso && (
                   <span className="flex items-center whitespace-nowrap rounded-l-ui border border-r-0 border-border-base bg-bg-sidebar px-3 text-sm text-text-accent">
-                    {SEGNATURA_PREFISSO}
+                    {prefisso}
                   </span>
                 )}
                 <input
                   id="segn-valore"
                   type="text"
                   value={valoreProposto}
-                  onChange={(e) => setValoreProposto(e.target.value)}
+                  inputMode={sigla ? "numeric" : undefined}
+                  onChange={(e) => setValoreProposto(sigla ? soloCifre(e.target.value) : e.target.value)}
                   // Il prefisso del fondo viene anteposto all'invio: conta nel limite del backend.
                   maxLength={
                     tipo === "segnatura" && !altroFondo
@@ -283,7 +298,7 @@ export default function SegnalazioneModal({
                         ? t("fullSegnaturaPlaceholder")
                         : t("volumeFolioPlaceholder")
                   }
-                  className={`${inputClasses} ${tipo === "segnatura" && !altroFondo ? "rounded-l-none" : ""}`}
+                  className={`${inputClasses} ${prefisso ? "rounded-l-none" : ""}`}
                 />
               </div>
               {tipo === "segnatura" && (

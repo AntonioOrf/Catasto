@@ -37,7 +37,7 @@ export default function Tabs<K extends string>({ idPrefix, label, tabs, selected
   };
 
   return (
-    <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className="flex gap-1">
+    <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className="flex flex-wrap gap-x-1">
       {tabs.map(({ key, label: tabLabel }) => {
         const active = key === selected;
         const ids = tabIds(idPrefix, key);

@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-05` |
-| Version | 2.4 |
+| Version | 2.5 |
 | Date | 2026-12-27 |
 | Status | Approved |
 | Classification | Public |
@@ -320,7 +320,7 @@ sequenceDiagram
 - *4a. Several identical reports*: the list counts them and a single decision closes them all.
 - *4b. Somebody else has already decided*: the panel says so and does not overwrite.
 - *5a. The proposal is wrong*: state `respinta`; the editors can write to the reporter, whose email is in the detail.
-- *5b. Correction without a report*: a logged-in editor finds **Modifica i dati** on the household card of the site too.
+- *5b. Correction without a report*: a logged-in editor finds **Modifica i dati** on the household card of the site too. In **Dati modificati** (changed data) the correction is marked **Modifica a mano** (changed by hand).
 
 ```mermaid
 stateDiagram-v2
@@ -447,3 +447,4 @@ flowchart LR
 | 2.2 | 2026-12-27 | Pasquale Ruotolo | UC-8: re-importing the dump applies to development only |
 | 2.3 | 2026-12-27 | Pasquale Ruotolo | UC-5 and UC-6: moderation from the `/admin` panel; UC-8: without `ADMIN_TOKEN` |
 | 2.4 | 2026-12-27 | Pasquale Ruotolo | UC-5 from the panel, without links in emails; UC-6: correction from the panel or the site; UC-4: mandatory email and photo |
+| 2.5 | 2026-12-27 | Pasquale Ruotolo | UC-6: **Dati modificati** list |

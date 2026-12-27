@@ -2,7 +2,7 @@ import "./env.js";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { Fuoco, FuocoCorreggibile, Parenti } from "@catasto/shared";
+import type { Fuoco, FuocoCorreggibile, ModificheElenco, Parenti } from "@catasto/shared";
 import pool from "../../src/config/db.js";
 import { RedattoreModel } from "../../src/models/redattore.model.js";
 import { SegnalazioneService } from "../../src/services/segnalazione.service.js";
@@ -80,6 +80,28 @@ describe("correzione di un fuoco", () => {
     expect(fuochi[0]).toMatchObject({ nome: "GIOVANNI TONIO", mestiere: "Speziale" });
     const parenti = (await (await fetch(`${api}/parenti/${ID}`)).json()) as Parenti[];
     expect(parenti.map((p) => [p.n, p.eta])).toEqual([[1, 45], [3, 7]]);
+  });
+
+  it("l'elenco delle modifiche dice chi, che cosa e se è partita da una segnalazione o fatta a mano", async () => {
+    expect((await correggi([{ campo: "deduzioni", prima: 40, dopo: 41 }], { motivo: "Riletto" })).status).toBe(200);
+    const elenco = async (q: string) =>
+      (await (
+        await fetch(`${api}/admin/modifiche?q=${encodeURIComponent(q)}`, { headers: { Authorization: `Bearer ${token}` } })
+      ).json()) as ModificheElenco;
+
+    const { data, pagination } = await elenco(String(ID));
+    expect(pagination.total).toBe(4);
+    expect(data[0]).toMatchObject({
+      id_fuoco: ID, nome_fuoco: "GIOVANNI TONIO", campo: "deduzioni", prima: "40", dopo: "41", motivo: "Riletto", redattore: "Dina", id_segnalazione: null,
+    });
+    expect(data.find((m) => m.campo === "mestiere")).toMatchObject({ prima: "Lanaiolo", dopo: "Speziale", id_segnalazione: expect.any(Number) });
+    expect(data.find((m) => m.campo === "parente.3.eta")).toMatchObject({ id_fuoco: ID, prima: null, dopo: "7" });
+
+    expect((await elenco("riletto")).data).toHaveLength(1);
+    expect((await elenco("100%")).data).toHaveLength(0);
+    // Le correzioni fatte con le migrazioni non hanno un redattore.
+    expect((await elenco("BRUNELLESC")).data.every((m) => m.redattore === null)).toBe(true);
+    expect((await fetch(`${api}/admin/modifiche`)).status).toBe(401);
   });
 
   it("se il valore è cambiato nel frattempo, anche solo di maiuscole: 409 e nessuna scrittura", async () => {

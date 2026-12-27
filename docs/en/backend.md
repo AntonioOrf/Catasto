@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-03` |
-| Version | 2.27 |
+| Version | 2.28 |
 | Date | 2026-12-27 |
 | Status | Approved |
 | Classification | Public |
@@ -752,6 +752,8 @@ PATCH /api/admin/fuochi/1234
 - **Log.** Each changed datum is a row of `modifiche` with values, reason, editor and report, if any. The household has `entita = 'fuoco'` and key `1234`, a member `entita = 'parente'` and key `1234/3`.
 - `motivo` (reason) is mandatory. After saving, the caches are cleared. Correcting does not change the state of the report: that is decided separately.
 
+`GET /api/admin/modifiche?q=&page=` lists the changes to households and members, 50 per page, most recent first. `q` searches the name, the reason and the editor, or by household number. List entries are returned as labels. `id_segnalazione` is `null` when the editor made the change on their own initiative; `redattore` is `null` for corrections made by a migration.
+
 ---
 
 ## 7. Translations (`lang=en`)
@@ -1112,3 +1114,4 @@ The import is transactional and rejects the whole file if a row is inconsistent 
 | 2.25 | 2026-12-27 | Pasquale Ruotolo | `MIGRATE_ON_START` (§ 9); household list paginated before the joins |
 | 2.26 | 2026-12-27 | Pasquale Ruotolo | Personal access for the editors, `/admin` panel and `/api/admin` routes, `modifiche` log, migrations `027`–`030` (§ 6.4); removed `ADMIN_TOKEN`, `GET`/`PATCH /api/segnalazioni` and `POST /api/filters/cache/invalidate` |
 | 2.27 | 2026-12-27 | Pasquale Ruotolo | FormSubmit notifications and moderation links removed, with their variables (§ 6.3, § 9); mandatory email, attached image and migration `031` (§ 6.1, § 6.3); every datum on the card can be reported; editors' corrections, `/api/admin/fuochi/:id` (§ 6.6); copies grouped in the list (§ 6.4); `/api/admin` outside `apiLimiter` (§ 4.3) |
+| 2.28 | 2026-12-27 | Pasquale Ruotolo | List of changes, `GET /api/admin/modifiche` (§ 6.6) |

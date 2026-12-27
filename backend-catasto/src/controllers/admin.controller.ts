@@ -103,6 +103,11 @@ export const AdminController = {
     res.json({ data: await CorrezioneService.leggi(id) });
   },
 
+  async elencoModifiche(req: Request, res: Response) {
+    const { q, page } = elencoSchema.parse(req.query);
+    res.json(await CorrezioneService.modifiche(q, page, PER_PAGINA));
+  },
+
   // Con più istanze l'invalidazione arriva anche alle altre, entro
   // SYNC_INTERVAL_MS: vedi cache-sync.service.ts.
   async svuotaCache(_req: Request, res: Response) {

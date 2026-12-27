@@ -48,6 +48,16 @@ describe("SegnalazioneModal", () => {
     expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ campo: "componenti", valore_attuale: "2" }));
   });
 
+  it("di volume e foglio si propone solo il numero, con la sigla già scritta", () => {
+    scrivi(/Valore corretto/, "carta 13v");
+    scrivi(/Campo errato/, "foglio");
+    expect(screen.getByLabelText(/Valore corretto/)).toHaveProperty("value", "13");
+    expect(screen.getByText("c.")).toBeTruthy();
+    scrivi(/Valore corretto/, "c. 14r");
+    invia();
+    expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ campo: "foglio", valore_proposto: "14" }));
+  });
+
   it("allega l'immagine compressa, e si può togliere", async () => {
     comprimi.mockResolvedValue("data:image/jpeg;base64,QUJD");
     const allega = async () => {

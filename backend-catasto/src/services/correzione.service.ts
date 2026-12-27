@@ -2,10 +2,12 @@ import pool from "../config/db.js";
 import {
   etichettaCampo,
   leggiCampoParente,
+  listaDelCampo,
   tipoCorreggibile,
   type CorrezioneInput,
   type FuocoCorreggibile,
   type Grezzo,
+  type ModificheElenco,
 } from "@catasto/shared";
 import { CorrezioneModel } from "../models/correzione.model.js";
 import { ModificheModel, type Autore } from "../models/modifiche.model.js";
@@ -53,6 +55,24 @@ export class CorrezioneService {
     ]);
     if (!riga) throw new HttpError(404, `Fuoco ${idFuoco} non trovato`);
     return { id: idFuoco, nome: String(riga.valori.nome ?? ""), ...riga, liste, storico };
+  }
+
+  /** Le modifiche fatte ai dati, con le voci a elenco già tradotte in etichette. */
+  static async modifiche(q: string | undefined, page: number, limit: number): Promise<ModificheElenco> {
+    const { righe, total } = await CorrezioneModel.modifiche(pool, q, limit, (page - 1) * limit);
+    const conVoci = righe.some((m) => tipoCorreggibile(m.campo) === "voce");
+    const liste = conVoci ? await CorrezioneModel.liste(pool) : {};
+    const leggibile = (campo: string, v: Grezzo): string | null =>
+      comeTesto(tipoCorreggibile(campo) === "voce" ? (liste[listaDelCampo(campo)]?.find((x) => x.id === v)?.label ?? v) : v);
+    return {
+      data: righe.map((m) => ({
+        ...m,
+        nome_fuoco: m.nome_fuoco ?? "",
+        prima: leggibile(m.campo, m.prima),
+        dopo: leggibile(m.campo, m.dopo),
+      })),
+      pagination: { total, page, limit, totalPages: Math.ceil(total / limit) },
+    };
   }
 
   /** Tutte le modifiche o nessuna, ognuna nel registro con il suo autore. */

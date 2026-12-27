@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import {
+  conSigla,
   etichettaCampo,
   isDaModerare,
   SEGNALAZIONE_LIMITS,
@@ -45,7 +46,7 @@ export default function Dettaglio({ id, onDecisa }: DettaglioProps) {
 function valoreAttuale(s: SegnalazioneDettaglio): string | null {
   if (s.tipo === "segnatura") return s.fuoco?.segnatura_portata || "nessuna";
   if (s.tipo === "localizzazione") return s.posizione_attuale;
-  if (s.tipo === "dato_errato" && s.campo) return valoreCampo(s.fuoco, s.campo, s.parenti) || "vuoto";
+  if (s.tipo === "dato_errato" && s.campo) return conSigla(s.campo, valoreCampo(s.fuoco, s.campo, s.parenti)) || "vuoto";
   return null;
 }
 
@@ -138,7 +139,7 @@ function Scheda({ s, onDecisa }: { s: SegnalazioneDettaglio; onDecisa: Dettaglio
           )}
           {s.valore_proposto && (
             <Riga nome="Proposta">
-              <strong className="text-lg font-semibold">{s.valore_proposto}</strong>
+              <strong className="text-lg font-semibold">{conSigla(s.campo, s.valore_proposto)}</strong>
             </Riga>
           )}
           {s.note && <Riga nome="Note di chi segnala">{s.note}</Riga>}

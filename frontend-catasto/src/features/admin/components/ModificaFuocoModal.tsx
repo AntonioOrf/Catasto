@@ -3,11 +3,14 @@ import { X } from "lucide-react";
 import {
   CAMPI_CORREGGIBILI,
   campoParente,
+  conSigla,
   DATI_PARENTE,
   etichettaCampo,
   etichettaDato,
   listaDelCampo,
   MOTIVO_MAX,
+  siglaCampo,
+  soloCifre,
   tipoCorreggibile,
   type FuocoCorreggibile,
   type Grezzo,
@@ -17,7 +20,7 @@ import Spinner from "../../../components/common/Spinner";
 import { useModal } from "../../../hooks/useModal";
 import { useCorreggiFuoco, useFuocoCorreggibile } from "../api";
 import { campo as stileCampo, etichetta, pulsantePieno, pulsanteVuoto } from "../stili";
-import { giornoEOra } from "../testi";
+import { giornoEOra, provenienza } from "../testi";
 
 export interface SegnalazioneDaCorreggere {
   id: number;
@@ -33,19 +36,23 @@ interface Props {
 
 const inTesto = (valore: Grezzo): string => (valore === null ? "" : String(valore));
 
-/** Ciò che si scrive nel modulo come valore da salvare; un numero malformato resta testo e lo rifiuta il server. */
+/** Ciò che si scrive nel modulo come valore da salvare. */
 function daTesto(campo: string, testo: string): Grezzo {
   if (tipoCorreggibile(campo) === "testo") return testo;
-  const pulito = testo.trim();
-  if (pulito === "") return null;
-  return /^\d+$/.test(pulito) ? Number(pulito) : pulito;
+  return testo === "" ? null : Number(testo);
 }
 
 /** La proposta di chi segnala, se il modulo sa rappresentarla. */
 function daProposta(dati: FuocoCorreggibile, s?: SegnalazioneDaCorreggere): Record<string, string> {
   const proposta = s?.valore_proposto?.trim();
   if (!s?.campo || !proposta || !Object.hasOwn(dati.valori, s.campo)) return {};
-  if (tipoCorreggibile(s.campo) !== "voce") return { [s.campo]: proposta };
+  const tipo = tipoCorreggibile(s.campo);
+  if (tipo === "testo") return { [s.campo]: proposta };
+  if (tipo === "intero") {
+    // «c. 12» vale 12; una proposta come «12v» o «circa 40» la legge il redattore, qui non si indovina.
+    const numero = /^(?:(?:vol|v|c|f)\.\s*)?(\d+)$/i.exec(proposta)?.[1];
+    return numero ? { [s.campo]: numero } : {};
+  }
   const voce = dati.liste[listaDelCampo(s.campo)]?.find((v) => v.label.toLowerCase() === proposta.toLowerCase());
   return voce ? { [s.campo]: String(voce.id) } : {};
 }
@@ -157,12 +164,14 @@ function Modulo({ dati, segnalazione, onModificato, onAnnulla, onSalvato }: Modu
 
   const leggibile = (campo: string, v: Grezzo): string => {
     if (v === null) return "vuoto";
-    if (tipoCorreggibile(campo) !== "voce") return String(v);
+    if (tipoCorreggibile(campo) !== "voce") return conSigla(campo, String(v));
     return dati.liste[listaDelCampo(campo)]?.find((x) => x.id === v)?.label ?? String(v);
   };
 
   const ingresso = (campo: string, nome: string) => {
     const id = `modifica-${campo}`;
+    const intero = tipoCorreggibile(campo) === "intero";
+    const sigla = siglaCampo(campo);
     const testo = bozze[campo] ?? inTesto(dati.valori[campo]);
     const stile = `${stileCampo} ${cambiato(campo) ? "border-gold ring-1 ring-gold" : ""}`;
     return (
@@ -180,15 +189,22 @@ function Modulo({ dati, segnalazione, onModificato, onAnnulla, onSalvato }: Modu
             ))}
           </select>
         ) : (
-          <input
-            id={id}
-            type="text"
-            inputMode={tipoCorreggibile(campo) === "intero" ? "numeric" : undefined}
-            maxLength={255}
-            value={testo}
-            onChange={(e) => scrivi(campo, e.target.value)}
-            className={stile}
-          />
+          <div className="flex items-stretch">
+            {sigla && (
+              <span className="flex items-center rounded-l-ui border border-r-0 border-border-strong bg-bg-sidebar px-3 text-sm text-text-accent">
+                {sigla}
+              </span>
+            )}
+            <input
+              id={id}
+              type="text"
+              inputMode={intero ? "numeric" : undefined}
+              maxLength={intero ? 10 : 255}
+              value={testo}
+              onChange={(e) => scrivi(campo, intero ? soloCifre(e.target.value) : e.target.value)}
+              className={`${stile} ${sigla ? "rounded-l-none" : ""}`}
+            />
+          </div>
         )}
       </div>
     );
@@ -201,7 +217,7 @@ function Modulo({ dati, segnalazione, onModificato, onAnnulla, onSalvato }: Modu
           <p className="text-sm">
             Segnalazione #{segnalazione.id}
             {segnalazione.campo && `, ${etichettaCampo(segnalazione.campo)}`}: propone{" "}
-            <strong className="font-semibold">{segnalazione.valore_proposto}</strong>
+            <strong className="font-semibold">{conSigla(segnalazione.campo, segnalazione.valore_proposto)}</strong>
           </p>
         )}
 
@@ -243,7 +259,7 @@ function Modulo({ dati, segnalazione, onModificato, onAnnulla, onSalvato }: Modu
                 <li key={m.id}>
                   {etichettaCampo(m.campo)}: {leggibile(m.campo, m.prima)} → <strong className="font-semibold">{leggibile(m.campo, m.dopo)}</strong>
                   <span className="block text-text-accent">
-                    {[m.redattore ?? "Correzione del sito", giornoEOra(m.created_at), m.motivo].filter(Boolean).join(" · ")}
+                    {[provenienza(m), m.redattore, giornoEOra(m.created_at), m.motivo].filter(Boolean).join(" · ")}
                   </span>
                 </li>
               ))}
