@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-05` |
-| Version | 2.3 |
+| Version | 2.4 |
 | Date | 2026-12-27 |
 | Status | Approved |
 | Classification | Public |
@@ -36,7 +36,7 @@ This document is for the editorial team, developers, system administrators and i
 | [UC-2](#4-uc-2--explore-a-quarter-by-wealth) | Explore a quarter by wealth | Student |
 | [UC-3](#5-uc-3--build-save-and-share-a-compound-query) | Build, save and share a compound query | Demographer |
 | [UC-4](#6-uc-4--contribute-the-portata-shelfmark) | Contribute the *portata* shelfmark | Anonymous user |
-| [UC-5](#7-uc-5--moderate-a-user-report-from-the-email) | Moderate a user report from the email | Editorial team |
+| [UC-5](#7-uc-5--moderate-a-user-report-from-the-panel) | Moderate a user report from the panel | Editorial team |
 | [UC-6](#8-uc-6--report-and-correct-a-wrong-datum) | Report and correct a wrong datum | User + Editorial team |
 | [UC-7](#9-uc-7--extract-data-through-the-api-for-an-analysis) | Extract data through the API for an analysis | Researcher (script) |
 | [UC-8](#10-uc-8--install-and-update-the-portal) | Install and update the portal | System administrator |
@@ -63,7 +63,7 @@ flowchart LR
       UC3([UC-3 Compound query,<br/>saved and shared])
       UC4([UC-4 Contribute the shelfmark])
       UC6([UC-6 Report a wrong datum])
-      UC5([UC-5 Moderate from the email])
+      UC5([UC-5 Moderate from the panel])
       UC7([UC-7 Extract data through the API])
       UC8([UC-8 Install and update])
       V([Open the IIIF viewer])
@@ -72,7 +72,6 @@ flowchart LR
     subgraph Esterni["External services"]
       direction TB
       ICAR[[Portale Archivi Nazionali]]
-      FS[[FormSubmit]]
     end
 
     S --> UC1
@@ -88,7 +87,6 @@ flowchart LR
     UC4 -. extend .-> V
     UC5 -. enable .-> V
     V --- ICAR
-    UC5 --- FS
 ```
 
 ---
@@ -259,17 +257,17 @@ sequenceDiagram
 
 **Preconditions**: the household record does not yet have a published *portata*.
 
-**Provenance**: the proposed shelfmark is a **contributed datum**; it is neither published nor cited as certain until the editorial team has verified it ([UC-5](#7-uc-5--moderate-a-user-report-from-the-email)).
+**Provenance**: the proposed shelfmark is a **contributed datum**; it is neither published nor cited as certain until the editorial team has verified it ([UC-5](#7-uc-5--moderate-a-user-report-from-the-panel)).
 
 **Main flow**
 
 1. In the opened row, click **Segnatura della portata non nota — contribuisci** (*portata* shelfmark unknown — contribute) (or **Segnala segnatura**, report shelfmark, in the viewer).
 2. The form opens on the type **Segnatura della portata** (*portata* shelfmark), with the prefix `ASFi, Catasto` already shown.
-3. Type `81, c. 245r`, optionally a note and one's own email.
+3. Type `81, c. 245r` and one's own email, optionally a note and a photo of the document.
 4. Submit: `POST /api/segnalazioni` with `{"id_fuoco":1234,"tipo":"segnatura","valore_proposto":"ASFi, Catasto 81, c. 245r",…}`.
 5. The backend checks that the household exists, saves the user report as `nuova` (IP only as a hash) and answers `201`.
 6. The user sees the confirmation: the shelfmark will be published after editorial verification.
-7. The notification to the editorial team starts in the background ([UC-5](#7-uc-5--moderate-a-user-report-from-the-email)).
+7. The report appears in the editors' panel ([UC-5](#7-uc-5--moderate-a-user-report-from-the-panel)).
 
 > The value `ASFi, Catasto 81, c. 245r` is the form the portal stores and displays. Citations in the documentation use the normalised form of the [standard (§5.3)](../standard-documentale.md#53-segnature--shelfmarks): `ASFi, Catasto, 81, c. 245r`.
 
@@ -281,57 +279,27 @@ sequenceDiagram
 
 ---
 
-## 7. UC-5 — Moderate a user report from the email
+## 7. UC-5 — Moderate a user report from the panel
 
-**Actor**: editorial team · **Goal**: accept or reject a user report without logging into a panel.
+**Actor**: editorial team · **Goal**: accept or reject a user report.
 
-**Preconditions**: `FORMSUBMIT_EMAIL` and `MODERAZIONE_SECRET` configured; FormSubmit form activated.
+**Preconditions**: a personal editor access ([Installation](installation.md), §3.7). Nothing announces new reports: the panel has to be opened from time to time.
 
 **Main flow**
 
-1. The email "Segnalazione #57" (user report #57) arrives with type, household (name, volume, folio, place), proposed value, notes, the reporter's email (set as *reply-to*) and two links: **Accetta** (accept) and **Respingi** (reject).
-2. The editor clicks **Accetta**: a confirmation page opens with the data of the proposal. **Nothing has changed yet.**
-3. The editor checks the shelfmark (for instance on the folio in the viewer) and presses **Accetta la segnatura** (accept the shelfmark).
-4. The backend verifies the token (signature, action, expiry), locks the row, sets the status to `accettata` and publishes the shelfmark in `fuoco_segnature`.
-5. From then on the household record shows **Portata — ASFi, Catasto 81, c. 245r**; if that volume is digitised, the panel opens the viewer on the folio of the *portata*.
+1. The editor opens `/admin`: the list shows the new reports, most recent first.
+2. The editor opens #57, which shows the household, value on the site, proposal, notes, the reporter's email and image, and next to them the archival folio.
+3. The editor checks the shelfmark on the folio and presses **Accetta e pubblica** (accept and publish).
+4. The backend locks the row, sets the state to `accettata`, publishes the shelfmark in `fuoco_segnature` and deletes the image.
+5. The household card shows **Portata — ASFi, Catasto 81, c. 245r**; if that volume is digitised, the box opens the viewer on the folio of the *portata*.
 
 **Variants**
 
-- *2a. Link expired* (after 14 days): `410`; the decision is taken in the `/admin` panel.
-- *2b. User report already decided* (for instance by another editor): the page says so and does not show the button; a POST answers `409`.
-- *3a. Reject*: status `respinta`, nothing is published.
-- *4a. Type `dato_errato` or `altro`*: only the status changes; the correction must be made on the datum ([UC-6](#8-uc-6--report-and-correct-a-wrong-datum)).
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant API as Backend
-    participant FS as FormSubmit
-    actor R as Editor
-    participant DB as MySQL
-    actor U as Visitor
-
-    API--)FS: user report #57 + signed links (14 days)
-    FS--)R: email
-    R->>API: GET /api/segnalazioni/moderazione?t=57.accettata.<exp>.<hmac>
-    API->>API: verify(token)
-    API->>DB: SELECT user report 57
-    API-->>R: confirmation page (no change)
-    R->>API: POST /api/segnalazioni/moderazione (t=…)
-    API->>API: verify(token)
-    API->>DB: BEGIN · SELECT … FOR UPDATE
-    alt status nuova / in_esame
-        API->>DB: UPDATE stato = accettata
-        API->>DB: UPSERT fuoco_segnature
-        API->>DB: COMMIT
-        API-->>R: "Segnatura accettata e pubblicata"
-    else already decided
-        API->>DB: ROLLBACK
-        API-->>R: 409
-    end
-    U->>API: GET /api/catasto?…
-    API-->>U: segnatura_portata + codice_archivio_portata
-```
+- *1a. Two editors working at once*: list and detail refresh on their own every 10 seconds.
+- *2a. Several identical reports*: they are a single row. The detail says why they are identical and when each one arrived; one decision closes them all.
+- *3a. Reject*: state `respinta`, nothing is published.
+- *4a. Someone else has just decided*: `409`, the panel says so and does not overwrite.
+- *4b. Type `dato_errato` or `altro`*: accepting changes only the state; the datum is corrected with **Modifica i dati** (edit the data) ([UC-6](#8-uc-6--report-and-correct-a-wrong-datum)).
 
 ---
 
@@ -344,20 +312,21 @@ sequenceDiagram
 1. While comparing the folio ([UC-1](#3-uc-1--find-a-head-of-household-and-check-them-on-the-folio)), the user notices that the transcribed taxable assets are 120 but the folio reads 210.
 2. Click **Segnala un errore** (report an error), choose **Campo errato = Imponibile** (wrong field = taxable assets); the form shows the published value (120) and the user types **Valore corretto = 210** (correct value), with a note citing the folio.
 3. `POST /api/segnalazioni` with `{"tipo":"dato_errato","campo":"imponibile","valore_attuale":"120","valore_proposto":"210",…}` → `201`.
-4. The editorial team receives the email, opens the report in the `/admin` panel and puts it under review. The panel shows the value published now, the proposed one and the folio of the *campione*.
-5. Once the folio has been checked, the editors correct the datum in the database (manual operation) and set the user report to `accettata`.
+4. The editorial team opens the report in the `/admin` panel and puts it under review. The panel shows the value published now, the proposed one and the folio of the *campione*.
+5. Once the folio has been checked, the editor presses **Modifica i dati** (edit the data): the form starts from the proposed value. The editor gives the reason and saves; the site shows the new value at once and the change stays in the log with its author. Then the report is set to `accettata`.
 
 **Variants**
 
 - *4a. Several identical reports*: the list counts them and a single decision closes them all.
 - *4b. Somebody else has already decided*: the panel says so and does not overwrite.
-- *5a. The proposal is wrong*: status `respinta`; if the user left an email address, the editorial team can reply directly (reply-to).
+- *5a. The proposal is wrong*: state `respinta`; the editors can write to the reporter, whose email is in the detail.
+- *5b. Correction without a report*: a logged-in editor finds **Modifica i dati** on the household card of the site too.
 
 ```mermaid
 stateDiagram-v2
     [*] --> nuova: user submits
     nuova --> in_esame: editorial team takes it on
-    in_esame --> accettata: datum corrected by hand in the DB
+    in_esame --> accettata: datum corrected from the panel
     in_esame --> respinta: proposal not confirmed by the folio
     nuova --> respinta: spam / duplicate
 ```
@@ -428,13 +397,13 @@ done
 
 ### 10.1 First installation
 
-1. Copy `docker-compose.yml` to the server and create `.env` from `.env.prod.example` (MySQL password, `SEGNALAZIONI_SALT`, `MODERAZIONE_SECRET`, `FORMSUBMIT_*`, `CORS_ORIGIN`).
+1. Copy `docker-compose.yml` to the server and create `.env` from `.env.prod.example` (MySQL password, `SEGNALAZIONI_SALT`, `CORS_ORIGIN`).
 2. Put the dump in `init/Catasto.sql`.
 3. `docker compose up -d`: MySQL imports the dump on first start (this can take several minutes); the backend starts once the DB is healthy.
 4. The backend applies the migrations by itself at startup: `docker compose logs app` shows the lines `✅ 001_segnalazioni.sql`.
 5. Check: `curl http://127.0.0.1:1427/health` → `{"status":"ok","db":"up"}`; the site answers on `:1427`.
 6. Configure the TLS terminator (reverse proxy or CDN) in front of port 1427.
-7. Send a test user report and confirm the FormSubmit activation email.
+7. Send a test user report and find it in the `/admin` panel.
 
 ### 10.2 Update
 
@@ -477,3 +446,4 @@ flowchart LR
 | 2.1 | 2026-11-01 | Pasquale Ruotolo | UC-8 updated to the single Docker image (`app` service) |
 | 2.2 | 2026-12-27 | Pasquale Ruotolo | UC-8: re-importing the dump applies to development only |
 | 2.3 | 2026-12-27 | Pasquale Ruotolo | UC-5 and UC-6: moderation from the `/admin` panel; UC-8: without `ADMIN_TOKEN` |
+| 2.4 | 2026-12-27 | Pasquale Ruotolo | UC-5 from the panel, without links in emails; UC-6: correction from the panel or the site; UC-4: mandatory email and photo |

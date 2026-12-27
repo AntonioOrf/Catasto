@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-06` |
-| Version | 2.0 |
+| Version | 2.1 |
 | Date | 2026-10-29 |
 | Status | Approved |
 | Classification | Internal |
@@ -172,7 +172,7 @@ The recursive zod schema does not limit depth: the check on the 5-level limit ha
 ## 5. Other observations
 
 - **Security**
-  - The Accept/Reject links go through FormSubmit: anyone with access to the editorial team's mailbox can moderate for 14 days. This is a project choice, now documented.
+  - The Accept/Reject links went through FormSubmit: anyone with access to the editorial team's mailbox could moderate for 14 days (closed in December 2026: links and notifications removed, moderation only from the panel).
   - `docker.yml` triggered manually can publish `:latest` from any branch without going through CI.
 - **Cache** (closed in October 2026): filter options never expired (`common.model.ts:58-68`); after re-importing the dump the backend had to be restarted.
 - **Unused code**
@@ -216,3 +216,4 @@ Closure of the open items (issue #38).
 |---|---|---|---|
 | 1.x | — | — | Earlier versions, no change log |
 | 2.0 | 2026-10-29 | Pasquale Ruotolo | Rewritten according to CAT-DOC-00 and translated into English |
+| 2.1 | 2026-12-27 | Pasquale Ruotolo | Finding on the moderation links closed (§5) |

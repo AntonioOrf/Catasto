@@ -5,7 +5,7 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-04` |
-| Versione | 2.17 |
+| Versione | 2.18 |
 | Data | 2026-12-27 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -276,14 +276,14 @@ flowchart LR
 
 | Tipo | Campi | Note |
 |---|---|---|
-| **Dato errato** | campo errato (obbligatorio), valore corretto | il valore attuale viene allegato automaticamente |
+| **Dato errato** | a chi si riferisce (il fuoco o un membro della famiglia), campo errato (obbligatorio), valore corretto | ogni dato della scheda è segnalabile, compresa la composizione della famiglia; il valore attuale viene allegato automaticamente |
 | **Segnatura della portata** | segnatura (obbligatoria) | prefisso implicito `ASFi, Catasto`; casella "altro fondo" per toglierlo |
 | **Altro** | valore proposto o note | |
-| *tutti* | note (max 2000), email facoltativa | campo nascosto `website` come honeypot |
+| *tutti* | email obbligatoria; note (max 2000) e un'immagine, facoltative | campo nascosto `website` come honeypot; l'immagine la riduce `lib/comprimi-immagine.ts` a un JPEG di 1600 px e max 400 kB, senza metadati |
 
 Dopo l'invio compare la conferma "verificata dalla redazione": nulla viene pubblicato senza moderazione. Una segnatura proposta diventa dato contribuito solo dopo questa verifica; fino ad allora non si cita come certa.
 
-**Localizzazione errata** (`SegnalazioneLuogoModal`). Si apre dalla scheda del luogo nella pagina **Mappa**, non da quella del fuoco: la finestra dei fuochi propone solo i tipi di `TIPI_SEGNALAZIONE_FUOCO`. Mostra il luogo e la posizione attuale con la certezza, e chiede dove si trova il luogo (max 300 caratteri), le coordinate facoltative (due numeri separati da virgola, punto e virgola o spazio; latitudine 42–45, longitudine 9–13), fonte o note, email facoltativa. Serve almeno uno fra luogo, coordinate e note. Il testo e le coordinate formano `valore_proposto` («Ginestra Fiorentina — 43.7412, 11.1534»); la posizione attuale la registra il server. Accettare la segnalazione non sposta il punto sulla mappa: la redazione importa la correzione con `db:import-luoghi` (vedi `backend.md`).
+**Localizzazione errata** (`SegnalazioneLuogoModal`). Si apre dalla scheda del luogo nella pagina **Mappa**, non da quella del fuoco: la finestra dei fuochi propone solo i tipi di `TIPI_SEGNALAZIONE_FUOCO`. Mostra il luogo e la posizione attuale con la certezza, e chiede dove si trova il luogo (max 300 caratteri), le coordinate facoltative (due numeri separati da virgola, punto e virgola o spazio; latitudine 42–45, longitudine 9–13), fonte o note, un'immagine facoltativa e l'email, obbligatoria. Serve almeno uno fra luogo, coordinate e note. Il testo e le coordinate formano `valore_proposto` («Ginestra Fiorentina — 43.7412, 11.1534»); la posizione attuale la registra il server. Accettare la segnalazione non sposta il punto sulla mappa: la redazione importa la correzione con `db:import-luoghi` (vedi `backend.md`).
 
 **Collegamenti alla mappa.** Nella Consultazione il link **Vedi sulla mappa**, accanto alle schede Tabella e Statistiche, apre la mappa con la ricerca corrente (`urlMappa`: filtri semplici o AST; ordinamento e raccolta esclusi). Nella scheda del fuoco il link **Luogo sulla mappa** apre `/mappa?luogo=<id_registrazione>` (`urlLuogo`), se il fuoco ha un luogo. La mappa si centra a zoom 15 (`ZOOM_LUOGO` in `MappaLeaflet.tsx`), da cui si leggono le frazioni e le strade intorno. Il luogo selezionato ha un cerchio di almeno 9 px di raggio, il nome sempre scritto accanto, e resta visibile anche sopra le zone di una città.
 
@@ -375,10 +375,13 @@ Lo stemma «a scacchi d'argento e rossi» è quello dello [Statuto del Comune](h
 
 Si entra con il token personale ([Backend e API](backend.md), § 6.4). Se l'accesso scade o è revocato mentre si lavora, la prima richiesta rifiutata riporta alla pagina di accesso.
 
-- **Elenco** a sinistra: schede per stato con i conteggi, tipo, ricerca nel testo o per numero. Le segnalazioni identiche ancora aperte sono segnate («3 uguali»). Filtri e segnalazione aperta stanno nell'URL.
-- **Dettaglio** a destra: valore sul sito adesso, proposta, note, decisioni precedenti e nota interna. Accanto è già aperta la carta della segnatura proposta, o quella del campione per gli altri tipi, con `ArchivioViewerModal` in modalità `inline`.
+- **Elenco** a sinistra: schede per stato con i conteggi, tipo, ricerca nel testo o per numero. Le segnalazioni identiche ancora aperte sono una riga sola («3 uguali»). Filtri e segnalazione aperta stanno nell'URL.
+- **Dettaglio** a destra: valore sul sito adesso, proposta, note, email e immagine di chi segnala, copie con il motivo e la data di ciascuna (`Copie.tsx`), decisioni precedenti e nota interna. Accanto è già aperta la carta della segnatura proposta, o quella del campione per gli altri tipi, con `ArchivioViewerModal` in modalità `inline`.
+- **Più redattori insieme.** Elenco e dettaglio si rileggono ogni 10 secondi, solo con la scheda del browser in vista. La nota che si sta scrivendo non viene toccata; se nel frattempo un altro l'ha cambiata, il pannello lo dice.
 - **Dopo una decisione** si passa alla segnalazione seguente, saltando le copie chiuse insieme (`prossima.ts`).
-- Accettare una segnatura la pubblica; per gli altri tipi registra la decisione e il dato va ancora corretto a mano.
+- Accettare una segnatura la pubblica; per gli altri tipi registra la decisione, e il dato si cambia con **Modifica i dati**.
+
+**Correggere dal sito** (`ModificaFuoco`). Chi è collegato vede **Redazione** nel menu e **Modifica i dati** in ogni scheda del fuoco; dal pannello **Vai al sito** e **Apri la scheda sul sito** (`/?fuoco=<id>`, che mostra quel fuoco solo, già aperto) portano nella direzione opposta. Il modulo si carica solo all'apertura, manda i soli dati cambiati con il valore di partenza ([Backend e API](backend.md), § 6.6) e chiede il motivo. Ricalcola l'imponibile quando si cambiano fortune o deduzioni, se per quel fuoco valeva fortune meno deduzioni. Il segno `catasto-redazione` in `localStorage` evita che ogni visitatore chieda al server se è un redattore: non dà alcun diritto.
 
 Le richieste usano percorsi relativi, mai `VITE_API_URL`, perché il cookie parte solo verso la stessa origine. In sviluppo `vite.config.js` inoltra `/api/admin` alla porta 3005.
 
@@ -432,7 +435,7 @@ Immagine unica (`Dockerfile` nella radice): il backend serve anche la build del 
 
 `vercel.json`: stesse intestazioni con `connect-src 'self' https:`. Il backend gira nello stesso progetto come Vercel Function (`api/index.js`, che esporta l'app Express di `backend-catasto/src/app.ts`, compilata in `server/app.mjs` da `npm run build:api`): i rewrite mandano `/api/*` e `/health` alla funzione, tutto il resto a `index.html`. Frontend e API stanno sullo stesso dominio, quindi `VITE_API_URL` va lasciata vuota (o rimossa) e `CORS_ORIGIN` non serve.
 
-Impostazioni del progetto Vercel: Root Directory `frontend-catasto`, framework Vite, opzione "Include files outside the Root Directory" attiva (è il default). Variabili d'ambiente (Production): `DB_HOST`, `DB_PORT` (4000 per TiDB Cloud), `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_SSL=true`, `TRUST_PROXY=1`, `SHARED_STATE=mysql`, `SEGNALAZIONI_SALT` e, se usate, `FORMSUBMIT_EMAIL`, `FORMSUBMIT_ORIGIN`, `MODERAZIONE_SECRET`, `PUBLIC_API_URL` (l'URL del sito). Ogni istanza della funzione apre al massimo 5 connessioni al DB (`DB_CONNECTION_LIMIT` per cambiarlo). Senza `SHARED_STATE=mysql` il rate limit è in memoria e vale per singola istanza.
+Impostazioni del progetto Vercel: Root Directory `frontend-catasto`, framework Vite, opzione "Include files outside the Root Directory" attiva (è il default). Variabili d'ambiente (Production): `DB_HOST`, `DB_PORT` (4000 per TiDB Cloud), `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_SSL=true`, `TRUST_PROXY=1`, `SHARED_STATE=mysql` e `SEGNALAZIONI_SALT`. Ogni istanza della funzione apre al massimo 5 connessioni al DB (`DB_CONNECTION_LIMIT` per cambiarlo). Senza `SHARED_STATE=mysql` il rate limit è in memoria e vale per singola istanza.
 
 ---
 
@@ -512,3 +515,4 @@ I problemi emersi dalla revisione di settembre 2026 sono stati corretti (storico
 | 2.15 | 2026-12-26 | Antonio Orfitelli | Mappa: switch fra fuochi e bocche su una riga sola (§ 6.11) |
 | 2.16 | 2026-12-26 | Antonio Orfitelli | Mappa: zoom più vicino e nome scritto sul luogo aperto dalla scheda del fuoco (§ 6.11) |
 | 2.17 | 2026-12-27 | Pasquale Ruotolo | Pannello della redazione `/admin` (§ 3, § 6.12) |
+| 2.18 | 2026-12-27 | Pasquale Ruotolo | Segnalazioni: ogni dato della scheda, email obbligatoria, immagine (§ 6.11); pannello: copie raggruppate, aggiornamento automatico, modifica dei dati anche dal sito (§ 6.12); Vercel senza variabili di FormSubmit (§ 8) |

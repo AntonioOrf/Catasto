@@ -15,8 +15,8 @@ const response = () => {
   return res as unknown as Response;
 };
 
-const create = (body: unknown) =>
-  SegnalazioneController.create({ body, ip: "127.0.0.1" } as Request, response());
+const create = (body: object) =>
+  SegnalazioneController.create({ body: { email: "ada@example.org", ...body }, ip: "127.0.0.1" } as Request, response());
 
 describe("SegnalazioneController.create", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -35,6 +35,17 @@ describe("SegnalazioneController.create", () => {
     service.create.mockResolvedValue(1);
     await create({ tipo: "segnatura", id_fuoco: 42, valore_proposto: "ASFi, Catasto 81, c. 245r" });
     expect(service.create).toHaveBeenCalledOnce();
+  });
+
+  it("accetta come campo ogni dato della scheda, anche di un membro della famiglia, e nient'altro", async () => {
+    service.create.mockResolvedValue({ id: 1, immagine_scartata: false });
+    for (const campo of ["nome", "particolarita_fuoco", "componenti", "parente.3.eta"]) {
+      await create({ tipo: "dato_errato", id_fuoco: 42, campo, valore_proposto: "x" });
+    }
+    expect(service.create).toHaveBeenCalledTimes(4);
+    for (const campo of ["parente.0.eta", "parente.3.nome", "Nome_Fuoco"]) {
+      await expect(create({ tipo: "dato_errato", id_fuoco: 42, campo, valore_proposto: "x" })).rejects.toThrow(ValidationError);
+    }
   });
 
   it("non richiede il fuoco per le segnalazioni generiche", async () => {

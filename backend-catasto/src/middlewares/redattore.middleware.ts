@@ -53,8 +53,8 @@ export const requireRedattore = async (req: Request, res: Response, next: NextFu
 export const redattoreCorrente = (res: Response): Redattore => res.locals.redattore;
 
 /**
- * Limite sui tentativi falliti, uno solo per accesso, rotte admin e link delle
- * email: i token non devono essere indovinabili a forza di richieste.
+ * Limite sui tentativi falliti, uno solo per accesso e rotte admin: i token non
+ * devono essere indovinabili a forza di richieste.
  */
 export const adminLimiter = createLimiter("admin", {
   limit: 100,

@@ -1,7 +1,7 @@
 /**
  * Valori di esempio pubblicati nel repository (.env.prod.example, deploy/,
  * docs/): chiunque li conosce, quindi in produzione equivalgono a nessun
- * segreto. Con MODERAZIONE_SECRET si firmerebbero link di moderazione validi.
+ * segreto: con SEGNALAZIONI_SALT si risalirebbe dagli hash agli IP.
  */
 const VALORI_DI_ESEMPIO = new Set([
   "stringa_casuale_lunga",
@@ -10,7 +10,7 @@ const VALORI_DI_ESEMPIO = new Set([
   "cambiami",
 ]);
 
-const SEGRETI = ["SEGNALAZIONI_SALT", "MODERAZIONE_SECRET"] as const;
+const SEGRETI = ["SEGNALAZIONI_SALT"] as const;
 
 /** In produzione blocca l'avvio se un segreto ha ancora il valore di esempio. */
 export function verificaSegreti(env: NodeJS.ProcessEnv = process.env): void {

@@ -1,4 +1,4 @@
-import { getField, TIPO_SEGNALAZIONE_LABELS, type SegnalazioneRiga } from "@catasto/shared";
+import { etichettaCampo, TIPO_SEGNALAZIONE_LABELS, type SegnalazioneRiga } from "@catasto/shared";
 import { giorno, oggetto } from "../testi";
 
 interface VoceElencoProps {
@@ -8,7 +8,7 @@ interface VoceElencoProps {
 }
 
 export default function VoceElenco({ segnalazione: s, aperta, onApri }: VoceElencoProps) {
-  const campo = s.campo ? ` · ${getField(s.campo)?.label ?? s.campo}` : "";
+  const campo = s.campo ? ` · ${etichettaCampo(s.campo)}` : "";
   return (
     <li>
       <button

@@ -1,5 +1,6 @@
 import type { PoolConnection } from "mysql2/promise";
 import pool from "../config/db.js";
+import { inTransazione } from "../utils/transazione.js";
 import {
   isDaModerare,
   STATI_SEGNALAZIONE,
@@ -22,16 +23,6 @@ export interface SegnalazioneRow {
   note: string | null;
   email: string | null;
   ip_hash: string | null;
-}
-
-export interface FuocoRiepilogo {
-  nome: string | null;
-  volume: string | number | null;
-  foglio: string | number | null;
-  serie: string | null;
-  quartiere: string | null;
-  piviere: string | null;
-  popolo: string | null;
 }
 
 /** Luogo della mappa con la posizione attuale (null se non localizzato o senza luoghi_geo). */
@@ -70,6 +61,17 @@ const APERTI = "'nuova','in_esame'";
 const COPIA_APERTA = `c.id <> s.id AND c.stato IN (${APERTI}) AND c.tipo = s.tipo
          AND c.id_fuoco <=> s.id_fuoco AND c.id_registrazione <=> s.id_registrazione AND c.campo <=> s.campo
          AND BINARY c.valore_proposto = BINARY s.valore_proposto`;
+
+/**
+ * Chiave uguale per le copie, diversa per tutte le altre: la stessa regola di
+ * COPIA_APERTA, in una forma che si può raggruppare.
+ */
+const GRUPPO = `IF(s.stato IN (${APERTI}) AND s.valore_proposto IS NOT NULL,
+         CONCAT_WS('|', s.tipo, COALESCE(s.id_fuoco, ''), COALESCE(s.id_registrazione, ''), COALESCE(s.campo, ''), SHA2(s.valore_proposto, 256)),
+         s.id)`;
+
+const HA_IMMAGINE = (alias: string) =>
+  `EXISTS (SELECT 1 FROM segnalazione_immagini i WHERE i.id_segnalazione = ${alias}.id)`;
 
 export interface FiltriSegnalazioni {
   stato?: StatoSegnalazione;
@@ -135,14 +137,35 @@ export class SegnalazioneModel {
     return rows[0].total as number;
   }
 
-  /** Elenco del pannello, le più recenti prima, con quante copie identiche sono ancora aperte. */
+  /**
+   * Salva l'immagine se il totale resta entro `tetto` byte; false se non c'è
+   * posto. Due invii insieme possono superarlo di un'immagine: non è un problema.
+   */
+  static async salvaImmagine(id: number, dati: Buffer, tetto: number): Promise<boolean> {
+    const [result]: any = await pool.query(
+      `INSERT INTO segnalazione_immagini (id_segnalazione, dati, byte)
+       SELECT ?, ?, ? FROM (SELECT COALESCE(SUM(byte), 0) AS usati FROM segnalazione_immagini) t
+       WHERE t.usati + ? <= ?`,
+      [id, dati, dati.length, dati.length, tetto],
+    );
+    return result.affectedRows > 0;
+  }
+
+  static async findImmagine(id: number): Promise<Buffer | null> {
+    const [rows]: any = await pool.query("SELECT dati FROM segnalazione_immagini WHERE id_segnalazione = ?", [id]);
+    return rows[0]?.dati ?? null;
+  }
+
+  /** Elenco del pannello, le più recenti prima; le copie identiche aperte in una riga sola. */
   static async elenco(filtri: FiltriSegnalazioni, limit: number, offset: number): Promise<SegnalazioneRiga[]> {
     const { where, params } = condizioni(filtri);
     const [rows]: any = await pool.query(
       `SELECT ${COLONNE},
               IF(s.stato IN (${APERTI}), (SELECT COUNT(*) FROM segnalazioni c WHERE ${COPIA_APERTA}), 0) as copie
        FROM segnalazioni s${JOIN_NOMI}
-       ${where}
+       WHERE s.id IN (SELECT id FROM (
+         SELECT MIN(s.id) as id FROM segnalazioni s${JOIN_NOMI} ${where} GROUP BY s.stato, ${GRUPPO}
+       ) capofila)
        ORDER BY s.created_at DESC, s.id DESC
        LIMIT ? OFFSET ?`,
       [...params, limit, offset],
@@ -150,11 +173,11 @@ export class SegnalazioneModel {
     return rows as SegnalazioneRiga[];
   }
 
-  /** Quante per stato: il filtro sullo stato è ignorato, gli altri no. */
+  /** Quante righe dell'elenco per stato: il filtro sullo stato è ignorato, gli altri no. */
   static async conteggi({ tipo, q }: FiltriSegnalazioni): Promise<Record<StatoSegnalazione, number>> {
     const { where, params } = condizioni({ tipo, q });
     const [rows]: any = await pool.query(
-      `SELECT s.stato, COUNT(*) as n FROM segnalazioni s${JOIN_NOMI} ${where} GROUP BY s.stato`,
+      `SELECT s.stato, COUNT(DISTINCT ${GRUPPO}) as n FROM segnalazioni s${JOIN_NOMI} ${where} GROUP BY s.stato`,
       params,
     );
     const conteggi = Object.fromEntries(STATI_SEGNALAZIONE.map((s) => [s, 0])) as Record<StatoSegnalazione, number>;
@@ -162,19 +185,22 @@ export class SegnalazioneModel {
     return conteggi;
   }
 
-  static async findRedazionali(id: number): Promise<Pick<SegnalazioneDettaglio, "nota_interna" | "decisa_at">> {
-    const [rows]: any = await pool.query("SELECT nota_interna, decisa_at FROM segnalazioni WHERE id = ?", [id]);
-    return rows[0];
+  static async findRedazionali(id: number): Promise<Pick<SegnalazioneDettaglio, "nota_interna" | "decisa_at" | "immagine">> {
+    const [rows]: any = await pool.query(
+      `SELECT s.nota_interna, s.decisa_at, ${HA_IMMAGINE("s")} as immagine FROM segnalazioni s WHERE s.id = ?`,
+      [id],
+    );
+    return { ...rows[0], immagine: Boolean(rows[0].immagine) };
   }
 
   static async findCopieAperte(id: number): Promise<SegnalazioneDettaglio["copie"]> {
     const [rows]: any = await pool.query(
-      `SELECT c.id, c.note, c.email, c.created_at
+      `SELECT c.id, c.note, c.email, c.created_at, ${HA_IMMAGINE("c")} as immagine
        FROM segnalazioni s JOIN segnalazioni c ON ${COPIA_APERTA}
        WHERE s.id = ? ORDER BY c.created_at, c.id`,
       [id],
     );
-    return rows;
+    return rows.map((r: any) => ({ ...r, immagine: Boolean(r.immagine) }));
   }
 
   static async findDecisioni(id: number): Promise<DecisioneSegnalazione[]> {
@@ -251,39 +277,9 @@ export class SegnalazioneModel {
     };
   }
 
-  /** Dati del fuoco da mostrare nell'email alla redazione: nome, carta e località. */
-  static async findFuocoRiepilogo(id: number): Promise<FuocoRiepilogo | null> {
-    const [rows]: any = await pool.query(
-      `SELECT f.Nome_Fuoco as nome, TRIM(f.Volume_Fuoco) as volume, f.Foglio_Fuoco as foglio,
-              tser.nome_serie as serie, tq.nome_quartiere as quartiere,
-              tpi.nome_piviere as piviere, tp.nome_popolo as popolo
-       FROM fuochi f
-       LEFT JOIN t_struttura_catastale ts ON f.id_registrazione = ts.id_registrazione
-       LEFT JOIN t_serie tser ON ts.id_serie = tser.id_serie
-       LEFT JOIN t_quartieri tq ON ts.id_quartiere = tq.id_quartiere
-       LEFT JOIN t_pivieri tpi ON ts.id_piviere = tpi.id_piviere
-       LEFT JOIN t_popoli tp ON ts.id_popolo = tp.id_popolo
-       WHERE f.ID_Fuochi = ?
-       LIMIT 1`,
-      [id],
-    );
-    return (rows[0] as FuocoRiepilogo) ?? null;
-  }
-
   /** Esegue `work` in una transazione; rollback automatico se lancia. */
-  static async transaction<T>(work: (tx: SegnalazioneTx) => Promise<T>): Promise<T> {
-    const connection = await pool.getConnection();
-    try {
-      await connection.beginTransaction();
-      const result = await work(new SegnalazioneTx(connection));
-      await connection.commit();
-      return result;
-    } catch (error) {
-      await connection.rollback();
-      throw error;
-    } finally {
-      connection.release();
-    }
+  static transaction<T>(work: (tx: SegnalazioneTx) => Promise<T>): Promise<T> {
+    return inTransazione((db) => work(new SegnalazioneTx(db)));
   }
 }
 
@@ -307,6 +303,10 @@ export class SegnalazioneTx {
       `UPDATE segnalazioni SET stato = ?, decisa_at = ${isDaModerare(stato) ? "NULL" : "CURRENT_TIMESTAMP"} WHERE id = ?`,
       [stato, id],
     );
+  }
+
+  async deleteImmagine(id: number): Promise<void> {
+    await this.db.query("DELETE FROM segnalazione_immagini WHERE id_segnalazione = ?", [id]);
   }
 
   async updateNota(id: number, nota: string | null): Promise<void> {

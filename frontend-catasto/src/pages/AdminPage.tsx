@@ -23,12 +23,13 @@ export default function AdminPage() {
   return (
     <div lang="it" className="min-h-screen lg:h-screen flex flex-col bg-bg-main text-text-main">
       <header className="flex items-center justify-between gap-4 px-4 min-h-14 bg-bg-header text-text-inverted">
-        <Link to="/" className="font-serif text-lg font-semibold hover:underline underline-offset-4">
-          Catasto 1427 · Redazione
-        </Link>
+        <span className="font-serif text-lg font-semibold">Catasto 1427 · Redazione</span>
         {sessione.data && (
           <span className="flex items-center gap-4 text-sm">
             <span className="hidden sm:inline">{sessione.data.nome}</span>
+            <Link to="/" className="min-h-11 px-2 inline-flex items-center underline underline-offset-4">
+              Vai al sito
+            </Link>
             <button
               type="button"
               onClick={() => esci.mutate()}

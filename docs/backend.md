@@ -5,7 +5,7 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-03` |
-| Versione | 2.26 |
+| Versione | 2.27 |
 | Data | 2026-12-27 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -85,8 +85,8 @@ backend-catasto/
     │   ├── filter.routes.ts       # /api/filters
     │   ├── parenti.routes.ts      # /api/parenti/:id
     │   ├── mestieri.routes.ts     # /api/mestieri (API pubblica, non usata dal frontend)
-    │   ├── segnalazione.routes.ts # /api/segnalazioni (invio pubblico, link delle email)
-    │   ├── admin.routes.ts        # /api/admin: accesso, moderazione, cache (§ 6.4)
+    │   ├── segnalazione.routes.ts # /api/segnalazioni (invio pubblico)
+    │   ├── admin.routes.ts        # /api/admin: accesso, moderazione, correzioni, cache (§ 6.4, § 6.6)
     │   └── mappa.routes.ts        # /api/mappa
     ├── controllers/
     │   ├── catasto.controller.ts  # fuochi, ricerca avanzata, manifest, parenti, mestieri
@@ -100,7 +100,7 @@ backend-catasto/
     │   ├── stats.service.ts       # statistiche della ricerca (con cache breve)
     │   ├── mappa.service.ts       # aggregati per luogo + coordinate (con cache)
     │   ├── segnalazione.service.ts# creazione, anti-abuso, cambi di stato transazionali
-    │   ├── notifica.service.ts    # inoltro email via FormSubmit con link firmati
+    │   ├── correzione.service.ts  # correzioni della redazione su fuochi e parenti (§ 6.6)
     │   └── cache-sync.service.ts  # invalidazione delle cache propagata alle altre istanze
     ├── models/
     │   ├── fuoco.model.ts         # SELECT sui fuochi, join, segnatura della portata
@@ -174,7 +174,6 @@ flowchart LR
     S --> M[Model]
     M -->|SQL parametrico| DB[(MySQL)]
     S -->|manifest IIIF| ICAR[Portale Archivi Nazionali]
-    S -.->|segnalazione| FS[FormSubmit]
     V -->|errore| E[errorHandler<br/>JSON error]
 ```
 
@@ -225,8 +224,6 @@ I valori economici (fortune, credito, credito ai Monti, imponibile, deduzioni) s
 | POST | `/api/mappa/query` | pubblico, 150 req/15 min | Luoghi della mappa sulla ricerca avanzata |
 | POST | `/api/segnalazioni` | pubblico, 5 req/ora | Invia una segnalazione |
 | — | `/api/admin/*` | redazione | Accesso, moderazione e cache (§ 6.4) |
-| GET | `/api/segnalazioni/moderazione?t=` | token firmato | Pagina di conferma (non modifica nulla) |
-| POST | `/api/segnalazioni/moderazione` | token firmato | Applica la decisione |
 
 Tutti gli endpoint di lettura accettano `?lang=en` (anche `POST /api/catasto/query`, nella query string): vedi [Traduzioni](#7-traduzioni-langen).
 
@@ -234,13 +231,13 @@ Tutti gli endpoint di lettura accettano `?lang=en` (anche `POST /api/catasto/que
 
 | Limiter | Ambito | Soglia |
 |---|---|---|
-| `apiLimiter` | tutto `/api` | 300 richieste / 15 min / IP |
+| `apiLimiter` | tutto `/api` tranne `/api/admin`, che il pannello aperto rilegge ogni 10 secondi | 300 richieste / 15 min / IP |
 | manifest | `/api/catasto/manifest/:id` | 30 richieste / 15 min / IP |
 | `statsLimiter` | `GET /api/catasto/stats`, `POST /api/catasto/query/stats` | 150 richieste / 15 min / IP |
 | `mappaLimiter` | `GET /api/mappa/luoghi`, `POST /api/mappa/query` | 150 richieste / 15 min / IP |
 | `exportLimiter` | `GET /api/catasto/export`, `POST /api/catasto/query/export` | 20 richieste / 15 min / IP |
 | `segnalazioneLimiter` | `POST /api/segnalazioni` | 5 / ora / IP, più 10 / ora per hash IP salvato nel DB |
-| `adminLimiter` | `/api/admin` e link delle email | 100 richieste **fallite** / 15 min / IP |
+| `adminLimiter` | `/api/admin` | 100 richieste **fallite** / 15 min / IP |
 
 Tutti i limiter sono creati da `createLimiter` (`src/utils/rate-limit.ts`). Con `SHARED_STATE` vuota o `cache` i contatori sono in memoria: valgono per processo e si azzerano al riavvio. Con `SHARED_STATE=mysql` stanno nella tabella `rate_limit_hits` (migrazione 005) e valgono per tutte le istanze del backend, con l'orario calcolato dal database; se il database non risponde la richiesta passa senza conteggio. Dietro un proxy impostare `TRUST_PROXY` (vedi [variabili](#9-variabili-dambiente)), altrimenti tutte le richieste risultano dallo stesso IP.
 
@@ -443,8 +440,8 @@ Esempio (valori illustrativi):
 
 ```json
 [
-  { "eta": 40, "parentela_desc": "Capofamiglia", "sesso": "M", "stato_civile": "Coniugato", "particolarita": null },
-  { "eta": 32, "parentela_desc": "Moglie",       "sesso": "F", "stato_civile": "Coniugata", "particolarita": null }
+  { "n": 1, "eta": 40, "parentela_desc": "Capofamiglia", "sesso": "M", "stato_civile": "Coniugato", "particolarita": null },
+  { "n": 2, "eta": 32, "parentela_desc": "Moglie",       "sesso": "F", "stato_civile": "Coniugata", "particolarita": null }
 ]
 ```
 
@@ -642,13 +639,14 @@ Le segnalazioni sono il canale dei **dati contribuiti**: una proposta dell'utent
 | `id_fuoco` | intero > 0 o `null` (obbligatorio per `segnatura`, vietato per `localizzazione`); se presente deve esistere |
 | `id_registrazione` | intero > 0 o `null`: il luogo della mappa. Obbligatorio per `localizzazione`, vietato per gli altri tipi; il luogo deve esistere (altrimenti `400`) |
 | `tipo` | `dato_errato` · `segnatura` · `altro` · `localizzazione` |
-| `campo` | chiave di un campo segnalabile (obbligatorio per `dato_errato`, vietato per `localizzazione`) |
+| `campo` | codice di un dato della scheda (obbligatorio per `dato_errato`, vietato per `localizzazione`): una chiave del registry, `particolarita_fuoco`, `componenti` (un membro manca o è di troppo), oppure `parente.<n>.<dato>` con `n` = `N_Parenti` e dato fra `parentela`, `sesso`, `eta`, `stato_civile`, `particolarita`. L'elenco è in `packages/shared/src/campi.ts` |
 | `valore_attuale`, `valore_proposto` | max 500 caratteri (`valore_proposto` obbligatorio per `segnatura`); per `localizzazione` il `valore_attuale` inviato dal client è ignorato (§ 6.5) |
 | `note` | max 2000 caratteri (per `altro` e `localizzazione` serve `valore_proposto` o `note`) |
-| `email` | email valida o `null` (non stringa vuota) |
+| `email` | email valida, obbligatoria |
+| `immagine` | facoltativa: JPEG in base64, max 400 kB decodificati (§ 6.3) |
 | `website` | honeypot: se compilato la richiesta viene scartata in silenzio |
 
-Risposta: `201 {"id": 57, "stato": "nuova"}`. L'IP non viene salvato in chiaro ma come hash con `SEGNALAZIONI_SALT`; di un IPv6 conta la rete `/56`, come nei rate limit.
+Risposta: `201 {"id": 57, "stato": "nuova", "immagine_scartata": false}`. L'IP non viene salvato in chiaro ma come hash con `SEGNALAZIONI_SALT`; di un IPv6 conta la rete `/56`, come nei rate limit. Senza `SEGNALAZIONI_SALT` in produzione l'hash non si calcola: la segnalazione si salva lo stesso, resta solo il limite di 5 all'ora in memoria e nei log compare un errore.
 
 Le regole sono nello schema zod di `segnalazione.controller.ts`. Per i tipi `dato_errato` e `altro` anche `id_registrazione` è vietato: il luogo si indica solo con `localizzazione`.
 
@@ -658,59 +656,32 @@ Le regole sono nello schema zod di `segnalazione.controller.ts`. Per i tipi `dat
 stateDiagram-v2
     [*] --> nuova: POST /api/segnalazioni
     nuova --> in_esame: pannello
-    nuova --> accettata: link email / pannello
-    nuova --> respinta: link email / pannello
-    in_esame --> accettata: link email / pannello
-    in_esame --> respinta: link email / pannello
+    nuova --> accettata: pannello
+    nuova --> respinta: pannello
+    in_esame --> accettata: pannello
+    in_esame --> respinta: pannello
     accettata --> in_esame: pannello (ritira la segnatura)
     respinta --> in_esame: pannello
     accettata --> [*]
     respinta --> [*]
 ```
 
-- I **link email** agiscono solo su segnalazioni `nuova` o `in_esame`; altrimenti rispondono `409`.
 - Il **pannello** riapre anche una segnalazione già decisa. La `PATCH` accetta qualunque transizione.
 - `decisa_at` è la data della decisione; riaprire la segnalazione la azzera.
 - Effetti per `tipo = segnatura`: diventando `accettata` la segnatura della portata è pubblicata in `fuoco_segnature`. Lasciando `accettata`, se era quella pubblicata, torna visibile l'ultima altra segnatura ancora accettata per lo stesso fuoco; se non ce ne sono, il fuoco resta senza. Tutto in transazione con `SELECT … FOR UPDATE`.
-- Per `dato_errato` e `altro` cambia solo lo stato: la correzione del dato resta manuale.
+- Per `dato_errato` e `altro` cambia solo lo stato: il dato si corregge dal pannello o dalla scheda sul sito (§ 6.6).
 - Per `localizzazione` cambia solo lo stato: le coordinate in `luoghi_geo` non si modificano (§ 6.5).
 
-### 6.3 Flusso email (FormSubmit)
+### 6.3 Immagine allegata
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor U as Utente
-    participant API as Backend
-    participant DB as MySQL
-    participant FS as FormSubmit
-    actor R as Redazione
+Una segnalazione può portare un'immagine del documento. La riduce il browser (lato lungo 1600 px, poi qualità e dimensioni più basse finché sta in 400 kB); ridisegnandola si perdono anche i metadati, posizione GPS compresa. Il server accetta solo byte che siano davvero un JPEG, altrimenti risponde `400`.
 
-    U->>API: POST /api/segnalazioni
-    API->>DB: INSERT segnalazioni (stato = nuova)
-    API-->>U: 201 { id, stato }
-    API--)FS: POST /ajax/{FORMSUBMIT_EMAIL} (asincrono, errori solo nei log)
-    FS--)R: email con riepilogo + link Accetta / Respingi
-    R->>API: GET /moderazione?t=token
-    API-->>R: pagina di conferma (nessuna modifica)
-    R->>API: POST /moderazione (t=token)
-    API->>DB: UPDATE stato + pubblica/ritira segnatura (transazione)
-    API-->>R: pagina con l'esito
-```
+- Sta nella tabella `segnalazione_immagini` (migrazione `031`), separata perché elenchi e ricerche non la leggano.
+- La vede solo la redazione, con `GET /api/admin/segnalazioni/:id/immagine`. Non è mai pubblicata.
+- Si cancella nella stessa transazione della decisione. Riaprire la segnalazione non la riporta indietro.
+- Tutte le immagini insieme occupano al massimo 100 MB. Oltre, o se il salvataggio fallisce, la segnalazione resta valida e la risposta ha `immagine_scartata: true`; il modulo avverte chi segnala.
 
-Il **token** è `id.azione.scadenza.HMAC-SHA256(MODERAZIONE_SECRET)` in base64url, valido 14 giorni: firma id, azione e scadenza, quindi non si può riusare per un'altra segnalazione o per la decisione opposta. Il `GET` non modifica nulla perché i filtri antispam aprono da soli i link delle email.
-
-Esiti della moderazione: `403` secret non configurato · `400` token non valido · `410` scaduto · `404` segnalazione inesistente · `409` già decisa.
-
-**Configurazione.** Al primo invio FormSubmit manda un'email di attivazione all'indirizzo: va confermata una volta, poi si può usare l'alias casuale fornito. Diagnosi dai log del backend:
-
-| Log | Significato |
-|---|---|
-| `⚠️ FORMSUBMIT_EMAIL non impostata` (all'avvio) | la variabile non arriva al container |
-| `⚠️ FormSubmit: invio ... non riuscito` | FormSubmit ha rifiutato (es. form da attivare) |
-| `📧 FormSubmit: segnalazione #N inoltrata` | accettata da FormSubmit: controllare lo spam |
-
-> **Nota di sicurezza.** I link di moderazione transitano per FormSubmit e per la casella della redazione: chi vi ha accesso può decidere le segnalazioni aperte finché il token non scade. Proteggere la casella come si proteggerebbe un token della redazione.
+Nessuno viene avvisato di una segnalazione nuova: le notifiche via FormSubmit e i link Accetta/Respingi sono stati rimossi. La redazione apre il pannello.
 
 ### 6.4 Pannello `/admin` e API della redazione
 
@@ -727,8 +698,10 @@ La pagina `/admin` scambia il token con un cookie `HttpOnly; Secure; SameSite=St
 | Metodo e percorso (sotto `/api/admin`) | Funzione |
 |---|---|
 | `POST` · `GET` · `DELETE /sessione` | accesso (`{"token": "…"}`), redattore corrente, uscita |
-| `GET /segnalazioni?stato=&tipo=&q=&page=` | 50 per pagina, dalle più recenti; `conteggi` per stato; `copie` = altre segnalazioni identiche ancora aperte |
+| `GET /segnalazioni?stato=&tipo=&q=&page=` | 50 per pagina, dalle più recenti; le segnalazioni identiche ancora aperte sono una riga sola, la prima arrivata, e `copie` dice quante altre ce ne sono; `conteggi` per stato conta le righe |
 | `GET /segnalazioni/:id` | dettaglio: fuoco com'è adesso, posizione attuale del luogo, nota interna, copie, decisioni con autore |
+| `GET /segnalazioni/:id/immagine` | immagine allegata (§ 6.3); `404` se non c'è |
+| `GET` · `PATCH /fuochi/:id` | valori grezzi, liste di voci e modifiche precedenti di un fuoco; correzione (§ 6.6) |
 | `PATCH /segnalazioni/:id` | `{ "stato", "stato_atteso", "nota_interna"?, "chiudi_copie"? }` |
 | `POST /cache` | svuota le cache (§ 4.15) |
 
@@ -741,7 +714,7 @@ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/js
 
 - **`stato_atteso`** è lo stato letto prima di decidere. Se nel frattempo è cambiato la risposta è `409` e non si scrive nulla.
 - **Copie.** Sono identiche due segnalazioni con lo stesso tipo, oggetto, campo e valore proposto, maiuscole comprese. Con `chiudi_copie` diventano `respinta` con la nota «Copia della segnalazione #57», anche se la 57 è accettata: se restassero accettate, ritirarla farebbe tornare visibile una copia.
-- **Registro.** Ogni cambio di stato aggiunge una riga a `modifiche` (stato prima e dopo, data, `origine` `pannello` con il redattore oppure `email`), nella stessa transazione. `ModificheModel` è l'unico punto che ci scrive, e l'utente limitato dei siti può solo aggiungere righe.
+- **Registro.** Ogni cambio di stato aggiunge una riga a `modifiche` (stato prima e dopo, data, redattore), nella stessa transazione. `ModificheModel` è l'unico punto che ci scrive, e l'utente limitato dei siti può solo aggiungere righe. L'origine `email` compare solo nelle righe scritte quando esistevano i link.
 - **Dati personali.** Email e hash dell'IP si cancellano 6 mesi dopo la decisione (`decisa_at`). Il controllo gira a ogni nuova segnalazione e all'apertura dell'elenco.
 
 ### 6.5 Segnalazioni di localizzazione
@@ -752,13 +725,34 @@ Il tipo `localizzazione` («Localizzazione errata») segnala che un luogo della 
 
 **Posizione attuale.** La scrive il server in `valore_attuale`, leggendola da `luoghi_geo`: il client non può indicarla. Il formato è `43.770100, 11.105200 (approssimata; Lastra a Signa)`, cioè latitudine e longitudine con sei decimali, poi certezza (`sicura`, `località`, `approssimata`, `solo piviere`, `non trovata`) e nome moderno, se presenti. Un luogo senza coordinate dà `non localizzato`, con gli stessi dettagli fra parentesi. Se la tabella `luoghi_geo` non esiste (migrazioni `006`–`007` non applicate) il luogo risulta non localizzato e la segnalazione non fallisce. `valore_proposto` è il testo libero dell'utente.
 
-**Moderazione.** L'email alla redazione e la pagina di conferma mostrano **Luogo** (nome e `id_registrazione`), **Posizione attuale** e **Posizione proposta** al posto di Fuoco e Campo. Accettare o respingere cambia solo lo stato. Accettando, la pagina avverte che le coordinate non cambiano da sole.
+**Moderazione.** Il pannello mostra il luogo, la posizione attuale e quella proposta. Accettare o respingere cambia solo lo stato: le coordinate non cambiano da sole.
 
 **Correzione.** Il flusso completo:
 
 1. L'utente segnala il luogo dalla mappa.
-2. La redazione riceve l'email e decide con i link o dal pannello (§ 6.4).
+2. La redazione decide dal pannello (§ 6.4).
 3. Se la proposta è corretta, la redazione porta la correzione in `luoghi_geo` con `db:import-luoghi` (§ 11.4): la riga diventa `revisionato = 1` e una migrazione automatica successiva non la sovrascrive.
+
+### 6.6 Correzione dei dati
+
+Chi è collegato corregge un fuoco e la sua famiglia dalla scheda sul sito o da una segnalazione. `CorrezioneService` è l'unica scrittura della redazione su `fuochi` e `parenti`.
+
+```json
+PATCH /api/admin/fuochi/1234
+{
+  "modifiche": [
+    { "campo": "imponibile", "prima": 120, "dopo": 210 },
+    { "campo": "parente.3.eta", "prima": null, "dopo": 7 }
+  ],
+  "motivo": "Letto sulla carta 12r",
+  "id_segnalazione": 57
+}
+```
+
+- **Dati correggibili** (`CAMPI_CORREGGIBILI` in `campi.ts`): nome, volume, foglio, i cinque valori economici, le voci a elenco e i cinque dati di ogni membro. I valori sono quelli grezzi del database, quindi per una voce a elenco l'id. Il luogo non si cambia da qui, perché determina serie, quartiere e punto sulla mappa; la segnatura della portata si pubblica accettando la sua segnalazione. Aggiungere o togliere un membro non è possibile.
+- **Tutto o niente.** Le righe si bloccano e ogni `prima` si confronta in Node con il valore attuale: la collation SQL ignora maiuscole e accenti e nasconderebbe un conflitto. Se uno è cambiato la risposta è `409` e non si scrive nulla.
+- **Registro.** Ogni dato cambiato è una riga di `modifiche` con valori, motivo, redattore ed eventuale segnalazione. Il fuoco ha `entita = 'fuoco'` e chiave `1234`, un membro `entita = 'parente'` e chiave `1234/3`.
+- `motivo` è obbligatorio. Dopo il salvataggio si svuotano le cache. Correggere non cambia lo stato della segnalazione: si decide a parte.
 
 ---
 
@@ -865,7 +859,7 @@ La migrazione `026` corregge il fuoco 55915 (Montagna di Pistoia, Com. Piteglio,
 | Variabile | Default | Uso |
 |---|---|---|
 | `PORT` | `3005` | Porta HTTP |
-| `NODE_ENV` | — (`production` nell'immagine Docker) | In produzione maschera i 5xx, rende obbligatorio `SEGNALAZIONI_SALT` e blocca l'avvio se `SEGNALAZIONI_SALT` o `MODERAZIONE_SECRET` hanno il valore di esempio del repository |
+| `NODE_ENV` | — (`production` nell'immagine Docker) | In produzione maschera i 5xx e blocca l'avvio se `SEGNALAZIONI_SALT` ha il valore di esempio del repository |
 | `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | — | Connessione MySQL |
 | `DB_PORT` | `3306` | |
 | `DB_SSL` | `false` | `true` attiva TLS ≥ 1.2 con verifica del certificato |
@@ -874,11 +868,7 @@ La migrazione `026` corregge il fuoco 55915 (Montagna di Pistoia, Com. Piteglio,
 | `STATIC_DIR` | non impostata | Cartella della build del frontend da servire insieme all'API (impostata nell'immagine Docker; vuota in sviluppo e su Vercel) |
 | `CORS_ORIGIN` | vuota = tutte le origini | Origini ammesse, separate da virgola |
 | `TRUST_PROXY` | non impostata | Numero di reverse proxy davanti al backend (vuota se la porta è esposta direttamente, di solito `1` dietro un proxy, `1` su Vercel). Accetta anche `true`/`false` o nomi come `loopback`, ma `true` fa fidare di qualunque `X-Forwarded-For`: usare un numero |
-| `SEGNALAZIONI_SALT` | obbligatoria in produzione | Salt dell'hash degli IP |
-| `FORMSUBMIT_EMAIL` | vuota = nessuna email | Destinatario delle segnalazioni |
-| `FORMSUBMIT_ORIGIN` | primo `CORS_ORIGIN` | Origin inviata a FormSubmit e base dei link |
-| `MODERAZIONE_SECRET` | vuota = niente link | Chiave HMAC dei link Accetta/Respingi |
-| `PUBLIC_API_URL` | origin del sito | Base di `/api` nei link, se diversa dal sito |
+| `SEGNALAZIONI_SALT` | da impostare in produzione | Salt dell'hash degli IP; senza, il limite di segnalazioni per IP salvato nel database non funziona (§ 6.1) |
 | `EXPORT_MAX_ROWS` | `100000` | Numero massimo di fuochi di un export; oltre, `400` con un messaggio |
 | `FILTERS_CACHE_TTL` | `3600` | Durata in secondi della cache delle opzioni dei filtri; `0` = senza scadenza. Per svuotarla subito: `POST /api/admin/cache` |
 | `SHARED_STATE` | vuota = `memory` | Che cosa passa dal database: `cache` l'invalidazione delle cache (una sola istanza, ma database comune a un altro sito), `mysql` anche i rate limit (più istanze) (§4.3, §4.15). Un valore diverso da `memory`/`cache`/`mysql` blocca l'avvio |
@@ -915,7 +905,7 @@ Esempio completo per la produzione, con valori fittizi: [`.env.prod.example`](..
 
 ### 10.2 Test unitari
 
-I **test unitari** (vitest, database sempre simulato) coprono query builder semplice e AST (compresi liste geografiche, ordinamento stabile e AST troppo annidati), controller di ricerca, middleware (accesso della redazione, errori), `validation.ts`, cache delle opzioni dei filtri, token di moderazione, servizio di notifica, cambi di stato delle segnalazioni (con il ripristino della segnatura precedente), validazione della creazione (comprese le regole di `localizzazione`), creazione di una segnalazione di localizzazione con la posizione attuale (`segnalazione.create.test.ts`), pagina di moderazione (`moderazione.page.test.ts`), rotte di moderazione, `TRUST_PROXY`, `toPages` del manifest, l'associazione portata→volume e le traduzioni (parsing di `lang`, normalizzazione, fallback, cache, CSV di export/import).
+I **test unitari** (vitest, database sempre simulato) coprono query builder semplice e AST (compresi liste geografiche, ordinamento stabile e AST troppo annidati), controller di ricerca, middleware (accesso della redazione, errori), `validation.ts`, cache delle opzioni dei filtri, cambi di stato delle segnalazioni (con il ripristino della segnatura precedente), validazione della creazione (comprese le regole di `localizzazione`), creazione di una segnalazione di localizzazione con la posizione attuale (`segnalazione.create.test.ts`), salvataggio dell'immagine, controllo dei JPEG, `TRUST_PROXY`, `toPages` del manifest, l'associazione portata→volume e le traduzioni (parsing di `lang`, normalizzazione, fallback, cache, CSV di export/import).
 
 ### 10.3 Test di integrazione
 
@@ -1124,3 +1114,4 @@ L'import è transazionale e rifiuta il file intero se una riga è incoerente (ce
 | 2.24 | 2026-12-27 | Pasquale Ruotolo | Test di integrazione anche su TiDB (§ 10.3); `SHARED_STATE=cache` (§ 4.3, § 4.15); parenti nell'ordine della fonte, `N_Parenti`, in scheda ed export; codici originali dei luoghi presi dai fuochi (§ 11.1) |
 | 2.25 | 2026-12-27 | Pasquale Ruotolo | `MIGRATE_ON_START` (§ 9); elenco dei fuochi paginato prima dei join |
 | 2.26 | 2026-12-27 | Pasquale Ruotolo | Accesso personale della redazione, pannello `/admin` e rotte `/api/admin`, registro `modifiche`, migrazioni `027`–`030` (§ 6.4); rimossi `ADMIN_TOKEN`, `GET`/`PATCH /api/segnalazioni` e `POST /api/filters/cache/invalidate` |
+| 2.27 | 2026-12-27 | Pasquale Ruotolo | Rimossi notifiche FormSubmit e link di moderazione, con le loro variabili (§ 6.3, § 9); email obbligatoria, immagine allegata e migrazione `031` (§ 6.1, § 6.3); ogni dato della scheda è segnalabile; correzioni della redazione, `/api/admin/fuochi/:id` (§ 6.6); copie raggruppate nell'elenco (§ 6.4); `/api/admin` fuori da `apiLimiter` (§ 4.3) |

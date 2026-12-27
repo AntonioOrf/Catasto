@@ -1,19 +1,30 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, Check, Send, X } from "lucide-react";
 import {
-  FIELD_REGISTRY,
+  CAMPI_SEGNALABILI_FUOCO,
+  DATI_PARENTE,
   SEGNALAZIONE_LIMITS,
   SEGNATURA_PREFISSO,
   TIPI_SEGNALAZIONE_FUOCO,
+  campoParente,
+  etichettaCampo,
+  etichettaDato,
+  leggiCampoParente,
   valoreCampo,
   type Fuoco,
   type TipoSegnalazione,
   type TipoSegnalazioneFuoco,
 } from "@catasto/shared";
 import { useCreateSegnalazione } from "../api/create-segnalazione";
+import { eta } from "../../catasto/lib/formato";
 import { useModal } from "../../../hooks/useModal";
 import { userMessage } from "../../../api/client";
-import { fieldLabel, useLanguage, useT } from "../../../i18n";
+import { fetchParentiData } from "../../../api/catastoService";
+import { useImmagine } from "../lib/useImmagine";
+import CampiContatto from "./CampiContatto";
+import { contattoMessages } from "./contatto.messages";
+import { useLanguage, useT } from "../../../i18n";
 import { segnalazioneModalMessages as messages } from "./SegnalazioneModal.messages";
 
 interface SegnalazioneModalProps {
@@ -25,7 +36,7 @@ interface SegnalazioneModalProps {
   defaultTipo?: TipoSegnalazione;
 }
 
-const REPORTABLE = FIELD_REGISTRY.filter((f) => f.reportable && !f.editorial);
+const PRIMO_CAMPO = CAMPI_SEGNALABILI_FUOCO[0];
 
 /** Etichette dei tipi: quelle di `@catasto/shared` restano italiane per il backend. */
 const TIPO_MESSAGE_KEY = {
@@ -51,7 +62,7 @@ export default function SegnalazioneModal({
   defaultTipo = "dato_errato",
 }: SegnalazioneModalProps) {
   const [tipo, setTipo] = useState<TipoSegnalazione>(defaultTipo);
-  const [campo, setCampo] = useState(REPORTABLE[0].key);
+  const [campo, setCampo] = useState(PRIMO_CAMPO);
   const [valoreProposto, setValoreProposto] = useState("");
   const [note, setNote] = useState("");
   const [email, setEmail] = useState("");
@@ -61,15 +72,28 @@ export default function SegnalazioneModal({
   const mutation = useCreateSegnalazione();
   const { lang } = useLanguage();
   const t = useT(messages);
+  const tContatto = useT(contattoMessages);
+  const immagine = useImmagine();
+  const { togli } = immagine;
+
+  // La stessa chiave della scheda aperta: di solito è già in memoria.
+  const { data: parenti = [] } = useQuery({
+    queryKey: ["parenti", lang, row?.id],
+    queryFn: ({ signal }) => fetchParentiData(row!.id, signal),
+    enabled: isOpen && row !== null && tipo === "dato_errato",
+    staleTime: 10 * 60 * 1000,
+  });
+  const membro = leggiCampoParente(campo);
 
   useEffect(() => {
     if (!isOpen) return;
     setTipo(defaultTipo);
-    setCampo(REPORTABLE[0].key);
+    setCampo(PRIMO_CAMPO);
     setValoreProposto("");
     setNote("");
     setWebsite("");
     setAltroFondo(false);
+    togli();
     mutation.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset sull'apertura, non a ogni render della mutation
   }, [isOpen, defaultTipo]);
@@ -77,10 +101,7 @@ export default function SegnalazioneModal({
   const dialogRef = useRef<HTMLDivElement>(null);
   useModal(isOpen, onClose, dialogRef);
 
-  const valoreAttuale = useMemo(
-    () => (tipo === "dato_errato" ? valoreCampo(row, campo) : ""),
-    [row, campo, tipo],
-  );
+  const valoreAttuale = tipo === "dato_errato" ? valoreCampo(row, campo, parenti) : "";
 
   if (!isOpen) return null;
 
@@ -97,7 +118,8 @@ export default function SegnalazioneModal({
         (tipo === "segnatura" ? composeSegnatura(valoreProposto, altroFondo) : valoreProposto) ||
         null,
       note: note || null,
-      email: email || null,
+      email,
+      immagine: immagine.base64,
       website,
     });
   };
@@ -144,6 +166,7 @@ export default function SegnalazioneModal({
             <Check className="h-12 w-12 text-green-600" />
             <h3 className="font-bold text-text-main">{t("sentTitle")}</h3>
             <p className="text-sm text-text-accent">{t("sentBody")}</p>
+            {mutation.data.immagine_scartata && <p className="text-sm text-text-main">{tContatto("imageDropped")}</p>}
             <button
               type="button"
               onClick={onClose}
@@ -183,6 +206,24 @@ export default function SegnalazioneModal({
 
             {tipo === "dato_errato" && (
               <>
+                {parenti.length > 0 && (
+                  <div>
+                    <label htmlFor="segn-persona" className={labelClasses}>{t("wrongSubject")}</label>
+                    <select
+                      id="segn-persona"
+                      value={membro?.n ?? ""}
+                      onChange={(e) => setCampo(e.target.value ? campoParente(Number(e.target.value), "eta") : PRIMO_CAMPO)}
+                      className={inputClasses}
+                    >
+                      <option value="">{t("subjectHousehold")}</option>
+                      {parenti.map((p) => (
+                        <option key={p.n} value={p.n}>
+                          {[`${p.n}. ${p.parentela_desc || t("subjectMember")}`, p.sesso, eta(p.eta, lang)].filter(Boolean).join(", ")}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
                 <div>
                   <label htmlFor="segn-campo" className={labelClasses}>{t("wrongField")}</label>
                   <select
@@ -191,11 +232,17 @@ export default function SegnalazioneModal({
                     onChange={(e) => setCampo(e.target.value)}
                     className={inputClasses}
                   >
-                    {REPORTABLE.map((f) => (
-                      <option key={f.key} value={f.key}>
-                        {fieldLabel(f.key, lang)}
-                      </option>
-                    ))}
+                    {membro
+                      ? DATI_PARENTE.map((dato) => (
+                          <option key={dato} value={campoParente(membro.n, dato)}>
+                            {etichettaDato(dato, lang)}
+                          </option>
+                        ))
+                      : CAMPI_SEGNALABILI_FUOCO.map((key) => (
+                          <option key={key} value={key}>
+                            {etichettaCampo(key, lang)}
+                          </option>
+                        ))}
                   </select>
                 </div>
                 <div>
@@ -265,19 +312,14 @@ export default function SegnalazioneModal({
               />
             </div>
 
-            <div>
-              <label htmlFor="segn-email" className={labelClasses}>{t("email")}</label>
-              <input
-                id="segn-email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                maxLength={SEGNALAZIONE_LIMITS.email}
-                aria-describedby="segn-email-privacy"
-                className={inputClasses}
-              />
-              <p id="segn-email-privacy" className="mt-1 text-xs text-text-accent">{t("privacy")}</p>
-            </div>
+            <CampiContatto
+              idPrefix="segn"
+              email={email}
+              onEmail={setEmail}
+              immagine={immagine}
+              labelClasses={labelClasses}
+              inputClasses={inputClasses}
+            />
 
             {/* Honeypot: fuori dal flusso di tab e invisibile allo screen reader.
                 Compilato solo da bot che riempiono ogni input del form. */}
@@ -306,7 +348,7 @@ export default function SegnalazioneModal({
               </button>
               <button
                 type="submit"
-                disabled={mutation.isPending}
+                disabled={mutation.isPending || immagine.inCorso}
                 className="flex items-center gap-2 min-h-11 bg-primary text-on-primary px-4 rounded-ui text-sm font-bold hover:bg-primary/90 transition-colors disabled:opacity-50"
               >
                 <Send className="h-4 w-4" aria-hidden="true" />

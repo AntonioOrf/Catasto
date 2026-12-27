@@ -6,7 +6,7 @@
 |---|---|
 | Identifier | `CAT-DOC-01` |
 | Title | Installation and deployment of the Florentine Catasto of 1427/30 portal |
-| Version | 2.10 |
+| Version | 2.11 |
 | Date | 2026-12-27 |
 | Status | Approved |
 | Classification | Public |
@@ -77,7 +77,7 @@ DB_NAME=catasto
 PORT=3005
 
 # Optional in development: see docs/backend.md
-# MODERAZIONE_SECRET=test_secret
+# SEGNALAZIONI_SALT=test_string
 ```
 
 **`frontend-catasto/.env`** is optional: without it, in development the frontend already uses `http://localhost:3005`.
@@ -143,13 +143,11 @@ Variables to set in `.env` (the example file comments all of them):
 |---|---|---|
 | `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | yes | TiDB credentials, the same as on Vercel |
 | `DB_PORT`, `DB_SSL` | no | default `4000` and `true`, the TiDB Cloud values |
-| `SEGNALAZIONI_SALT` | yes | long random string, the same as on Vercel; without it, user reports fail |
-| `MODERAZIONE_SECRET` | recommended | enables the Accept/Reject links in the emails; the same as on Vercel |
-| `FORMSUBMIT_EMAIL`, `FORMSUBMIT_ORIGIN` | recommended | email forwarding of user reports |
+| `SEGNALAZIONI_SALT` | yes | long random string, the same as on Vercel; without it, the per-IP limit on user reports does not work and an error appears in the logs |
 | `TRUST_PROXY` | depends | empty if port 1427 is exposed directly; `1` if a reverse proxy sits in front and the port cannot be reached without going through it. Use a number (`true` would make the IP spoofable) |
 | `MIGRATE_ON_START` | no | default `true`; `false` with the limited user of §3.7 |
 | `SHARED_STATE` | no | default `cache`: cache invalidation also reaches Vercel; `mysql` only with several replicas |
-| `CORS_ORIGIN`, `PUBLIC_API_URL` | no | only if frontend or API are on another domain |
+| `CORS_ORIGIN` | no | only if the frontend is on another domain |
 
 ### 3.3 Migrations
 
@@ -169,7 +167,7 @@ curl http://127.0.0.1:1427/health        # {"status":"ok","db":"up"}
 curl -I http://127.0.0.1:1427/           # 200 text/html (the site)
 ```
 
-Finally, send a test user report from the site and confirm the activation email that FormSubmit sends on the first submission.
+Finally, send a test user report from the site and find it in the `/admin` panel.
 
 ### 3.5 Update
 
@@ -205,12 +203,15 @@ GRANT INSERT, UPDATE, DELETE ON <database>.segnalazioni    TO '<prefix>.catasto_
 GRANT INSERT, UPDATE, DELETE ON <database>.fuoco_segnature TO '<prefix>.catasto_app'@'%';
 GRANT INSERT, UPDATE, DELETE ON <database>.rate_limit_hits TO '<prefix>.catasto_app'@'%';
 GRANT INSERT, UPDATE ON <database>.cache_generazioni       TO '<prefix>.catasto_app'@'%';
+GRANT INSERT, DELETE ON <database>.segnalazione_immagini   TO '<prefisso>.catasto_app'@'%';
+GRANT UPDATE ON <database>.fuochi                          TO '<prefisso>.catasto_app'@'%';
+GRANT UPDATE ON <database>.parenti                         TO '<prefisso>.catasto_app'@'%';
 GRANT INSERT ON <database>.modifiche                       TO '<prefix>.catasto_app'@'%';
 ```
 
 Then change `DB_USER` and `DB_PASSWORD` on Vercel and in the server's `.env`, which also needs `MIGRATE_ON_START=false`: with this user the runner cannot create `schema_migrations` and the container would not start. Scripts that write (`db:import-*`, `db:redattore`) need the full user.
 
-`modifiche` exists from migration 027 onwards: without its permission, accepting or rejecting a report fails.
+`modifiche` exists from migration 027 onwards: without its permission, accepting or rejecting a report fails. `segnalazione_immagini` exists since 031: its privilege is also needed to decide a report without an image. `UPDATE` on `fuochi` and `parenti` is needed by **Modifica i dati** (edit the data).
 
 **Access to the `/admin` panel.** From your own computer, with `backend-catasto/.env` pointing at the sites' database and the full user:
 
@@ -248,7 +249,7 @@ Up to version 2.6 of this document compose started its own MySQL (`catasto-db`),
    docker compose exec db sh -c 'mysql -u root -p"$MYSQL_ROOT_PASSWORD" --default-character-set=utf8mb4 "$MYSQL_DATABASE" -e "SELECT id, id_fuoco, tipo, valore_proposto, stato, created_at FROM segnalazioni ORDER BY created_at; SELECT * FROM fuoco_segnature"'
    ```
    Rows present only here must be inserted into TiDB **without** their `id`, which may belong to another report there; in `fuoco_segnature`, update `id_segnalazione` with the new one.
-3. Update `docker-compose.yml` and, in `.env`, add the `DB_*` variables and use the same `SEGNALAZIONI_SALT` and `MODERAZIONE_SECRET` as on Vercel.
+3. Update `docker-compose.yml` and, in `.env`, add the `DB_*` variables and use the same `SEGNALAZIONI_SALT` as on Vercel.
 4. Start the site and remove the old database container:
    ```bash
    docker compose pull app && docker compose up -d --remove-orphans
@@ -286,7 +287,6 @@ The function does not import the backend sources: the frontend's `npm run build`
 | `TRUST_PROXY` | `1` |
 | `SHARED_STATE` | `mysql`: rate limiting and cache invalidation shared by all function instances (needs migration 005) |
 | `SEGNALAZIONI_SALT` | the same as on the Docker server, because the database is shared |
-| `FORMSUBMIT_EMAIL`, `FORMSUBMIT_ORIGIN`, `MODERAZIONE_SECRET`, `PUBLIC_API_URL` | optional; `PUBLIC_API_URL` is the site URL |
 | `DB_CONNECTION_LIMIT` | optional; default 5 connections per function instance |
 
 The function region is set in `vercel.json`: `fra1` (Frankfurt), close to the TiDB cluster. If the cluster moves to another region, change this too: each request runs several queries, and each one pays for the distance.
@@ -347,9 +347,8 @@ The workflow can also be started manually from Actions → Docker images → Run
 | The backend container keeps restarting | a migration fails at start | `docker compose logs app`, line `❌ … fallita` ("failed") |
 | `/health` responds `503` | the backend cannot reach the database | check the `DB_*` variables, the cluster status in TiDB Cloud and `docker compose logs app` |
 | Port already in use | another service uses 1427, 3005 or 3306 | free the port or change it in `docker-compose.yml` (1427) or `docker-compose.dev.yml` (3306) |
-| User reports respond 500 | `SEGNALAZIONI_SALT` is missing | set it in `.env` and restart the backend |
+| `SEGNALAZIONI_SALT non configurato` in the logs | the variable is missing | set it in `.env` and restart, or on Vercel and redeploy; user reports still arrive in the meantime |
 | The backend does not start: "valore di esempio pubblicato nel repository" (example value published in the repository) | a secret still has the value from `.env.prod.example` | set a random value (`openssl rand -hex 32`) in the variable named and restart |
-| Emails do not arrive | see the backend logs | FormSubmit diagnosis in [Backend and API](backend.md), section "Email flow (FormSubmit)" |
 | Filters show old values after a reimport | options cached in the backend (derived data, up to `FILTERS_CACHE_TTL`, one hour by default) | `POST /api/admin/cache` with an editor's token (see `docs/backend.md`), or `docker compose restart app` |
 | The folio viewer does not load the folios (error) | the Portale Archivi Nazionali does not respond (502 in the backend logs) | try again later; the link to the original site remains available |
 | Too many requests (`429`) | per-IP rate limit | with a proxy in front, check `TRUST_PROXY` |
@@ -389,3 +388,4 @@ npm run db:migrate -w catasto-backend
 | 2.8 | 2026-12-27 | Pasquale Ruotolo | Limited user for the sites and `MIGRATE_ON_START` (§3.7; backup and move become §3.8 and §3.9); Vercel functions in Frankfurt (§4) |
 | 2.9 | 2026-12-27 | Pasquale Ruotolo | TiDB backup without `--single-transaction`, which TiDB Cloud rejects (§3.8) |
 | 2.10 | 2026-12-27 | Pasquale Ruotolo | Access to the `/admin` panel and permission on `modifiche` (§3.7); `ADMIN_TOKEN` removed (§2.3, §3, §4, §6.1) |
+| 2.11 | 2026-12-27 | Pasquale Ruotolo | FormSubmit and moderation link variables removed (§2.3, §3, §4, §6.1); privileges on `segnalazione_immagini`, `fuochi` and `parenti` (§3.7) |

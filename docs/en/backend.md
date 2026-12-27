@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-03` |
-| Version | 2.26 |
+| Version | 2.27 |
 | Date | 2026-12-27 |
 | Status | Approved |
 | Classification | Public |
@@ -81,8 +81,8 @@ backend-catasto/
     │   ├── filter.routes.ts       # /api/filters
     │   ├── parenti.routes.ts      # /api/parenti/:id
     │   ├── mestieri.routes.ts     # /api/mestieri (public API, not used by the frontend)
-    │   ├── segnalazione.routes.ts # /api/segnalazioni (public submission, email links)
-    │   ├── admin.routes.ts        # /api/admin: sign-in, moderation, cache (§ 6.4)
+    │   ├── segnalazione.routes.ts # /api/segnalazioni (public submission)
+    │   ├── admin.routes.ts        # /api/admin: access, moderation, corrections, cache (§ 6.4, § 6.6)
     │   └── mappa.routes.ts        # /api/mappa
     ├── controllers/
     │   ├── catasto.controller.ts  # households, advanced search, manifest, family members, occupations
@@ -96,7 +96,7 @@ backend-catasto/
     │   ├── stats.service.ts       # search statistics (with short-lived cache)
     │   ├── mappa.service.ts       # per-place aggregates + coordinates (cached)
     │   ├── segnalazione.service.ts# creation, anti-abuse, transactional state changes
-    │   ├── notifica.service.ts    # email forwarding via FormSubmit with signed links
+    │   ├── correzione.service.ts  # editors' corrections on households and relatives (§ 6.6)
     │   └── cache-sync.service.ts  # cache invalidation propagated to the other instances
     ├── models/
     │   ├── fuoco.model.ts         # SELECTs on households, joins, portata shelfmark
@@ -169,7 +169,6 @@ flowchart LR
     S --> M[Model]
     M -->|parameterised SQL| DB[(MySQL)]
     S -->|IIIF manifest| ICAR[Portale Archivi Nazionali]
-    S -.->|user report| FS[FormSubmit]
     V -->|error| E[errorHandler<br/>JSON error]
 ```
 
@@ -220,8 +219,6 @@ Economic values (*fortune* (property), credit, credit in the Monte, taxable asse
 | POST | `/api/mappa/query` | public, 150 req/15 min | Map places for the advanced search |
 | POST | `/api/segnalazioni` | public, 5 req/hour | Submits a user report |
 | — | `/api/admin/*` | editors | Sign-in, moderation and cache (§ 6.4) |
-| GET | `/api/segnalazioni/moderazione?t=` | signed token | Confirmation page (changes nothing) |
-| POST | `/api/segnalazioni/moderazione` | signed token | Applies the decision |
 
 Every read endpoint accepts `?lang=en` (including `POST /api/catasto/query`, in the query string): see [Translations](#7-translations-langen).
 
@@ -229,13 +226,13 @@ Every read endpoint accepts `?lang=en` (including `POST /api/catasto/query`, in 
 
 | Limiter | Scope | Threshold |
 |---|---|---|
-| `apiLimiter` | all of `/api` | 300 requests / 15 min / IP |
+| `apiLimiter` | all of `/api` except `/api/admin`, which an open panel reads again every 10 seconds | 300 requests / 15 min / IP |
 | manifest | `/api/catasto/manifest/:id` | 30 requests / 15 min / IP |
 | `statsLimiter` | `GET /api/catasto/stats`, `POST /api/catasto/query/stats` | 150 requests / 15 min / IP |
 | `mappaLimiter` | `GET /api/mappa/luoghi`, `POST /api/mappa/query` | 150 requests / 15 min / IP |
 | `exportLimiter` | `GET /api/catasto/export`, `POST /api/catasto/query/export` | 20 requests / 15 min / IP |
 | `segnalazioneLimiter` | `POST /api/segnalazioni` | 5 / hour / IP, plus 10 / hour per IP hash stored in the DB |
-| `adminLimiter` | `/api/admin` and email links | 100 **failed** requests / 15 min / IP |
+| `adminLimiter` | `/api/admin` | 100 **failed** requests / 15 min / IP |
 
 All limiters are created by `createLimiter` (`src/utils/rate-limit.ts`). With `SHARED_STATE` empty or `cache`, counters are kept in memory: they apply per process and reset on restart. With `SHARED_STATE=mysql` they live in the `rate_limit_hits` table (migration 005) and apply across all backend instances, with time computed by the database; if the database does not respond, the request goes through uncounted. Behind a proxy, set `TRUST_PROXY` (see [variables](#9-environment-variables)), otherwise all requests appear to come from the same IP.
 
@@ -438,8 +435,8 @@ Example (illustrative values):
 
 ```json
 [
-  { "eta": 40, "parentela_desc": "Capofamiglia", "sesso": "M", "stato_civile": "Coniugato", "particolarita": null },
-  { "eta": 32, "parentela_desc": "Moglie",       "sesso": "F", "stato_civile": "Coniugata", "particolarita": null }
+  { "n": 1, "eta": 40, "parentela_desc": "Capofamiglia", "sesso": "M", "stato_civile": "Coniugato", "particolarita": null },
+  { "n": 2, "eta": 32, "parentela_desc": "Moglie",       "sesso": "F", "stato_civile": "Coniugata", "particolarita": null }
 ]
 ```
 
@@ -638,13 +635,14 @@ User reports are the channel for **contributed data**: a user's proposal becomes
 | `id_fuoco` | integer > 0 or `null` (required for `segnatura`, forbidden for `localizzazione`); if present it must exist |
 | `id_registrazione` | integer > 0 or `null`: the map place. Required for `localizzazione`, forbidden for the other types; the place must exist (otherwise `400`) |
 | `tipo` | `dato_errato` · `segnatura` · `altro` · `localizzazione` |
-| `campo` | key of a reportable field (required for `dato_errato`, forbidden for `localizzazione`) |
+| `campo` | code of a datum on the card (mandatory for `dato_errato`, forbidden for `localizzazione`): a registry key, `particolarita_fuoco`, `componenti` (a member is missing or extra), or `parente.<n>.<datum>` with `n` = `N_Parenti` and datum one of `parentela`, `sesso`, `eta`, `stato_civile`, `particolarita`. The list is in `packages/shared/src/campi.ts` |
 | `valore_attuale`, `valore_proposto` | max 500 characters (`valore_proposto` required for `segnatura`); for `localizzazione` the `valore_attuale` sent by the client is ignored (§ 6.5) |
 | `note` | max 2000 characters (for `altro` and `localizzazione`, `valore_proposto` or `note` is required) |
-| `email` | valid email or `null` (not an empty string) |
+| `email` | valid email, mandatory |
+| `immagine` | optional: base64 JPEG, max 400 kB once decoded (§ 6.3) |
 | `website` | honeypot: if filled in, the request is silently discarded |
 
-Response: `201 {"id": 57, "stato": "nuova"}`. The IP is not stored in clear but as a hash with `SEGNALAZIONI_SALT`; for IPv6 the `/56` network counts, as in the rate limits.
+Response: `201 {"id": 57, "stato": "nuova", "immagine_scartata": false}`. The IP is not stored in clear but as a hash with `SEGNALAZIONI_SALT`; for IPv6 the `/56` network counts, as in the rate limits. Without `SEGNALAZIONI_SALT` in production the hash is not computed: the user report is still saved, only the in-memory limit of 5 per hour remains, and an error appears in the logs.
 
 The rules are in the zod schema of `segnalazione.controller.ts`. For the types `dato_errato` and `altro`, `id_registrazione` is forbidden too: a place is given only with `localizzazione`.
 
@@ -654,10 +652,10 @@ The rules are in the zod schema of `segnalazione.controller.ts`. For the types `
 stateDiagram-v2
     [*] --> nuova: POST /api/segnalazioni
     nuova --> in_esame: panel
-    nuova --> accettata: email link / panel
-    nuova --> respinta: email link / panel
-    in_esame --> accettata: email link / panel
-    in_esame --> respinta: email link / panel
+    nuova --> accettata: panel
+    nuova --> respinta: panel
+    in_esame --> accettata: panel
+    in_esame --> respinta: panel
     accettata --> in_esame: panel (withdraws the shelfmark)
     respinta --> in_esame: panel
     accettata --> [*]
@@ -666,49 +664,22 @@ stateDiagram-v2
 
 State values: `nuova` (new), `in_esame` (under review), `accettata` (accepted), `respinta` (rejected).
 
-- **Email links** act only on reports in state `nuova` or `in_esame`; otherwise they respond `409`.
 - The **panel** also reopens a report already decided. The `PATCH` accepts any transition.
 - `decisa_at` is the date of the decision; reopening the report clears it.
 - Effects for `tipo = segnatura`: on becoming `accettata`, the *portata* shelfmark is published in `fuoco_segnature`. On leaving `accettata`, if it was the published one, the latest other shelfmark still accepted for the same household becomes visible again; if there is none, the household is left without one. All of this runs in a transaction with `SELECT … FOR UPDATE`.
-- For `dato_errato` and `altro` only the state changes: correcting the datum remains a manual task.
+- For `dato_errato` and `altro` only the state changes: the datum is corrected from the panel or from the card on the site (§ 6.6).
 - For `localizzazione` only the state changes: the coordinates in `luoghi_geo` are not modified (§ 6.5).
 
-### 6.3 Email flow (FormSubmit)
+### 6.3 Attached image
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor U as User
-    participant API as Backend
-    participant DB as MySQL
-    participant FS as FormSubmit
-    actor R as Editors
+A user report can carry an image of the document. The browser reduces it (long side 1600 px, then lower quality and size until it fits in 400 kB); redrawing it also drops the metadata, GPS position included. The server accepts only bytes that really are a JPEG, otherwise it responds `400`.
 
-    U->>API: POST /api/segnalazioni
-    API->>DB: INSERT segnalazioni (stato = nuova)
-    API-->>U: 201 { id, stato }
-    API--)FS: POST /ajax/{FORMSUBMIT_EMAIL} (asynchronous, errors only in logs)
-    FS--)R: email with summary + Accept / Reject links
-    R->>API: GET /moderazione?t=token
-    API-->>R: confirmation page (no change)
-    R->>API: POST /moderazione (t=token)
-    API->>DB: UPDATE state + publish/withdraw shelfmark (transaction)
-    API-->>R: outcome page
-```
+- It is stored in the `segnalazione_immagini` table (migration `031`), kept separate so that lists and searches do not read it.
+- Only the editors see it, through `GET /api/admin/segnalazioni/:id/immagine`. It is never published.
+- It is deleted in the same transaction as the decision. Reopening the report does not bring it back.
+- All images together take up at most 100 MB. Beyond that, or if saving fails, the report is still valid and the response has `immagine_scartata: true`; the form tells the reporter.
 
-The **token** is `id.azione.scadenza.HMAC-SHA256(MODERAZIONE_SECRET)` (id, action, expiry) in base64url, valid for 14 days: it signs id, action and expiry, so it cannot be reused for another report or for the opposite decision. The `GET` changes nothing because spam filters open email links on their own.
-
-Moderation outcomes: `403` secret not configured · `400` invalid token · `410` expired · `404` report does not exist · `409` already decided.
-
-**Configuration.** On the first submission FormSubmit sends an activation email to the address: it must be confirmed once, after which the random alias it provides can be used. Diagnosis from the backend logs (messages are logged in Italian):
-
-| Log | Meaning |
-|---|---|
-| `⚠️ FORMSUBMIT_EMAIL non impostata` (at startup) | the variable does not reach the container |
-| `⚠️ FormSubmit: invio ... non riuscito` | FormSubmit refused (e.g. form still to be activated) |
-| `📧 FormSubmit: segnalazione #N inoltrata` | accepted by FormSubmit: check the spam folder |
-
-> **Security note.** Moderation links pass through FormSubmit and the editors' mailbox: anyone with access to them can decide open reports until the token expires. Protect the mailbox as you would protect an editor's token.
+Nobody is notified of a new report: the FormSubmit notifications and the Accept/Reject links have been removed. The editors open the panel.
 
 ### 6.4 `/admin` panel and editors' API
 
@@ -725,8 +696,10 @@ The `/admin` page exchanges the token for a cookie `HttpOnly; Secure; SameSite=S
 | Method and path (under `/api/admin`) | Function |
 |---|---|
 | `POST` · `GET` · `DELETE /sessione` | sign in (`{"token": "…"}`), current editor, sign out |
-| `GET /segnalazioni?stato=&tipo=&q=&page=` | 50 per page, newest first; `conteggi` = counts per state; `copie` = other identical reports still open |
+| `GET /segnalazioni?stato=&tipo=&q=&page=` | 50 per page, most recent first; identical reports still open are a single row, the first to arrive, and `copie` says how many others there are; `conteggi` counts the rows per state |
 | `GET /segnalazioni/:id` | detail: the household as it is now, current position of the place, internal note, copies, decisions with their author |
+| `GET /segnalazioni/:id/immagine` | attached image (§ 6.3); `404` if there is none |
+| `GET` · `PATCH /fuochi/:id` | raw values, option lists and previous changes of a household; correction (§ 6.6) |
 | `PATCH /segnalazioni/:id` | `{ "stato", "stato_atteso", "nota_interna"?, "chiudi_copie"? }` |
 | `POST /cache` | clears the caches (§ 4.15) |
 
@@ -739,7 +712,7 @@ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/js
 
 - **`stato_atteso`** is the state read before deciding. If it has changed in the meantime the response is `409` and nothing is written.
 - **Copies.** Two reports are identical when type, subject, field and proposed value are the same, letter case included. With `chiudi_copie` the copies become `respinta` with the note "Copia della segnalazione #57", even if 57 is accepted: if they stayed accepted, withdrawing it would make a copy visible again.
-- **Log.** Each change of state adds a row to `modifiche` (state before and after, date, `origine` `pannello` with the editor, or `email`), in the same transaction. `ModificheModel` is the only code that writes to it, and the sites' limited user can only add rows.
+- **Log.** Each change of state adds a row to `modifiche` (state before and after, date, editor), in the same transaction. `ModificheModel` is the only code that writes to it, and the sites' limited user can only add rows. The origin `email` appears only in rows written when the links existed.
 - **Personal data.** Email and IP hash are deleted 6 months after the decision (`decisa_at`). The check runs on every new report and when the list is opened.
 
 ### 6.5 Location reports
@@ -750,13 +723,34 @@ The `localizzazione` type ("Localizzazione errata", wrong location) reports that
 
 **Current position.** The server writes it in `valore_attuale`, reading it from `luoghi_geo`: the client cannot supply it. The format is `43.770100, 11.105200 (approssimata; Lastra a Signa)`: latitude and longitude with six decimals, then certainty (`sicura`, `località`, `approssimata`, `solo piviere`, `non trovata`) and modern name, when present. A place without coordinates gives `non localizzato`, with the same details in brackets. If the `luoghi_geo` table does not exist (migrations `006`–`007` not applied) the place counts as not located and the report does not fail. `valore_proposto` is the user's free text.
 
-**Moderation.** The email to the editors and the confirmation page show **Luogo** (name and `id_registrazione`), **Posizione attuale** and **Posizione proposta** instead of Fuoco and Campo. Accepting or rejecting changes only the state. When accepting, the page warns that the coordinates do not change on their own.
+**Moderation.** The panel shows the place, its current position and the proposed one. Accepting or rejecting changes only the state: the coordinates do not change on their own.
 
 **Correction.** The complete flow:
 
 1. The user reports the place from the map.
-2. The editors receive the email and decide with the links or from the panel (§ 6.4).
+2. The editors decide from the panel (§ 6.4).
 3. If the proposal is right, the editors bring the correction into `luoghi_geo` with `db:import-luoghi` (§ 11.4): the row becomes `revisionato = 1` and a later automatic migration does not overwrite it.
+
+### 6.6 Correcting the data
+
+A logged-in editor corrects a household and its family from the card on the site or from a user report. `CorrezioneService` is the only code through which editors write to `fuochi` and `parenti`.
+
+```json
+PATCH /api/admin/fuochi/1234
+{
+  "modifiche": [
+    { "campo": "imponibile", "prima": 120, "dopo": 210 },
+    { "campo": "parente.3.eta", "prima": null, "dopo": 7 }
+  ],
+  "motivo": "Read on folio 12r",
+  "id_segnalazione": 57
+}
+```
+
+- **Correctable data** (`CAMPI_CORREGGIBILI` in `campi.ts`): name, volume, folio, the five economic values, the list entries and the five data of each member. Values are the raw ones in the database, so for a list entry the id. The place is not changed here, because it determines series, quarter and point on the map; the shelfmark of the *portata* is published by accepting its report. Adding or removing a member is not possible.
+- **All or nothing.** The rows are locked and each `prima` (before) is compared in Node with the current value: the SQL collation ignores case and accents and would hide a conflict. If one has changed the response is `409` and nothing is written.
+- **Log.** Each changed datum is a row of `modifiche` with values, reason, editor and report, if any. The household has `entita = 'fuoco'` and key `1234`, a member `entita = 'parente'` and key `1234/3`.
+- `motivo` (reason) is mandatory. After saving, the caches are cleared. Correcting does not change the state of the report: that is decided separately.
 
 ---
 
@@ -863,7 +857,7 @@ Migration `026` corrects household 55915 (Montagna di Pistoia, Com. Piteglio, vo
 | Variable | Default | Use |
 |---|---|---|
 | `PORT` | `3005` | HTTP port |
-| `NODE_ENV` | — (`production` in the Docker image) | In production, masks 5xx errors, makes `SEGNALAZIONI_SALT` mandatory and stops the startup if `SEGNALAZIONI_SALT` or `MODERAZIONE_SECRET` still has the example value from the repository |
+| `NODE_ENV` | — (`production` in the Docker image) | In production, masks 5xx errors and stops the startup if `SEGNALAZIONI_SALT` still has the example value from the repository |
 | `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | — | MySQL connection |
 | `DB_PORT` | `3306` | |
 | `DB_SSL` | `false` | `true` enables TLS ≥ 1.2 with certificate verification |
@@ -872,11 +866,7 @@ Migration `026` corrects household 55915 (Montagna di Pistoia, Com. Piteglio, vo
 | `STATIC_DIR` | not set | Frontend build folder to serve alongside the API (set in the Docker image; empty in development and on Vercel) |
 | `CORS_ORIGIN` | empty = all origins | Allowed origins, comma-separated |
 | `TRUST_PROXY` | not set | Number of reverse proxies in front of the backend (empty if the port is exposed directly, usually `1` behind a proxy, `1` on Vercel). Also accepts `true`/`false` or names such as `loopback`, but `true` trusts any `X-Forwarded-For`: use a number |
-| `SEGNALAZIONI_SALT` | mandatory in production | Salt for the IP hash |
-| `FORMSUBMIT_EMAIL` | empty = no email | Recipient of user reports |
-| `FORMSUBMIT_ORIGIN` | first `CORS_ORIGIN` | Origin sent to FormSubmit and base of the links |
-| `MODERAZIONE_SECRET` | empty = no links | HMAC key for the Accept/Reject links |
-| `PUBLIC_API_URL` | site origin | Base of `/api` in links, if different from the site |
+| `SEGNALAZIONI_SALT` | to be set in production | Salt for the IP hash; without it, the per-IP report limit stored in the database does not work (§ 6.1) |
 | `EXPORT_MAX_ROWS` | `100000` | Maximum number of households in an export; above it, `400` with a message |
 | `FILTERS_CACHE_TTL` | `3600` | Lifetime in seconds of the filter options cache; `0` = no expiry. To clear it at once: `POST /api/admin/cache` |
 | `SHARED_STATE` | empty = `memory` | What goes through the database: `cache` cache invalidation (a single instance, but a database shared with another site), `mysql` rate limiting as well (several instances) (§4.3, §4.15). Any value other than `memory`/`cache`/`mysql` stops the startup |
@@ -912,7 +902,7 @@ Full production example, with fictitious values: [`.env.prod.example`](../../.en
 
 ### 10.2 Unit tests
 
-The **unit tests** (vitest, database always mocked) cover the simple and AST query builders (including geographical lists, stable sorting and over-nested ASTs), search controllers, middleware (editors' access, errors), `validation.ts`, the filter options cache, moderation tokens, the notification service, user report state changes (with restoration of the previous shelfmark), creation validation (including the `localizzazione` rules), creation of a location report with the current position (`segnalazione.create.test.ts`), the moderation page (`moderazione.page.test.ts`), moderation routes, `TRUST_PROXY`, the manifest's `toPages`, the *portata*→volume association and translations (`lang` parsing, normalisation, fallback, cache, export/import CSV).
+The **unit tests** (vitest, database always mocked) cover the simple and AST query builders (including geographical lists, stable sorting and over-nested ASTs), search controllers, middleware (editors' access, errors), `validation.ts`, the filter options cache, user report state changes (with restoration of the previous shelfmark), creation validation (including the `localizzazione` rules), creation of a location report with the current position (`segnalazione.create.test.ts`), saving the image, JPEG checks, `TRUST_PROXY`, the manifest's `toPages`, the *portata*→volume association and translations (`lang` parsing, normalisation, fallback, cache, export/import CSV).
 
 ### 10.3 Integration tests
 
@@ -1121,3 +1111,4 @@ The import is transactional and rejects the whole file if a row is inconsistent 
 | 2.24 | 2026-12-27 | Pasquale Ruotolo | Integration tests also on TiDB (§ 10.3); `SHARED_STATE=cache` (§ 4.3, § 4.15); relatives in source order, `N_Parenti`, in the household card and exports; original place codes taken from the households (§ 11.1) |
 | 2.25 | 2026-12-27 | Pasquale Ruotolo | `MIGRATE_ON_START` (§ 9); household list paginated before the joins |
 | 2.26 | 2026-12-27 | Pasquale Ruotolo | Personal access for the editors, `/admin` panel and `/api/admin` routes, `modifiche` log, migrations `027`–`030` (§ 6.4); removed `ADMIN_TOKEN`, `GET`/`PATCH /api/segnalazioni` and `POST /api/filters/cache/invalidate` |
+| 2.27 | 2026-12-27 | Pasquale Ruotolo | FormSubmit notifications and moderation links removed, with their variables (§ 6.3, § 9); mandatory email, attached image and migration `031` (§ 6.1, § 6.3); every datum on the card can be reported; editors' corrections, `/api/admin/fuochi/:id` (§ 6.6); copies grouped in the list (§ 6.4); `/api/admin` outside `apiLimiter` (§ 4.3) |

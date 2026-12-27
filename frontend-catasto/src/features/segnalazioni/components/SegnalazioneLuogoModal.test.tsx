@@ -5,7 +5,7 @@ import type { LuogoMappa } from "@catasto/shared";
 import { renderWithProviders } from "../../../test/render";
 
 const mutate = vi.hoisted(() => vi.fn());
-const stato = vi.hoisted(() => ({ isSuccess: false, isError: false, isPending: false, error: null as unknown }));
+const stato = vi.hoisted(() => ({ isSuccess: false, isError: false, isPending: false, error: null as unknown, data: undefined as unknown }));
 vi.mock("../api/create-segnalazione", () => ({
   useCreateSegnalazione: () => ({ mutate, reset: vi.fn(), ...stato }),
 }));
@@ -29,15 +29,20 @@ const LUOGO: LuogoMappa = {
   ampiezza_media: 3,
 };
 
-const apri = (onClose = vi.fn()) =>
-  renderWithProviders(<SegnalazioneLuogoModal isOpen onClose={onClose} luogo={LUOGO} certezzaLabel="Approssimata" />);
+/** Con l'email già scritta: è obbligatoria e riguarda un solo test. */
+const apri = (onClose = vi.fn(), email = "a@b.it") => {
+  const vista = renderWithProviders(<SegnalazioneLuogoModal isOpen onClose={onClose} luogo={LUOGO} certezzaLabel="Approssimata" />);
+  const campo = screen.queryByLabelText(/Email/);
+  if (campo) fireEvent.change(campo, { target: { value: email } });
+  return vista;
+};
 const scrivi = (label: RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const invia = () => fireEvent.click(screen.getByRole("button", { name: "Invia segnalazione" }));
 
 describe("SegnalazioneLuogoModal", () => {
   beforeEach(() => {
     mutate.mockClear();
-    Object.assign(stato, { isSuccess: false, isError: false, isPending: false, error: null });
+    Object.assign(stato, { isSuccess: false, isError: false, isPending: false, error: null, data: undefined });
   });
 
   it("riepiloga il luogo con posizione a 4 decimali e certezza", () => {
@@ -72,7 +77,6 @@ describe("SegnalazioneLuogoModal", () => {
     scrivi(/Dove si trova/, "presso la Pesa");
     scrivi(/Coordinate/, "43.7701; 11.1052");
     scrivi(/Fonte o note/, "Carta Inghirami");
-    scrivi(/Email/, "a@b.it");
     invia();
     expect(mutate).toHaveBeenCalledWith({
       id_fuoco: null,
@@ -81,6 +85,7 @@ describe("SegnalazioneLuogoModal", () => {
       valore_proposto: "presso la Pesa — 43.7701, 11.1052",
       note: "Carta Inghirami",
       email: "a@b.it",
+      immagine: null,
       website: "",
     });
   });
@@ -89,7 +94,21 @@ describe("SegnalazioneLuogoModal", () => {
     apri();
     scrivi(/Fonte o note/, "Sta altrove");
     invia();
-    expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ valore_proposto: null, note: "Sta altrove", email: null }));
+    expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ valore_proposto: null, note: "Sta altrove" }));
+  });
+
+  it.each(["", "ada", "ada@example"])("senza un'email valida (%j) non invia e lo dice", (email) => {
+    apri(vi.fn(), email);
+    scrivi(/Fonte o note/, "Sta altrove");
+    invia();
+    expect(mutate).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toBe("Indica un indirizzo email valido.");
+  });
+
+  it("dice se l'immagine non è stata salvata", () => {
+    Object.assign(stato, { isSuccess: true, data: { id: 1, immagine_scartata: true } });
+    apri();
+    expect(screen.getByText(/L'immagine però non è stata salvata/)).toBeTruthy();
   });
 
   it("rispetta i limiti di lunghezza dei campi", () => {

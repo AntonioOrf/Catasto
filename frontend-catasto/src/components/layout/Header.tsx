@@ -4,6 +4,7 @@ import { Link, NavLink } from "react-router-dom";
 import useDarkMode from "../../hooks/useDarkMode";
 import { useLanguage, useT, type Lang } from "../../i18n";
 import { headerMessages } from "./Header.messages";
+import { useRedattore } from "../../features/admin/api";
 import { useTour } from "../../features/tour/tour-context";
 import { tourMessages } from "../../features/tour/tour.messages";
 
@@ -56,6 +57,7 @@ export default function Header({ isSidebarOpen = false, setIsSidebarOpen, showHo
   const t = useT(headerMessages);
   const tTour = useT(tourMessages);
   const tour = useTour();
+  const redattore = useRedattore();
   const menuId = useId();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -90,6 +92,11 @@ export default function Header({ isSidebarOpen = false, setIsSidebarOpen, showHo
         <NavLink to="/mappa" onClick={onNavigate} className={({ isActive }) => cls(isActive)}>
           {t("mappa")}
         </NavLink>
+        {redattore && (
+          <NavLink to="/admin" onClick={onNavigate} className={({ isActive }) => cls(isActive)}>
+            {t("redazione")}
+          </NavLink>
+        )}
       </>
     );
   };

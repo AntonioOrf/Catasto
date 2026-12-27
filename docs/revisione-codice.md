@@ -5,7 +5,7 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-06` |
-| Versione | 2.0 |
+| Versione | 2.1 |
 | Data | 2026-10-29 |
 | Stato | Approvato |
 | Classificazione | Interno |
@@ -172,7 +172,7 @@ Lo schema zod ricorsivo non limita la profondità: il controllo sul limite di 5 
 ## 5. Altre osservazioni
 
 - **Sicurezza**
-  - I link Accetta/Respingi transitano per FormSubmit: chi accede alla casella della redazione può moderare per 14 giorni. È una scelta di progetto, ora documentata.
+  - I link Accetta/Respingi transitavano per FormSubmit: chi accedeva alla casella della redazione poteva moderare per 14 giorni (chiuso a dicembre 2026: link e notifiche rimossi, si modera solo dal pannello).
   - `docker.yml` avviato a mano può pubblicare `:latest` da un ramo qualsiasi senza passare dalla CI.
 - **Cache** (chiuso a ottobre 2026): le opzioni dei filtri non scadevano mai (`common.model.ts:58-68`); dopo un reimport del dump serviva riavviare il backend.
 - **Codice inutilizzato**
@@ -216,3 +216,4 @@ Chiusura dei punti aperti (issue #38).
 |---|---|---|---|
 | 1.x | — | — | Versioni precedenti, senza registro |
 | 2.0 | 2026-10-29 | Pasquale Ruotolo | Riscrittura secondo CAT-DOC-00 e traduzione inglese |
+| 2.1 | 2026-12-27 | Pasquale Ruotolo | Chiusa l'osservazione sui link di moderazione (§5) |

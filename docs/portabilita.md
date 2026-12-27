@@ -6,7 +6,7 @@
 |---|---|
 | Identificativo | `CAT-DOC-07` |
 | Titolo | Portabilità del portale Catasto fiorentino del 1427/30 e trasferimento sui server di un ateneo |
-| Versione | 1.3 |
+| Versione | 1.4 |
 | Data | 2026-12-27 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -33,9 +33,9 @@ Il portale è **un solo processo Node.js** che serve sia il sito sia l'API, più
 | Porta | Una porta HTTP interna (`PORT`, default `3005`); HTTPS lo fornisce il proxy davanti |
 | Database | TiDB (in produzione) o MySQL 8, entrambi provati dalla CI; MariaDB da verificare (§3.5). Circa 61.000 fuochi e 270.000 parenti |
 | Filesystem | Sola lettura: nessuna scrittura durante il funzionamento |
-| Rete in uscita | `public-api.prod.os01.ocp.cineca.it` (manifest IIIF del Portale Archivi Nazionali, interrogato dal backend); `formsubmit.co` (email delle segnalazioni, facoltativo). Le immagini delle carte le scarica direttamente il browser dell'utente |
+| Rete in uscita | `public-api.prod.os01.ocp.cineca.it` (manifest IIIF del Portale Archivi Nazionali, interrogato dal backend). Le immagini delle carte le scarica direttamente il browser dell'utente |
 | Risorse indicative | 0,1–0,5 CPU, 256 MB di RAM a riposo, fino a 1 GB durante gli export Excel più grandi |
-| Segreti | Credenziali del database, `SEGNALAZIONI_SALT`, `MODERAZIONE_SECRET` |
+| Segreti | Credenziali del database, `SEGNALAZIONI_SALT` |
 | Controlli di salute | `/health/live` (il processo risponde) e `/health/ready` (il database risponde): [Backend e API](backend.md), §4.17 |
 
 ---
@@ -124,11 +124,10 @@ Non servono servizi aggiuntivi (Redis o simili): lo stato condiviso usa il datab
 | Database | Il database è gestito dall'ateneo? MySQL 8, MariaDB o altro? Chi fa i backup e con quale frequenza? | §3.5; i dati contribuiti (segnalazioni, segnature) esistono solo lì |
 | Dominio e HTTPS | Chi gestisce dominio e certificato? C'è un reverse proxy o un bilanciatore davanti? Quanti livelli? | Valore di `TRUST_PROXY` |
 | Immagini | Il server può scaricare da Docker Hub o serve un registro interno? | Nome dell'immagine nei file di deploy |
-| Rete in uscita | Sono raggiungibili `public-api.prod.os01.ocp.cineca.it` e `formsubmit.co`? Serve un proxy in uscita? | Visore delle carte e email delle segnalazioni |
-| Email | È preferibile un server SMTP dell'ateneo invece di FormSubmit? | Oggi l'inoltro usa solo FormSubmit: un SMTP richiederebbe uno sviluppo |
+| Rete in uscita | È raggiungibile `public-api.prod.os01.ocp.cineca.it`? Serve un proxy in uscita? | Visore delle carte |
 | Aggiornamenti | Gli aggiornamenti li applichiamo noi (accesso alla macchina o al namespace) o il servizio informatico? | Procedura di rilascio |
 | Monitoraggio | Esiste un sistema di monitoraggio a cui collegare `/health/ready`? Dove finiscono i log? | Il portale scrive i log su standard output |
-| Dati personali | Ci sono requisiti GDPR o di conservazione da rispettare? | Le segnalazioni conservano un hash dell'IP e, facoltativamente, un'email |
+| Dati personali | Ci sono requisiti GDPR o di conservazione da rispettare? | Le segnalazioni conservano un hash dell'IP e un'email fino a 6 mesi dopo la decisione, e un'eventuale immagine fino alla decisione |
 
 ---
 
@@ -140,7 +139,7 @@ Non servono servizi aggiuntivi (Redis o simili): lo stato condiviso usa il datab
 4. Confrontare il numero di righe delle tabelle principali con il server di partenza, poi eseguire le verifiche di [Installazione e deployment](guides.md), §3.4, e `GET /health/ready`.
 5. Durante il passaggio sospendere la moderazione: le segnalazioni accettate sul server vecchio dopo il dump andrebbero perse.
 
-Il dump contiene dati personali (hash degli IP, email facoltative dei segnalatori): va trasferito su un canale cifrato e cancellato dopo l'import.
+Il dump contiene dati personali (hash degli IP, email dei segnalatori): va trasferito su un canale cifrato e cancellato dopo l'import.
 
 ---
 
@@ -152,3 +151,4 @@ Il dump contiene dati personali (hash degli IP, email facoltative dei segnalator
 | 1.1 | 2026-12-27 | Pasquale Ruotolo | TiDB come database di produzione unico (§2, §4, §6) |
 | 1.2 | 2026-12-27 | Pasquale Ruotolo | Riferimenti alla guida di installazione aggiornati (§6) |
 | 1.3 | 2026-12-27 | Pasquale Ruotolo | Rimosso `ADMIN_TOKEN` (§2); svuotamento della cache da `/api/admin/cache` |
+| 1.4 | 2026-12-27 | Pasquale Ruotolo | Rimosso l'inoltro email con FormSubmit (§2, §6) |

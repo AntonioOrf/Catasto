@@ -3,6 +3,7 @@ export * from "./query-ast.js";
 export * from "./segnalazioni.js";
 export * from "./segnatura.js";
 export * from "./labels.js";
+export * from "./campi.js";
 export * from "./mappa.js";
 
 export interface Fuoco {
@@ -52,6 +53,8 @@ export interface SidebarItem {
 }
 
 export interface Parenti {
+  /** Posto nella famiglia, nell'ordine della fonte (`N_Parenti`). */
+  n: number;
   eta: number;
   parentela_desc: string;
   sesso: string;

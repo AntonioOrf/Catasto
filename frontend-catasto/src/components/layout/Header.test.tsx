@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { LanguageProvider } from "../../i18n";
 import { TourProvider } from "../../features/tour/TourProvider";
@@ -8,13 +9,15 @@ import Header from "./Header";
 
 const renderAt = (path: string) =>
   render(
-    <LanguageProvider>
-      <MemoryRouter initialEntries={[path]}>
-        <TourProvider>
-          <Header />
-        </TourProvider>
-      </MemoryRouter>
-    </LanguageProvider>,
+    <QueryClientProvider client={new QueryClient()}>
+      <LanguageProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <TourProvider>
+            <Header />
+          </TourProvider>
+        </MemoryRouter>
+      </LanguageProvider>
+    </QueryClientProvider>,
   );
 
 describe("Header", () => {

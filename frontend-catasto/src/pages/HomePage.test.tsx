@@ -42,7 +42,7 @@ describe("Consultazione: link alla mappa", () => {
     api.fetchFilterOptions.mockResolvedValue({});
   });
 
-  const renderPage = () =>
+  const renderPage = (path = "/") =>
     renderWithProviders(
       <FilterProvider>
         <TourProvider>
@@ -51,6 +51,7 @@ describe("Consultazione: link alla mappa", () => {
           </CompareProvider>
         </TourProvider>
       </FilterProvider>,
+      path,
     );
 
   it("senza filtri apre la mappa di tutto il catasto; con un filtro lo porta con sé", async () => {
@@ -61,5 +62,15 @@ describe("Consultazione: link alla mappa", () => {
     fireEvent.click(screen.getByRole("button", { name: "imposta mestiere" }));
     // La ricerca arriva con un breve ritardo (debounce).
     await vi.waitFor(() => expect(screen.getByRole("link", { name: "Vedi sulla mappa" }).getAttribute("href")).toBe("/mappa?mestiere=3"));
+  });
+
+  it("con ?fuoco= cerca solo quella scheda; un filtro nuovo la lascia", async () => {
+    renderPage("/?fuoco=42");
+    expect(await screen.findByText("È mostrato solo il fuoco 42.")).toBeTruthy();
+    await vi.waitFor(() => expect(api.fetchFuochi).toHaveBeenCalled());
+    for (const [ricerca] of api.fetchFuochi.mock.calls) expect(JSON.stringify(ricerca)).toContain('"ids":"42"');
+
+    fireEvent.click(screen.getByRole("button", { name: "imposta mestiere" }));
+    await vi.waitFor(() => expect(screen.queryByText("È mostrato solo il fuoco 42.")).toBeNull());
   });
 });

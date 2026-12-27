@@ -7,12 +7,10 @@ const model = vi.hoisted(() => ({
   findLuogoRiepilogo: vi.fn(),
   countRecentByIp: vi.fn(),
   create: vi.fn(),
+  salvaImmagine: vi.fn(),
   cancellaDatiPersonali: vi.fn(async () => {}),
 }));
 vi.mock("../models/segnalazione.model.js", () => ({ SegnalazioneModel: model }));
-
-const notifica = vi.hoisted(() => ({ invia: vi.fn() }));
-vi.mock("./notifica.service.js", () => ({ NotificaService: notifica }));
 
 const { SegnalazioneService, descriviPosizione } = await import("./segnalazione.service.js");
 
@@ -51,6 +49,14 @@ describe("SegnalazioneService.hashIp", () => {
     expect(SegnalazioneService.hashIp("::ffff:192.0.2.1")).toBe(SegnalazioneService.hashIp("192.0.2.1"));
     expect(SegnalazioneService.hashIp("192.0.2.2")).not.toBe(SegnalazioneService.hashIp("192.0.2.1"));
   });
+
+  it("in produzione senza SEGNALAZIONI_SALT non produce hash, che sarebbero reversibili", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("SEGNALAZIONI_SALT", "");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(SegnalazioneService.hashIp("192.0.2.1")).toBeNull();
+    vi.unstubAllEnvs();
+  });
 });
 
 describe("SegnalazioneService.create: localizzazione", () => {
@@ -66,11 +72,12 @@ describe("SegnalazioneService.create: localizzazione", () => {
     tipo: "localizzazione" as const,
     valore_attuale: "inventato dal client",
     valore_proposto: "Ginestra Fiorentina",
+    email: "ada@example.org",
   };
 
   it("salva il luogo e la posizione attuale letta dal database, non dal client", async () => {
     model.findLuogoRiepilogo.mockResolvedValue(luogo);
-    await expect(SegnalazioneService.create(input, "127.0.0.1")).resolves.toBe(9);
+    await expect(SegnalazioneService.create(input, "127.0.0.1")).resolves.toEqual({ id: 9, immagine_scartata: false });
     expect(model.findLuogoRiepilogo).toHaveBeenCalledWith(12);
     expect(model.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -79,10 +86,6 @@ describe("SegnalazioneService.create: localizzazione", () => {
         valore_attuale: "43.770100, 11.105200 (approssimata; Lastra a Signa)",
         valore_proposto: "Ginestra Fiorentina",
       }),
-    );
-    expect(notifica.invia).toHaveBeenCalledWith(
-      9,
-      expect.objectContaining({ id_registrazione: 12, valore_attuale: "43.770100, 11.105200 (approssimata; Lastra a Signa)" }),
     );
   });
 
@@ -94,46 +97,35 @@ describe("SegnalazioneService.create: localizzazione", () => {
 
   it("le segnalazioni sui fuochi non cercano luoghi", async () => {
     model.fuocoExists.mockResolvedValue(true);
-    await SegnalazioneService.create({ id_fuoco: 42, tipo: "altro", note: "x" }, "127.0.0.1");
+    await SegnalazioneService.create({ id_fuoco: 42, tipo: "altro", note: "x", email: "ada@example.org" }, "127.0.0.1");
     expect(model.findLuogoRiepilogo).not.toHaveBeenCalled();
     expect(model.create).toHaveBeenCalledWith(expect.objectContaining({ id_fuoco: 42, id_registrazione: null }));
   });
 });
 
-describe("SegnalazioneService.create: avviso alla redazione", () => {
-  const input = { id_fuoco: null, tipo: "altro" as const, note: "Nota di prova" };
+describe("SegnalazioneService.create: immagine", () => {
+  const input = { id_fuoco: null, tipo: "altro" as const, note: "Nota di prova", email: "ada@example.org" };
+  const immagine = Buffer.from("jpeg");
 
   beforeEach(() => {
     vi.clearAllMocks();
     model.countRecentByIp.mockResolvedValue(0);
     model.create.mockResolvedValue(9);
   });
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    notifica.invia.mockReset();
+  afterEach(() => vi.restoreAllMocks());
+
+  it("salvata: chi segnala non riceve avvisi", async () => {
+    model.salvaImmagine.mockResolvedValue(true);
+    await expect(SegnalazioneService.create({ ...input, immagine }, undefined)).resolves.toEqual({ id: 9, immagine_scartata: false });
   });
 
-  it("su Vercel risponde solo a invio concluso", async () => {
-    vi.stubEnv("VERCEL", "1");
-    let concluso = false;
-    notifica.invia.mockImplementation(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 10));
-      concluso = true;
-    });
-    await SegnalazioneService.create(input, "127.0.0.1");
-    expect(concluso).toBe(true);
-  });
-
-  it("altrove non aspetta l'invio", async () => {
-    vi.stubEnv("VERCEL", "");
-    notifica.invia.mockReturnValue(new Promise(() => {}));
-    await expect(SegnalazioneService.create(input, "127.0.0.1")).resolves.toBe(9);
-  });
-
-  it("un avviso fallito non fa fallire la segnalazione già salvata", async () => {
-    vi.stubEnv("VERCEL", "1");
+  it.each([
+    ["senza spazio", () => model.salvaImmagine.mockResolvedValue(false)],
+    ["per un errore", () => model.salvaImmagine.mockRejectedValue(new Error("tabella assente"))],
+  ])("%s la segnalazione resta valida e lo dice", async (_caso, prepara) => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.spyOn(console, "error").mockImplementation(() => {});
-    notifica.invia.mockRejectedValue(new Error("invio rotto"));
-    await expect(SegnalazioneService.create(input, "127.0.0.1")).resolves.toBe(9);
+    prepara();
+    await expect(SegnalazioneService.create({ ...input, immagine }, undefined)).resolves.toEqual({ id: 9, immagine_scartata: true });
   });
 });

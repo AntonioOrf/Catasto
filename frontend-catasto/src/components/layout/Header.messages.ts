@@ -18,6 +18,7 @@ export const headerMessages = defineMessages({
     consultazione: "Consultazione",
     banco: "Banco di lavoro",
     mappa: "Mappa",
+    redazione: "Redazione",
     menu: "Menu",
   },
   en: {
@@ -37,6 +38,7 @@ export const headerMessages = defineMessages({
     consultazione: "Browse",
     banco: "Workbench",
     mappa: "Map",
+    redazione: "Editors",
     menu: "Menu",
   },
 });

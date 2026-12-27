@@ -73,7 +73,7 @@ I dati assenti nella fonte restano assenti: il portale non li stima né li ricos
 | ⚖️ | **Confronto** | Da 2 a 5 fuochi affiancati, anche da ricerche diverse, con le differenze economiche e un link condivisibile (`#confronta=…`) |
 | 📖 | **Glossario e guida** | Suggerimenti accanto ai termini tecnici, pagina del glossario, percorso guidato alla prima visita, ricerche d'esempio |
 | ✍️ | **Segnalazioni** | Dato errato, segnatura della portata, luogo fuori posto o altro |
-| 🗂️ | **Pannello della redazione** | `/admin`: accesso personale, segnalazioni con la carta accanto alla proposta, nota interna e registro delle decisioni; le segnature si moderano anche dai link firmati nelle email |
+| 🗂️ | **Pannello della redazione** | `/admin`: accesso personale, segnalazioni con la carta accanto alla proposta, nota interna e registro delle decisioni; i dati dei fuochi si correggono dal pannello o dal sito |
 | 🌍 | **Italiano e inglese** | Interfaccia ed etichette dei dati nelle due lingue |
 | 🌓 | **Tema chiaro e scuro** | Con obiettivo di accessibilità WCAG 2.1 AA |
 
@@ -99,7 +99,6 @@ flowchart LR
     A --> D[(TiDB o MySQL 8)]
     A -->|manifest IIIF| I[Portale Archivi Nazionali]
     B -->|immagini| I
-    A -.->|email segnalazioni| F[FormSubmit]
 ```
 
 È un monorepo con npm workspaces:
