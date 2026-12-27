@@ -1,5 +1,5 @@
 <div align="center">
-  <h1>📜 Catasto Fiorentino 1427/30</h1>
+  <h1>Catasto Fiorentino 1427/30</h1>
   <h3>Archivio digitale e sistema di esplorazione</h3>
   <p>Un portale per consultare, interrogare e verificare sulla fonte i dati del catasto della Repubblica di Firenze del 1427/30.</p>
   <p>🇮🇹 <strong>Italiano</strong> · 🇬🇧 <a href="README.en.md">English</a></p>
