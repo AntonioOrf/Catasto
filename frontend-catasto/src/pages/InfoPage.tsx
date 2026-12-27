@@ -39,6 +39,12 @@ export default function InfoPage() {
               </li>
             </ul>
           </section>
+
+          <section className="bg-bg-card border border-border-base rounded-lg p-6 md:p-8 shadow-xs">
+            <h3 className="text-xl font-serif font-semibold mb-4 text-accent-strong">{t("statsTitle")}</h3>
+            <p className="mb-4 leading-relaxed font-serif text-base">{t("statsP1")}</p>
+            <p className="leading-relaxed font-serif text-base">{t("statsP2")}</p>
+          </section>
         </div>
       </main>
 

@@ -5,7 +5,7 @@
 | Campo | Valore |
 |---|---|
 | Identificativo | `CAT-DOC-04` |
-| Versione | 2.22 |
+| Versione | 2.23 |
 | Data | 2026-12-27 |
 | Stato | Approvato |
 | Classificazione | Pubblico |
@@ -392,7 +392,7 @@ Quattro sezioni in un menu a sinistra (in alto sul telefono), scelte con `?sezio
 
 **Redattori** (`Redattori.tsx`): aggiunta, modifica, token nuovo, sospensione, eliminazione di chi non ha mai lavorato e storia. Le conferme si aprono nella riga. Il token si vede una volta sola.
 
-**Contatori del sito** (`features/visite`). `conta()` tiene gli eventi in memoria e li manda quando la pagina passa in secondo piano; solo dal sito pubblicato e mai dal browser di un redattore. Una ricerca conta quando ci si ferma due secondi, con i soli campi usati ([Backend e API](backend.md), § 6.7).
+**Contatori del sito** (`features/visite`). `conta()` tiene gli eventi in memoria e li manda quando la pagina passa in secondo piano; solo dal sito pubblicato e mai dal browser di un redattore. Una ricerca conta quando ci si ferma due secondi, con i soli campi usati; la pagina Informazioni dice che cosa si conta e va aggiornata se l'elenco cambia o si accendono i visitatori stimati ([Backend e API](backend.md), § 6.7).
 
 Le richieste del pannello usano percorsi relativi, mai `VITE_API_URL`, perché il cookie parte solo verso la stessa origine. In sviluppo `vite.config.js` inoltra `/api/admin` alla porta 3005.
 
@@ -531,3 +531,4 @@ I problemi emersi dalla revisione di settembre 2026 sono stati corretti (storico
 | 2.20 | 2026-12-27 | Antonio Orfitelli | Glossario per tema, voci nuove e suggerimenti in tutti i filtri (§ 6.5) |
 | 2.21 | 2026-12-27 | Pasquale Ruotolo | Pannello: menu delle sezioni, **Statistiche**, **Redattori**, **Sistema** (§ 6.12); contatori delle visite |
 | 2.22 | 2026-12-27 | Pasquale Ruotolo | Redattori: pulsante **Elimina** (§ 6.12); quote mai arrotondate a 100% |
+| 2.23 | 2026-12-27 | Pasquale Ruotolo | Informazioni: nota sulle statistiche di utilizzo (§ 6.12) |

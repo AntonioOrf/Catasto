@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Identifier | `CAT-DOC-04` |
-| Version | 2.22 |
+| Version | 2.23 |
 | Date | 2026-12-27 |
 | Status | Approved |
 | Classification | Public |
@@ -392,7 +392,7 @@ Four sections in a menu on the left (at the top on phones), chosen with `?sezion
 
 **Redattori** (`Redattori.tsx`): adding, editing, new token, suspension, deletion of editors who never worked, and history. Confirmations open inside the row. The token is shown only once.
 
-**Site counters** (`features/visite`). `conta()` keeps the events in memory and sends them when the page goes to the background; only from the published site and never from an editor's browser. A search counts after a two-second pause, with only the fields used ([Backend and API](backend.md), § 6.7).
+**Site counters** (`features/visite`). `conta()` keeps the events in memory and sends them when the page goes to the background; only from the published site and never from an editor's browser. A search counts after a two-second pause, with only the fields used; the About page says what is counted and must be updated if the list changes or the visitor estimate is turned on ([Backend and API](backend.md), § 6.7).
 
 The panel's requests use relative paths, never `VITE_API_URL`, because the cookie is sent only to the same origin. In development `vite.config.js` forwards `/api/admin` to port 3005.
 
@@ -531,3 +531,4 @@ The issues raised by the September 2026 review have been fixed (history in [Code
 | 2.20 | 2026-12-27 | Antonio Orfitelli | Glossary by theme, new entries and hints in all the filters (§ 6.5) |
 | 2.21 | 2026-12-27 | Pasquale Ruotolo | Panel: section menu, **Statistiche**, **Redattori**, **Sistema** (§ 6.12); visit counters |
 | 2.22 | 2026-12-27 | Pasquale Ruotolo | Editors: **Elimina** (delete) button (§ 6.12); shares never rounded up to 100% |
+| 2.23 | 2026-12-27 | Pasquale Ruotolo | About page: note on usage statistics (§ 6.12) |

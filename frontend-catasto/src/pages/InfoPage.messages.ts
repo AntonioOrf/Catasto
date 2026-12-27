@@ -16,6 +16,13 @@ export const infoPageMessages = defineMessages({
     digitization: "Digitalizzazione:",
     digitizationTeam: "Team di archivisti e ricercatori",
     technologies: "Tecnologie utilizzate:",
+    statsTitle: "Statistiche di utilizzo",
+    statsP1:
+      "Per capire come viene usato il sito contiamo le visite, le pagine aperte, le ricerche con i campi usati, " +
+      "le schede e le carte consultate, le esportazioni, la lingua, il tipo di dispositivo e il sito di provenienza.",
+    statsP2:
+      "Sono solo totali giornalieri: non conservano indirizzi IP, nomi o il testo cercato, e non usano cookie. " +
+      "Non permettono di risalire a chi ha visitato il sito.",
   },
   en: {
     title: "About",
@@ -32,5 +39,12 @@ export const infoPageMessages = defineMessages({
     digitization: "Digitisation:",
     digitizationTeam: "Team of archivists and researchers",
     technologies: "Technologies used:",
+    statsTitle: "Usage statistics",
+    statsP1:
+      "To understand how the site is used, we count visits, pages opened, searches and the fields they use, " +
+      "records and folios viewed, exports, language, type of device and referring site.",
+    statsP2:
+      "These are daily totals only: they do not store IP addresses, names or the text searched, and they do not use cookies. " +
+      "They cannot be traced back to anyone who visited the site.",
   },
 });
